@@ -17,7 +17,6 @@ const SPIN = 2.094      // s: the coin art's turn
 const FRAMES = 8
 const BEST = [0.42, 0.66, 1] as [number, number, number]
 const EDGE = 14         // px in from the screen's edge a warning sits
-const WARN = 1.6        // screens away a thing is warned of
 
 export function Craft() {
 	return {
@@ -99,7 +98,8 @@ function flier(p: Picture, cam: Camera, f: FlightView['fliers'][number]) {
 }
 
 // what's off screen and on its way: a mark at the edge it'll come in from, in its light's colour,
-// blinking quicker the faster its kind flies. Above the rocket only: what's below is behind it
+// blinking quicker the faster its kind flies, from as far as the rocket's radar reaches. Above the
+// rocket only: what's below is behind it
 function warn(p: Picture, cam: Camera, view: FlightView, t: number) {
 	const { w, h } = cam.view
 	for (const f of view.fliers) {
@@ -107,7 +107,7 @@ function warn(p: Picture, cam: Camera, view: FlightView, t: number) {
 		const x = cam.x(f.x)
 		const y = cam.y(f.y)
 		if (x > 0 && x < w && y > 0 && y < h) continue
-		if (x < -w * WARN || x > w * (1 + WARN) || y < -h * WARN) continue
+		if (x < -w * view.radar || x > w * (1 + view.radar) || y < -h * view.radar) continue
 		const k = FLIERS[f.id]
 		if (Math.sin(t * (4 + k.speed[1] / 12)) < 0) continue
 		const ex = Math.min(w - EDGE, Math.max(EDGE, x))

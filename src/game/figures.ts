@@ -19,6 +19,7 @@ export type Figures = {
 	turn: number            // °/s
 	health: number
 	magnet: number          // m
+	radar: number           // screens ahead things are warned of
 	stable: boolean         // finned: without fins a rocket wobbles off its line
 	rail: number            // m the pad's rail holds it straight
 	throttle: boolean       // some stage throttles
@@ -33,6 +34,7 @@ export type Figures = {
 const G = 9.81
 // with no fins a rocket can still be nudged, barely
 const BARE_TURN = 18
+const WARN = 1.2       // screens ahead what's coming is warned of, without a radar
 
 export function figures(ship: Ship, owned: Owned): Figures {
 	const s = (id: string) => at(part(id), owned[id] ?? 0)
@@ -66,6 +68,7 @@ export function figures(ship: Ship, owned: Owned): Figures {
 		turn: fins?.turn ?? BARE_TURN,
 		health: Math.max(1, ...tanks.map(t => t?.health ?? 1)) + gadgets.reduce((h, g) => h + (g.health ?? 0), 0),
 		magnet: Math.max(0, ...gadgets.map(g => g.magnet ?? 0)),
+		radar: Math.max(WARN, ...gadgets.map(g => g.radar ?? 0)),
 		stable: fins !== null,
 		rail: pad.rail ?? 0,
 		throttle: stages.some(st => st.throttle),

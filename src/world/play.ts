@@ -22,6 +22,7 @@ export type FlightView = {
 	gimbal: number     // rad: the nozzle off its axis
 	gone: boolean      // in pieces: draw only the debris
 	blink: boolean     // hidden this frame: it blinks while nothing can hit it
+	radar: number      // screens ahead what's coming is warned of
 	fliers: { id: FlierId, x: number, y: number, dir: 1 | -1, frame: number, struck: boolean }[]
 	pickups: { x: number, y: number, kind: 'coin' | 'fuel', phase: number }[]  // phase: s its spin runs behind
 	dots: Dot[]        // exhaust, smoke, sparks, debris

@@ -90,6 +90,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 				gimbal: body.gimbal,
 				gone: end?.kind === 'crashed',
 				blink: grace > 0 && Math.floor(grace * 8) % 2 === 0,
+				radar: f.radar,
 				fliers: sky.list().map(s => ({ id: s.id, x: s.x, y: s.y, dir: s.dir, frame: Math.floor((s.t + s.phase) * FLIERS[s.id].fps) % FLIERS[s.id].frames, struck: s.struck })),
 				pickups: pickups.live(),
 				dots: effects.dots(),

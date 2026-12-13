@@ -39,10 +39,9 @@ picked out by the Moon and its own lights.
 - **Warnings:** something off screen above the rocket, within a screen and a half, shows a blinking
   chevron at the edge it'll come from, in its light's colour, quicker the faster its kind.
 - **The camera holds a flying rocket lower** (62% down the screen), so more of the sky ahead shows.
-- **The distance** (`world/scene/distance.ts`): two layers further back (depths 0.45 and 0.7) fly
-  the same bands' crossing kinds, smaller, darker and slower, both ways, never hit. Nothing is kept:
-  each comes from its cell's hash and the time. They fill the sky between threats, and their parallax
-  says how fast it's climbing.
+- **The background is clouds and stars only.** A first pass flew the bands' kinds in two layers
+  further back, never in reach: things that look like obstacles but aren't muddy what's a threat,
+  so they're gone.
 - **The prediction ignores the sky**: it says how high the ship *could* go.
 
 ## Built
@@ -53,7 +52,7 @@ picked out by the Moon and its own lights.
 - `game/flight/sky.ts`; `run.ts` (hull, grace, the knock, the break-up); `effects.struck`;
   `End.by`, `Result.by`; the HUD's `zone` and `hull`.
 - `world/scene/craft.ts` (fliers, the blink, warnings drawn last and never in the water),
-  `world/scene/distance.ts`, `world/frame.ts` (the hold).
+  `world/frame.ts` (the hold).
 - `components/pad/Status.vue` (the band's name over the altitude; hull pips going dark),
   `Result.vue` ("Hit by …").
 
@@ -72,7 +71,7 @@ what's ahead (`scratchpad/t/sky.ts`):
 
 Early ships live by dodging; fast late ones can't dodge enough and need what sprint 11 brings
 (shields, armour). Headless flights in the browser: the bands named as they're entered, kites,
-balloons, drones, hot-air balloons and the distance seen; a hit bursting a balloon, the blink, the
+balloons, drones, hot-air balloons seen; a hit bursting a balloon, the blink, the
 hull going from 2 to 1. The old flight check passes; no page errors; the build prerenders clean.
 Not seen headless: a break-up's result screen (the simulation shows `by` set), airliners on screen.
 
