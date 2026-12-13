@@ -55,7 +55,7 @@ const legs = computed(() => {
 })
 
 const inspected = computed(() => {
-	const id = hangar.ui.held?.id ?? hangar.ui.inspect
+	const id = hangar.ui.held?.id ?? hangar.ui.inspect?.id
 	return id ? part(id) : null
 })
 const refusal = computed(() => hangar.now.value.refusal)

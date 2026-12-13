@@ -5,9 +5,9 @@ import { LEVELS, tree, type Part } from '../../game/parts'
 import { icon } from './icon'
 import { format } from './format'
 
-// A kind's research tree, grown up into the sky over the rocket: roots lowest, joined to the rocket's
-// nose, each part's successors above it. Hover a part to see what it would change; click to research
-// it or upgrade it. Researched parts wait in the drawer.
+// A kind's research tree, opened by clicking a part of the rocket and grown up into the sky over it:
+// roots lowest, joined to the nose, each part's successors above it. Hover a part to see what it
+// would change; click to research it or upgrade it. Researched parts wait in the drawer.
 // top: the rocket's nose; ground: its foot. A tall rocket leaves no sky above it: the tree grows
 // up beside it instead
 const props = defineProps<{ game: Game, top: number, ground: number, x: number, from: { x: number, y: number } }>()
@@ -19,9 +19,8 @@ const TIGHTEST = 92  // px a row: closer and the names overlap
 type Placed = { part: Part, x: number, y: number, parent: Placed | null }
 
 const placed = computed<Placed[]>(() => {
-	const ui = props.game.hangar.ui
-	if (ui.mode !== 'research') return []
-	const slot = ui.kind
+	const slot = props.game.hangar.ui.open
+	if (!slot) return []
 	const parts = tree(slot)
 	const children = (id: string | null) => parts.filter(p => p.parent === id)
 	const width = (p: Part): number => Math.max(1, children(p.id).reduce((w, c) => w + width(c), 0))
@@ -83,7 +82,7 @@ function take(p: Part) {
 			v-for="n in placed" :key="n.part.id" type="button" class="node"
 			:class="[hangar.offer(n.part.id).kind, { owned: n.part.id in game.state.owned, poor: !usable(hangar.offer(n.part.id)) }]"
 			:style="{ left: `${n.x}px`, top: `${n.y}px` }"
-			@mouseenter="hangar.ui.inspect = n.part.id" @mouseleave="hangar.ui.inspect = null" @click.stop="take(n.part)"
+			@mouseenter="hangar.ui.inspect = { id: n.part.id, tree: true }" @mouseleave="hangar.ui.inspect = null" @click.stop="take(n.part)"
 		>
 			<span class="frame"><img :src="icon(n.part.id)" alt=""></span>
 			<span v-if="n.part.step" class="pips"><i v-for="l in LEVELS" :key="l" :class="{ on: (game.state.owned[n.part.id] ?? -1) >= l }" /></span>

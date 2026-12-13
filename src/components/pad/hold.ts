@@ -32,15 +32,7 @@ export function Hold(opts: { hangar: Hangar }) {
 			at.value = null
 			return
 		}
-		if (!was) return
-		// a click on the ship while a part's held lets it go there; in the drawer, it swaps for another
-		if (hangar.ui.held && was.from !== null) {
-			hangar.drop()
-			at.value = null
-			return
-		}
-		if (hangar.ui.held) hangar.cancel()
-		was.click()
+		was?.click()
 	}
 	// a held part is let go by a click that lands on no part
 	const loose = () => {
@@ -67,12 +59,18 @@ export function Hold(opts: { hangar: Hangar }) {
 
 	return {
 		at: at,
-		// a press on a part: from: the socket it's in, or null in the drawer; click: what a click does
+		// a press on a part: from: the socket it's in, or null in the drawer; click: what a press that
+		// doesn't move does, whether a part's held or not
 		press(e: PointerEvent, id: string, from: string | null, click: () => void) {
 			if (e.button !== 0) return
 			e.preventDefault()
 			e.stopPropagation()
 			pressed = { x: e.clientX, y: e.clientY, id: id, from: from, click: click }
+		},
+		// let the held part go where it is
+		drop() {
+			hangar.drop()
+			at.value = null
 		},
 		cancel() {
 			pressed = null

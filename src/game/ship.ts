@@ -3,7 +3,7 @@
 // positioned: each part goes in a socket that takes its kind. Sockets are named as the art's pieces
 // are ('s0.tank', 's1.engine', 'nose', 'fins', 'boosters'), plus 'g0'… for gadget mounts, 'pad', and
 // 'stage', a new stage under the nose.
-import { part, type Slot } from './parts'
+import { PARTS, part, type Slot } from './parts'
 import { part as artPart, type Build } from '../world/art'
 import type { Owned } from './figures'
 
@@ -29,6 +29,13 @@ export function capacity(owned: Owned) {
 		boosters: Object.keys(owned).some(id => part(id).slot === 'booster'),
 		mounts: MOUNTS,
 	}
+}
+
+// the new-stage socket: open to a part, locked until more staging is researched, or gone once the
+// research has nothing more to give
+export function staging(ship: Ship, owned: Owned): 'open' | 'locked' | null {
+	if (ship.stages.length < capacity(owned).stages) return 'open'
+	return PARTS.some(p => p.slot === 'rig' && !(p.id in owned)) ? 'locked' : null
 }
 
 // every socket the ship has now, bottom to top, then beside it

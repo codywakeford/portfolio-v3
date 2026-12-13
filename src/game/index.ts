@@ -28,7 +28,7 @@ export const pay = (apogee: number) => Math.round(Math.max(0, apogee) ** 0.85)
 // how long after the end the result comes up: a wreck burns a moment; a spent rocket has already
 // had its second
 const SETTLE = { spent: 0.3, crashed: 1.2, stuck: 0.3 }
-export type { Offer, Mode } from './hangar'
+export type { Offer } from './hangar'
 
 export function Game() {
 	const state = reactive<Save>(fresh())

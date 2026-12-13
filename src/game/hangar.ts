@@ -1,6 +1,6 @@
-// The hangar at the pad: research (what's unlocked, what it costs) and building (a part held, the
-// socket it's over, and the ship as it would be if it were let go there). Holding works the same
-// whether the part was dragged or clicked: pick it up, hover a socket, let go.
+// The hangar at the pad: research (a kind's tree open in the sky, what's unlocked, what it costs) and
+// building (the drawer's parts, a part held, the socket it's over, and the ship as it would be if it
+// were let go there). Holding works the same whether the part was dragged or clicked.
 import { computed, reactive } from 'vue'
 import { LEVELS, part, upgradeCost, type Slot } from './parts'
 import { accepts, build, holds, natural, place, refusal, remove, removable, sockets, takes, type Ship } from './ship'
@@ -9,8 +9,6 @@ import { predict } from './predict'
 import { height, remaining } from '../world/art'
 import { PPM } from '../world/camera'
 import type { Mark } from '../world/play'
-
-export type Mode = 'build' | 'research'
 
 // what clicking a part in a tree would do
 export type Offer =
@@ -25,10 +23,11 @@ const FIT = 330
 export function Hangar(opts: { state: { coins: number, owned: Owned, ship: Ship } }) {
 	const state = opts.state
 	const ui = reactive({
-		mode: 'build' as Mode,
-		kind: 'engine' as Slot,                            // the drawer's kind, or the tree in research
+		open: null as Slot | null,                         // the kind whose research tree is in the sky
+		kind: null as Slot | null,                         // the drawer's kind; null: all of them
+		search: '',                                        // the drawer's search
 		hover: null as string | null,                      // a socket under the pointer
-		inspect: null as string | null,                    // a part under the pointer, in the drawer or a tree
+		inspect: null as { id: string, tree: boolean } | null,  // a part under the pointer: in a tree, or the drawer
 		held: null as { id: string, from: string | null } | null,  // a part picked up: from the drawer, or a socket
 		over: null as string | null,                       // the socket the held part would go in
 		fresh: [] as string[],                             // researched, and not yet seen in the drawer
@@ -61,10 +60,10 @@ export function Hangar(opts: { state: { coins: number, owned: Owned, ship: Ship 
 			const ship = letGo(state.ship, ui.held, ui.over)
 			return ship === state.ship ? null : assess(ship, state.owned)
 		}
-		const id = ui.inspect
-		if (!id) return null
+		if (!ui.inspect) return null
+		const id = ui.inspect.id
 		const level = state.owned[id]
-		if (ui.mode === 'research' && level !== undefined) {
+		if (ui.inspect.tree && level !== undefined) {
 			const o = offer(id)
 			return o.kind === 'upgrade' ? assess(state.ship, { ...state.owned, [id]: level + 1 }) : null
 		}
@@ -96,12 +95,17 @@ export function Hangar(opts: { state: { coins: number, owned: Owned, ship: Ship 
 		ppm: computed(() => Math.min(PPM, Math.floor(FIT / Math.max(1, height(now.value.build)) * 2) / 2)),
 		// does the held part go in this socket
 		accepting: (socket: string) => ui.held !== null && socket !== ui.held.from && accepts(socket, ui.held.id),
-		// how the world traces a piece: the one held over or hovered; in research, the open tree's kind
+		// how the world traces a piece: the one held over or hovered; the open tree's kind
 		mark(socket: string): Mark {
 			const over = ui.over === socket || (ui.over === 'stage' && socket.startsWith(`s${state.ship.stages.length}.`))
 			if (over || ui.hover === socket) return 'hover'
-			if (ui.mode === 'research' && socket !== 'stage' && takes(socket).includes(ui.kind)) return 'open'
+			if (ui.open && socket !== 'stage' && takes(socket).includes(ui.open)) return 'open'
 			return null
+		},
+		// a part's research tree in the sky, or closed if it's already open
+		show(slot: Slot) {
+			ui.open = ui.open === slot ? null : slot
+			ui.inspect = null
 		},
 		pick(id: string, from: string | null) {
 			if (!(id in state.owned)) throw new Error(`Hangar: picking up "${id}", which isn't researched`)
@@ -130,6 +134,7 @@ export function Hangar(opts: { state: { coins: number, owned: Owned, ship: Ship 
 		},
 		// the hangar's state forgotten, for a launch
 		clear() {
+			ui.open = null
 			ui.hover = null
 			ui.inspect = null
 			ui.held = null

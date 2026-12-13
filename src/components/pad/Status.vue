@@ -55,7 +55,7 @@ const flying = computed(() => props.game.phase.value !== 'pad')
 </template>
 
 <style scoped>
-.panel { width: 220px; padding: 14px 16px; border-radius: var(--radius); }
+.panel { width: 272px; padding: 14px 16px; border-radius: var(--radius); }
 .label { margin: 0; font: 10.5px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-mute); }
 .coins { margin: 4px 0 0; font: 600 30px/1 var(--mono); color: var(--ink); letter-spacing: -0.02em; }
 .best { margin: 6px 0 14px; font-size: 12px; color: var(--ink-soft); }

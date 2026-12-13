@@ -13,9 +13,9 @@ import Tree from './Tree.vue'
 import Result from './Result.vue'
 import type { Input } from '../../game/flight/physics'
 
-// The hangar at the foot of the page: what you have on the left; on the right the drawer of parts
-// (or which research to show) over what the rocket adds up to; and the rocket itself, its sockets
-// taking parts dragged or clicked onto them, and in Research its trees growing into the sky above it.
+// The hangar at the foot of the page: on the left what you have, what the rocket adds up to and the
+// launch; on the right the drawer of parts; and the rocket itself, its sockets taking parts dragged
+// or clicked onto them, and a clicked part's research tree growing into the sky above it.
 const props = defineProps<{ depth: number }>()
 const game = inject<Game>('game')
 if (!game) throw new Error('Pad: no game provided')
@@ -33,11 +33,16 @@ const ppm = computed(() => hangar.ppm.value)
 const deck = computed(() => pad(art(game.state.ship.pad)).deck)
 const foot = computed(() => ({ x: size.value.vw / 2, y: size.value.h - props.depth - deck.value * ppm.value }))
 const top = computed(() => foot.value.y - height(hangar.now.value.build) * ppm.value)
+// the tree grows from above the new-stage socket, which stands 6.5 m over the nose
+const crown = computed(() => top.value - 7 * ppm.value)
 
-// Esc puts down what's held, then leaves research
+// Esc puts down what's held, then closes the tree; a click on the open sky closes it too
 const close = () => {
 	if (hangar.ui.held) hold.cancel()
-	else hangar.ui.mode = 'build'
+	else hangar.ui.open = null
+}
+const sky = () => {
+	if (!hangar.ui.held) hangar.ui.open = null
 }
 
 // Space launches once the pad has the bottom of the screen; the page jumps the rest of the way
@@ -112,18 +117,18 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<div ref="el" class="pad" :class="{ holding: hangar.ui.held }">
+	<div ref="el" class="pad" :class="{ holding: hangar.ui.held }" @click="sky">
 		<template v-if="size.h && game.phase.value === 'pad'">
-			<Tree :game="game" :top="top" :ground="foot.y" :x="foot.x" :from="{ x: foot.x, y: top }" />
+			<Tree :game="game" :top="crown" :ground="foot.y" :x="foot.x" :from="{ x: foot.x, y: crown + 8 }" />
 			<Rocket :game="game" :hold="hold" :foot="foot" :ppm="ppm" :deck="deck" />
 		</template>
 		<Result :game="game" @back="back" />
 		<div class="dock">
-			<Status :game="game" @click.stop />
 			<div class="side">
-				<Drawer v-if="size.h && game.phase.value === 'pad'" :game="game" :hold="hold" />
+				<Status :game="game" @click.stop />
 				<Stats :game="game" @launch="launch" />
 			</div>
+			<Drawer v-if="size.h && game.phase.value === 'pad'" :game="game" :hold="hold" />
 		</div>
 		<img v-if="hangar.ui.held && hold.at.value" class="held" :src="icon(hangar.ui.held.id)" alt="" :style="{ left: `${hold.at.value.x}px`, top: `${hold.at.value.y}px` }">
 	</div>

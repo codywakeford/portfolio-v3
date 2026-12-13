@@ -6,11 +6,13 @@ or clicking parts onto sockets, never by positioning anything.
 
 ## Decided
 
-- **Two modes at the pad**, tabs over the right panel: **Build** (the drawer of researched parts,
-  the ship's sockets) and **Research** (a kind's tree in the sky; researching and upgrading only).
-  One row of kinds serves both: in Build it fills the drawer, in Research it opens that tree.
-  Clicking a part on the ship chooses its kind. What's newly researched gets a dot until it's
-  picked up.
+- **No modes.** Clicking a part of the rocket opens its kind's research tree in the sky above it
+  (and narrows the drawer to that kind); a click on the open sky or Esc closes it. A new stage and
+  boosters show as locked sockets before they're researched, so their trees are found the same
+  way. The right side is the parts drawer, always open: a search, the kinds (or All), and a grid of
+  what's researched, each kind ending with its next research, which opens that tree. Coins, the
+  ship's figures and the launch stack on the left. (A first pass had Build and Research tabs; one
+  click on the rocket was simpler.)
 - **The ship** (`game/ship.ts`): stages from the bottom (a tank and an engine each, either possibly
   empty), a pair of boosters beside the first, fins on the first, a nose, gadget mounts, the pad.
   Sockets are named as the art's pieces are (`s0.tank`, `s1.engine`, `nose`, `fins`, `boosters`,
@@ -36,8 +38,9 @@ or clicking parts onto sockets, never by positioning anything.
   (or raise dust on the spit). Spectacle only, for now.
 - **A tall rocket zooms the world out** (`Play.ppm`), in half-pixel steps, from the ship as it
   stands, so a preview never zooms under the pointer.
-- **The right column never changes height with what's hovered** (a fixed header, a stage-bar row
-  for every stage the research allows): otherwise the drawer jumps under the pointer.
+- **Panels never change height with what's hovered or typed** (a fixed header, a stage-bar row for
+  every stage the research allows, a fixed-height drawer list): they're anchored at the bottom, so
+  otherwise what's above jumps under the pointer, or the search box moves while it's typed in.
 - Saves are version 3 (the ship); 1 and 2 walk up a version at a time.
 
 ## Built
@@ -48,13 +51,14 @@ or clicking parts onto sockets, never by positioning anything.
   (boosters), Decoupler and Third stage (rigging).
 - `world/art/build.ts`: a build laid out as pieces, each knowing its socket and drawing itself;
   the pad, the flight and falling stages draw from it. `boosters.ts`: their art.
-- `components/pad/`: `Drawer.vue`, `hold.ts`, `kinds.ts`; `Rocket.vue` as sockets; `Stats.vue` with
+- `components/pad/`: `Drawer.vue` (search, kinds, grid), `hold.ts`, `kinds.ts`; `Rocket.vue` as sockets; `Stats.vue` with
   stage bars; `Status.vue` with stage and booster gauges.
 
 ## Checked
 
-Headless: research by clicking nodes, a barrel dragged onto `+ stage`, a can clicked onto the empty
-engine, fireworks dragged onto the booster socket; launched, the fireworks and stage 1 dropped and
+Headless: research by clicking the locked stage and booster sockets and then the nodes, a barrel
+dragged onto `+ stage`, a can clicked onto the empty
+engine, fireworks found by search and dragged onto the booster socket; launched, the fireworks and stage 1 dropped and
 fell, stage 2 lit: 395 m against 397 predicted. Swapping, lifting off (a stage with nothing goes),
 the nose staying put. A three-stage steel/carbon/aluminium ship with solids on the tower fits the
 pad. Saves from versions 1 and 2 migrate; broken ships are refused. The single barrel still flies
@@ -63,6 +67,6 @@ no dev strings.
 
 ## Next
 
-- Sprint 10: the radial tree, with branches and the forks (solid or liquid, big or light, stable or
+- Sprint 11 (after the sky, sprint 10): the radial tree, with branches and the forks (solid or liquid, big or light, stable or
   agile). The current per-kind chains are a stand-in; on a tall rocket the tree grows beside it.
 - Gadgets beyond the magnet and bumper; four strap-ons; parachute recovery.

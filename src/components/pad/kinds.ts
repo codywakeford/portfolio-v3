@@ -1,16 +1,14 @@
-// The kinds of part, as the drawer and the research name them, and what a socket is called.
+// The kinds of part the drawer holds, and what a socket is called.
 import type { Slot } from '../../game/parts'
 
-export const KINDS: { slot: Slot, name: string, research: boolean }[] = [
-	{ slot: 'engine', name: 'Engines', research: false },
-	{ slot: 'body', name: 'Tanks', research: false },
-	{ slot: 'booster', name: 'Boosters', research: false },
-	{ slot: 'nose', name: 'Noses', research: false },
-	{ slot: 'fins', name: 'Fins', research: false },
-	{ slot: 'extra', name: 'Gadgets', research: false },
-	{ slot: 'pad', name: 'Pads', research: false },
-	// staging is only researched: it gives the ship sockets, and isn't fitted
-	{ slot: 'rig', name: 'Staging', research: true },
+export const KINDS: { slot: Slot, name: string }[] = [
+	{ slot: 'engine', name: 'Engines' },
+	{ slot: 'body', name: 'Tanks' },
+	{ slot: 'booster', name: 'Boosters' },
+	{ slot: 'nose', name: 'Noses' },
+	{ slot: 'fins', name: 'Fins' },
+	{ slot: 'extra', name: 'Gadgets' },
+	{ slot: 'pad', name: 'Pads' },
 ]
 
 export function socketName(socket: string): string {
