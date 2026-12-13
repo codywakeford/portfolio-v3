@@ -5,14 +5,29 @@ import { ball, cylinder, flat, light, line, rgb } from './paint'
 
 export const DECK = 5  // the deck's height: the rocket stands this far up
 
-export function drawPad(ctx: CanvasRenderingContext2D, t: number) {
-	// lit ground under the lights, before anything stands on it
+// the beacon atop the tower's mast, in metres from the rocket's foot: it blinks, so it's drawn apart
+export const BEACON = { x: -14, y: -(DECK + 72 + 9) }
+export const blink = (t: number) => Math.sin(t * 2.4) > 0.2
+
+export function drawBeacon(ctx: CanvasRenderingContext2D, on: boolean) {
+	light(ctx, 0, 0, 3, C.beacon, on ? 1 : 0.4)
+}
+
+// everything that stands still
+export function drawPad(ctx: CanvasRenderingContext2D) {
+	// lit ground under the lights: light, not paint, so it fades out as a scatter of warm pixels
 	for (const x of [-34, 30]) {
-		const g = ctx.createRadialGradient(x, 0, 0, x, 0, 30)
-		g.addColorStop(0, rgb(C.lamp, 0.22))
-		g.addColorStop(1, rgb(C.lamp, 0, 0))
+		ctx.save()
+		ctx.translate(x, 0)
+		ctx.scale(1, 0.3)
+		const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 30)
+		g.addColorStop(0, rgb(C.lamp, 0.9, 0.45))
+		g.addColorStop(1, rgb(C.lamp, 0.9, 0))
 		ctx.fillStyle = g
-		ctx.fillRect(x - 30, -30, 60, 34)
+		ctx.beginPath()
+		ctx.arc(0, 0, 30, 0, Math.PI * 2)
+		ctx.fill()
+		ctx.restore()
 	}
 
 	// the deck, with the trench's mouth under the rocket
@@ -20,7 +35,7 @@ export function drawPad(ctx: CanvasRenderingContext2D, t: number) {
 	flat(ctx, [[-27, -DECK], [27, -DECK], [27, -DECK + 0.6], [-27, -DECK + 0.6]], C.concrete, 1.5)
 	flat(ctx, [[-4.5, -DECK + 0.6], [4.5, -DECK + 0.6], [3.5, 0], [-3.5, 0]], C.black)
 
-	tower(ctx, -14, -DECK, t)
+	tower(ctx, -14, -DECK)
 
 	// the water tank, on legs
 	ball(ctx, 40, -18, 5, C.steel)
@@ -33,7 +48,7 @@ export function drawPad(ctx: CanvasRenderingContext2D, t: number) {
 	}
 }
 
-function tower(ctx: CanvasRenderingContext2D, x: number, base: number, t: number) {
+function tower(ctx: CanvasRenderingContext2D, x: number, base: number) {
 	const w = 7
 	const h = 72
 	// a lattice: two legs, rungs, and a cross in each bay
@@ -41,12 +56,11 @@ function tower(ctx: CanvasRenderingContext2D, x: number, base: number, t: number
 	ctx.fillStyle = rgb(C.black, 1, 0.55)
 	for (let y = 0; y < h - 1; y += 4) ctx.fillRect(x - w / 2 + 0.6, base - y - 3.4, w - 1.2, 2.8)
 	for (let y = 0; y < h - 1; y += 4) {
-		line(ctx, [[x - w / 2 + 0.6, base - y], [x + w / 2 - 0.6, base - y - 4]], C.tower, 0.25, 0.9)
-		line(ctx, [[x + w / 2 - 0.6, base - y], [x - w / 2 + 0.6, base - y - 4]], C.tower, 0.25, 0.9)
+		line(ctx, [[x - w / 2 + 0.6, base - y], [x + w / 2 - 0.6, base - y - 4]], C.tower, 0.4, 0.9)
+		line(ctx, [[x + w / 2 - 0.6, base - y], [x - w / 2 + 0.6, base - y - 4]], C.tower, 0.4, 0.9)
 	}
 	// arms out to the rocket
 	for (const y of [18, 40, 60]) flat(ctx, [[x + w / 2, base - y], [x + 11, base - y], [x + 11, base - y - 1.4], [x + w / 2, base - y - 1.4]], C.steel, 0.9)
-	// the lightning mast and its beacon, blinking
+	// the lightning mast; its beacon is drawBeacon
 	line(ctx, [[x, base - h], [x, base - h - 9]], C.steel, 0.4)
-	light(ctx, x, base - h - 9, 3, C.beacon, 0.35 + 0.65 * (Math.sin(t * 2.4) > 0.2 ? 1 : 0.15))
 }

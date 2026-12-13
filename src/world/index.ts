@@ -6,9 +6,9 @@ import { Frame } from './frame'
 import { Loop } from './loop'
 import { levels } from './levels'
 
-export async function World(opts: { canvas: HTMLCanvasElement, ground: () => number | null, still: boolean }) {
+export function World(opts: { canvas: HTMLCanvasElement, ground: () => number | null, still: boolean }) {
 	const level = levels[0]
-	const renderer = await Renderer({ canvas: opts.canvas })
+	const renderer = Renderer({ canvas: opts.canvas })
 	const scene = Scene({ level: level })
 	const frame = Frame({ renderer: renderer, scene: scene, ground: opts.ground, still: opts.still })
 	const loop = Loop({ tick: frame.draw })
@@ -23,4 +23,4 @@ export async function World(opts: { canvas: HTMLCanvasElement, ground: () => num
 	}
 }
 
-export type World = Awaited<ReturnType<typeof World>>
+export type World = ReturnType<typeof World>

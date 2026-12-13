@@ -1,6 +1,7 @@
 // The few ways the art is painted. Everything is in metres, origin at the base, y up negative.
-// Shading matters more than outline here: the renderer picks glyphs by brightness, so a lit
-// cylinder becomes `%#@` down its middle and `=+` at its edges, which is what makes it read as round.
+// Shading matters more than outline: the renderer cuts it into bands, so a lit cylinder becomes a
+// bright stripe left of centre stepping down to dark edges, which is what makes it read as round.
+// Anything translucent (light, halos, pools) becomes a dither of full-colour pixels.
 import type { Rgb } from '../levels'
 
 export function rgb(c: Rgb, k = 1, a = 1) {

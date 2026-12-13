@@ -1,5 +1,5 @@
 // Every piece of art, in one catalogue: what the dev pages show, and what the game looks up.
-import { drawPad } from './pad'
+import { BEACON, blink, drawBeacon, drawPad } from './pad'
 import { moon } from './bodies'
 import { balloon, bird, debris, meteor, plane, satellite, station } from './hazards'
 import { coin, crate, fuel } from './pickups'
@@ -40,7 +40,11 @@ export const catalogue: Art[] = [
 	})),
 	{ id: 'plume-kerosene', name: 'Kerosene plume', group: 'Parts', size: { w: 12, h: 22 }, draw: (ctx, t) => { ctx.translate(0, -22); plume(ctx, 'kerosene', 6, t, 1) } },
 	{ id: 'plume-ion', name: 'Ion plume', group: 'Parts', size: { w: 12, h: 10 }, draw: (ctx, t) => { ctx.translate(0, -10); plume(ctx, 'ion', 6, t, 1) } },
-	{ id: 'pad', name: 'Launch pad', group: 'Ground', note: 'Deck, tower, lights, water tank', size: { w: 100, h: 86 }, draw: drawPad },
+	{ id: 'pad', name: 'Launch pad', group: 'Ground', note: 'Deck, tower, lights, water tank', size: { w: 100, h: 86 }, draw: (ctx, t) => {
+		drawPad(ctx)
+		ctx.translate(BEACON.x, BEACON.y)
+		drawBeacon(ctx, blink(t))
+	} },
 	{ id: 'bird', name: 'Bird', group: 'Hazards', note: 'The page, troposphere', size: { w: 5, h: 3 }, draw: bird },
 	{ id: 'plane', name: 'Airliner', group: 'Hazards', note: 'Troposphere', size: { w: 50, h: 14 }, draw: plane },
 	{ id: 'balloon', name: 'Weather balloon', group: 'Hazards', note: 'Stratosphere', size: { w: 16, h: 22 }, draw: balloon },
@@ -54,6 +58,6 @@ export const catalogue: Art[] = [
 	{ id: 'moon', name: 'The Moon', group: 'Bodies', note: 'The destination', size: { w: 50, h: 50 }, draw: ctx => moon(ctx, 20) },
 ]
 
-export { drawPad, DECK } from './pad'
+export { drawPad, drawBeacon, blink, BEACON, DECK } from './pad'
 export { drawRocket, STARTER, height, type Build } from './rocket'
 export { moon } from './bodies'

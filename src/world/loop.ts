@@ -1,23 +1,27 @@
 // The frame loop: every animation frame, asleep while the tab is hidden. It keeps the last second's
-// average frame time, so the dev pages can show what drawing costs.
+// timings: how long a frame's own work took on the CPU, and how often frames actually came.
 export function Loop(opts: { tick: (t: number) => void }) {
 	let frame = 0
+	let previous = 0
 	const start = performance.now()
-	const samples: number[] = []
+	const work: number[] = []
+	const gaps: number[] = []
 	const run = (now: number) => {
 		frame = requestAnimationFrame(run)
 		const before = performance.now()
 		opts.tick((now - start) / 1000)
-		samples.push(performance.now() - before)
-		if (samples.length > 60) samples.shift()
+		keep(work, performance.now() - before)
+		if (previous) keep(gaps, now - previous)
+		previous = now
 	}
 	const visibility = () => {
 		cancelAnimationFrame(frame)
+		previous = 0
 		if (!document.hidden) frame = requestAnimationFrame(run)
 	}
 	return {
-		// milliseconds a frame spends drawing, on average
-		cost: () => samples.length ? samples.reduce((a, b) => a + b, 0) / samples.length : 0,
+		// milliseconds of CPU a frame, and frames a second, on average
+		stats: () => ({ cpu: mean(work), fps: gaps.length ? 1000 / mean(gaps) : 0 }),
 		start() {
 			document.addEventListener('visibilitychange', visibility)
 			frame = requestAnimationFrame(run)
@@ -27,4 +31,15 @@ export function Loop(opts: { tick: (t: number) => void }) {
 			cancelAnimationFrame(frame)
 		},
 	}
+}
+
+export type Loop = ReturnType<typeof Loop>
+
+function keep(list: number[], v: number) {
+	list.push(v)
+	if (list.length > 60) list.shift()
+}
+
+function mean(list: number[]) {
+	return list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0
 }

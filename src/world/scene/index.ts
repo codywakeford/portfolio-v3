@@ -3,7 +3,7 @@ import { Sky } from './sky'
 import { Land } from './land'
 import type { Level } from '../levels'
 import type { Camera } from '../camera'
-import type { Brushes } from '../brush'
+import type { Picture } from '../picture'
 
 export function Scene(opts: { level: Level }) {
 	const sky = Sky({ level: opts.level })
@@ -11,9 +11,9 @@ export function Scene(opts: { level: Level }) {
 	return {
 		sky: sky,
 		land: land,
-		draw(b: Brushes, cam: Camera, t: number) {
-			sky.draw(b, cam, t)
-			land.draw(b, cam, t)
+		draw(p: Picture, cam: Camera, t: number) {
+			sky.draw(p, cam, t)
+			land.draw(p, cam, t)
 		},
 	}
 }

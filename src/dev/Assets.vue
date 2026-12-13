@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef } from 'vue'
 import { useHead } from '@unhead/vue'
 import Tile from './Tile.vue'
 import { Gallery } from './gallery'
@@ -7,16 +7,15 @@ import { fitArt, fromAltitude } from './paint'
 import { catalogue, type Group } from '../world/art'
 import { Scene } from '../world/scene'
 import { Loop } from '../world/loop'
-import { LOOK, SPECS, GLYPHS } from '../world/render'
+import { LOOK } from '../world/render'
+import Perf from './Perf.vue'
 import { levels, zone } from '../world/levels'
 
 // Dev only: every piece of art, raw or in characters, and the sky from any altitude.
 useHead({ title: 'Assets · dev' })
 
-// the detail layer's cell, the one that decides how sharp the art looks
-const CELLS = [{ w: 3, h: 5 }, { w: 4, h: 7 }, { w: 5, h: 9 }, { w: 6, h: 10 }]
 const level = levels[0]
-const mode = reactive({ raw: false, still: false, specs: structuredClone(SPECS), look: structuredClone(LOOK) })
+const mode = reactive({ raw: false, still: false, look: structuredClone(LOOK) })
 const gallery = shallowRef<Gallery | null>(null)
 provide('gallery', gallery)
 
@@ -34,22 +33,13 @@ const groups = computed(() => {
 const painters = new Map(catalogue.map(art => [art.id, fitArt(art)]))
 
 const loop = Loop({ tick: t => gallery.value?.draw(t) })
-// what a frame of every tile costs to draw, refreshed twice a second
-const cost = ref(0)
-const costTimer = setInterval(() => { cost.value = loop.cost() }, 500)
 
-async function boot() {
-	const next = await Gallery(mode)
-	gallery.value?.dispose()
-	gallery.value = next
-}
-onMounted(async () => {
-	await boot()
+
+onMounted(() => {
+	gallery.value = Gallery(mode)
 	loop.start()
 })
-watch(() => mode.specs.detail.cell, boot)
 onBeforeUnmount(() => {
-	clearInterval(costTimer)
 	loop.stop()
 	gallery.value?.dispose()
 })
@@ -64,43 +54,21 @@ function km(m: number) {
 		<header class="header">
 			<p class="eyebrow"><b>Dev</b> <i>//</i> not shipped</p>
 			<h1 class="title">Assets</h1>
-			<p class="summary">Every piece of art in the world, drawn from code, as the renderer sees it. Raw shows the scene before it becomes characters.</p>
+			<p class="summary">Every piece of art in the world, drawn from code, as pixel art. Raw shows it as drawn, before it becomes pixel art.</p>
 		</header>
 
 		<section class="controls">
 			<label><input v-model="mode.raw" type="checkbox"> Raw</label>
 			<label><input v-model="mode.still" type="checkbox"> Still</label>
-			<label>Style
-				<select v-model="mode.look.style">
-					<option value="pixel">Pixel</option>
-					<option value="ascii">ASCII</option>
+			<label>Pixel
+				<select v-model.number="mode.look.pixel">
+					<option v-for="n in [2, 3, 4, 5, 6]" :key="n" :value="n">{{ n }} px</option>
 				</select>
 			</label>
-			<template v-if="mode.look.style === 'pixel'">
-				<label>Pixel
-					<select v-model.number="mode.look.pixel">
-						<option v-for="n in [2, 3, 4, 5, 6]" :key="n" :value="n">{{ n }} px</option>
-					</select>
-				</label>
-				<label>Bands <input v-model.number="mode.look.levels" type="range" min="2" max="16" step="1"> <b class="value">{{ mode.look.levels.toFixed(0) }}</b></label>
-				<label>Dither <input v-model.number="mode.look.dither" type="range" min="0" max="2" step="0.05"> <b class="value">{{ mode.look.dither.toFixed(2) }}</b></label>
-				<label>Outline <input v-model.number="mode.look.outline" type="range" min="0" max="1" step="0.05"> <b class="value">{{ mode.look.outline.toFixed(2) }}</b></label>
-			</template>
-			<template v-else>
-			<label>Detail cell
-				<select v-model="mode.specs.detail.cell">
-					<option v-for="c in CELLS" :key="c.w" :value="c">{{ c.w }}×{{ c.h }}</option>
-				</select>
-			</label>
-			<label>Glow <input v-model.number="mode.look.glow" type="range" min="0" max="2" step="0.05"></label>
-			<label>Floor <input v-model.number="mode.look.floor" type="range" min="0" max="0.5" step="0.01"></label>
-			<label>Sharp <input v-model.number="mode.look.sharp" type="range" min="1" max="4" step="0.1"></label>
-			<label>Density <input v-model.number="mode.look.density" type="range" min="0.2" max="1" step="0.05"></label>
-			<label>Vary <input v-model.number="mode.look.vary" type="range" min="0" max="0.5" step="0.01"></label>
-			<label>Mottle <input v-model.number="mode.look.mottle" type="range" min="0" max="1" step="0.05"></label>
-			<code class="ramp">{{ GLYPHS }}</code>
-			</template>
-			<span class="cost">{{ cost.toFixed(1) }} ms</span>
+			<label>Bands <input v-model.number="mode.look.levels" type="range" min="2" max="16" step="1"> <b class="value">{{ mode.look.levels.toFixed(0) }}</b></label>
+			<label>Dither <input v-model.number="mode.look.dither" type="range" min="0" max="2" step="0.05"> <b class="value">{{ mode.look.dither.toFixed(2) }}</b></label>
+			<label>Outline <input v-model.number="mode.look.outline" type="range" min="0" max="1" step="0.05"> <b class="value">{{ mode.look.outline.toFixed(2) }}</b></label>
+			<Perf v-if="gallery" :loop="loop" :renderer="gallery.renderer" />
 		</section>
 
 		<section class="section">
@@ -143,7 +111,6 @@ function km(m: number) {
 }
 .controls label { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .controls select { background: transparent; color: var(--ink); border: 1px solid var(--rule); border-radius: 2px; font: inherit; }
-.ramp { color: var(--ink-mute); letter-spacing: 0.1em; }
 .cost { color: var(--accent); }
 .value { font-weight: 400; color: var(--ink); min-width: 2.5em; }
 

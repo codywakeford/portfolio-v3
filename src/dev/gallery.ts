@@ -1,25 +1,25 @@
-// Renders many small tiles with one renderer: each tile paints its scene, the renderer turns it
-// into characters off-screen, and the result is copied into the tile. Browsers allow only a few
-// WebGL contexts per page, so tiles never get their own.
-import { Renderer, type Look, type Specs } from '../world/render'
-import { brushes, raw, type Brushes } from '../world/brush'
+// Renders many small tiles with one renderer: each tile paints its scene, the renderer draws it
+// off-screen, and the result is copied into the tile. Browsers allow only a few WebGL contexts per
+// page, so tiles never get their own. Its atlas is larger than the page's: it holds every tile's art.
+import { Renderer, type Look } from '../world/render'
+import { raw, type Picture } from '../world/picture'
 
 export type View = { w: number, h: number }
 export type Tile = {
 	canvas: HTMLCanvasElement
-	paint: (b: Brushes, view: View, t: number) => void
+	paint: (p: Picture, view: View, t: number) => void
 }
 
-export type Mode = { raw: boolean, still: boolean, specs: Specs, look: Look }
+export type Mode = { raw: boolean, still: boolean, look: Look }
 
-export async function Gallery(mode: Mode) {
-	const renderer = await Renderer({ canvas: document.createElement('canvas'), specs: mode.specs, look: mode.look, keep: true })
-	const rendered = brushes(renderer)
+export function Gallery(mode: Mode) {
+	const renderer = Renderer({ canvas: document.createElement('canvas'), look: mode.look, keep: true, atlas: 4096 })
 	const tiles = new Set<Tile>()
 	let size = { w: 0, h: 0 }
 
 	return {
 		mode: mode,
+		renderer: renderer,
 		add: (tile: Tile) => tiles.add(tile),
 		remove: (tile: Tile) => tiles.delete(tile),
 		draw(t: number) {
@@ -27,6 +27,9 @@ export async function Gallery(mode: Mode) {
 			for (const tile of tiles) {
 				const view = { w: tile.canvas.clientWidth, h: tile.canvas.clientHeight }
 				if (!view.w || !view.h) continue
+				// off screen: skip it, it costs as much as one on screen
+				const box = tile.canvas.getBoundingClientRect()
+				if (box.bottom < 0 || box.top > window.innerHeight) continue
 				const ratio = renderer.ratio
 				if (tile.canvas.width !== Math.round(view.w * ratio)) {
 					tile.canvas.width = Math.round(view.w * ratio)
@@ -39,20 +42,18 @@ export async function Gallery(mode: Mode) {
 				out.fillRect(0, 0, tile.canvas.width, tile.canvas.height)
 				const time = mode.still ? 0 : t
 
-				// raw: the scene as drawn, before it becomes characters
+				// raw: the art as drawn, before it becomes pixel art
 				if (mode.raw) {
 					out.setTransform(ratio, 0, 0, ratio, 0, 0)
-					out.save()
-					tile.paint(raw(out), view, time)
-					out.restore()
+					tile.paint(raw(out, mode.look.pixel, view), view, time)
 					continue
 				}
 				if (size.w !== view.w || size.h !== view.h) {
 					size = view
 					renderer.size(view.w, view.h)
 				}
-				renderer.clear()
-				tile.paint(rendered, view, time)
+				renderer.begin()
+				tile.paint(renderer.picture, view, time)
 				renderer.render()
 				out.drawImage(renderer.canvas, 0, 0)
 			}
@@ -61,4 +62,4 @@ export async function Gallery(mode: Mode) {
 	}
 }
 
-export type Gallery = Awaited<ReturnType<typeof Gallery>>
+export type Gallery = ReturnType<typeof Gallery>

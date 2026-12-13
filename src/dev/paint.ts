@@ -2,26 +2,29 @@
 import type { Art } from '../world/art'
 import { Camera, PPM } from '../world/camera'
 import type { Scene } from '../world/scene'
-import type { Brushes } from '../world/brush'
+import type { Picture } from '../world/picture'
 import type { View } from './gallery'
 
-// art is what you look at, so it's drawn in the detail layer
+// art that moves is baked as a loop of frames: 12, two seconds round
+const FRAMES = 12
+const FPS = 6
+
 export function fitArt(art: Art) {
-	return (b: Brushes, view: View, t: number) => {
-		const ctx = b.detail.ctx
+	return (p: Picture, view: View, t: number) => {
 		const s = Math.min((view.w - 28) / art.size.w, (view.h - 28) / art.size.h)
-		ctx.save()
-		ctx.translate(view.w / 2, view.h - 14 - Math.max(0, (view.h - 28 - art.size.h * s) / 2))
-		ctx.scale(s, s)
-		art.draw(ctx, t)
-		ctx.restore()
+		const foot = view.h - 14 - Math.max(0, (view.h - 28 - art.size.h * s) / 2)
+		const frame = Math.floor(t * FPS) % FRAMES
+		p.sprite(`${art.id}:${view.w}x${view.h}:${frame}`, { w: view.w, h: view.h, x: view.w / 2, y: foot }, ctx => {
+			ctx.scale(s, s)
+			art.draw(ctx, frame / FPS)
+		}, view.w / 2, foot)
 	}
 }
 
 // the world seen with the camera's lower edge at an altitude; at 0 the ground sits near the bottom
 export function fromAltitude(scene: Scene, alt: () => number) {
-	return (b: Brushes, view: View, t: number) => {
+	return (p: Picture, view: View, t: number) => {
 		const ground = view.h - 90 + alt() * PPM
-		scene.draw(b, Camera({ ppm: PPM, ground: ground, centre: view.w / 2, view: view }), t)
+		scene.draw(p, Camera({ ppm: PPM, ground: ground, centre: view.w / 2, view: view }), t)
 	}
 }

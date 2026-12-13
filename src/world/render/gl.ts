@@ -35,20 +35,3 @@ export function texture(gl: WebGL2RenderingContext, filter: 'nearest' | 'linear'
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
 	return t
 }
-
-// a texture you can render into: one texel a cell, holding the cell's colour and glyph
-export function target(gl: WebGL2RenderingContext) {
-	const t = texture(gl, 'nearest')
-	const fbo = gl.createFramebuffer()
-	return {
-		texture: t,
-		fbo: fbo,
-		size(w: number, h: number) {
-			gl.bindTexture(gl.TEXTURE_2D, t)
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-			gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
-			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0)
-			gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-		},
-	}
-}

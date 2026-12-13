@@ -1,12 +1,10 @@
 // One frame of the world behind the page: fit the canvas to the window, place the camera on the
-// page's ground line, draw the scene, turn it into characters.
+// page's ground line, draw the scene as pixel art.
 import { Camera, PPM } from './camera'
-import { brushes } from './brush'
 import type { Renderer } from './render'
 import type { Scene } from './scene'
 
 export function Frame(opts: { renderer: Renderer, scene: Scene, ground: () => number | null, still: boolean }) {
-	const b = brushes(opts.renderer)
 	let view = { w: 0, h: 0 }
 	return {
 		draw(t: number) {
@@ -17,8 +15,8 @@ export function Frame(opts: { renderer: Renderer, scene: Scene, ground: () => nu
 			// with no ground on the page, it's far below: the sky alone
 			const ground = opts.ground() ?? view.h + 100_000
 			const cam = Camera({ ppm: PPM, ground: ground, centre: view.w / 2, view: view })
-			opts.renderer.clear()
-			opts.scene.draw(b, cam, opts.still ? 0 : t)
+			opts.renderer.begin()
+			opts.scene.draw(opts.renderer.picture, cam, opts.still ? 0 : t)
 			opts.renderer.render()
 		},
 	}

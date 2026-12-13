@@ -2,7 +2,7 @@
 
 _Started 2026-12-13._
 
-## The game, decided (built over sprints 4–6)
+## The game, decided (built over sprints 5–7)
 
 - **For engineers, not kids.** The trade-offs can be real and a little deep: thrust against efficiency,
   mass against fuel, what works in air and what only works in vacuum.
@@ -27,7 +27,7 @@ _Started 2026-12-13._
   curve checks this rather than a guess.
 - **The hangar is the launch pad.** Clicking the pad dims the page and rings the rocket with its parts.
 
-Sprints: 2 renderer, art and sky · 3 the renderer, properly · 4 flight to 100 km · 5 the hangar, tree and saves · 6 to the Moon.
+Sprints: 2 renderer, art and sky · 3 the renderer, properly · 4 sprites and the perf baseline · 5 flight to 100 km · 6 the hangar, tree and saves · 7 to the Moon.
 
 ## This sprint
 

@@ -1,14 +1,15 @@
-// The sky: its tint, the stars the air lets through, the Moon, the haze over the horizon,
-// and far above, the airglow line where space begins.
+// The sky: its tint and the haze over the horizon (a shader), the stars the air lets through (dots),
+// the Moon (a sprite), and far above, the airglow line where space begins.
 import { Random } from '../random'
 import { moon } from '../art'
 import { sky as skyAt, type Level } from '../levels'
 import type { Camera } from '../camera'
-import type { Brushes } from '../brush'
+import type { Picture, Rgb } from '../picture'
 
-type Star = { x: number, y: number, b: number, hue: [number, number, number], twinkle: number, phase: number }
+type Star = { x: number, y: number, b: number, hue: Rgb, twinkle: number, phase: number }
 
-const AIRGLOW: [number, number, number] = [0.3, 0.95, 0.5]
+const MOON = 30
+const HAZE = 520
 
 export function Sky(opts: { level: Level }) {
 	const random = Random(opts.level.seed)
@@ -23,64 +24,36 @@ export function Sky(opts: { level: Level }) {
 	}))
 
 	return {
-		draw(b: Brushes, cam: Camera, t: number) {
-			const ctx = b.sky.ctx
+		draw(p: Picture, cam: Camera, t: number) {
 			const { w, h } = cam.view
 			const alt = Math.max(0, (cam.top() + cam.bottom()) / 2)
 			const air = skyAt(opts.level, alt)
-
-			ctx.fillStyle = color(air.tint)
-			ctx.fillRect(0, 0, w, h)
+			const glow = opts.level.airglow === null ? null : cam.y(opts.level.airglow)
+			p.sky({
+				tint: air.tint,
+				haze: air.haze,
+				ground: cam.ground,
+				hazeHeight: HAZE,
+				hazeAlpha: 0.5,
+				glow: glow !== null && glow > -60 && glow < h + 60 ? { y: glow, strength: 0.55 } : null,
+			})
 
 			// stars: dimmed by the air above you, and more again near the horizon
 			const strip = Math.max(h * 1.6, 1400)
 			const slide = cam.top() * cam.ppm * 0.04
 			for (const s of stars) {
-				const x = s.x * w
 				const y = ((s.y * strip + slide) % strip) - (strip - h) / 2
 				if (y < 0 || y > h) continue
 				const horizon = Math.min(1, Math.max(0, (cam.ground - y) / 380))
 				const shine = (0.15 + s.b * 0.85) * air.stars * horizon * (0.72 + 0.28 * Math.sin(t * s.twinkle + s.phase))
 				if (shine < 0.05) continue
-				// a star is a free glyph: the brightest get a cross, the faint a dot
-				const glyph = s.b > 0.8 ? '+' : s.b > 0.45 ? '*' : s.b > 0.2 ? "'" : '.'
-				b.sky.put(x, y, 9 + s.b * 6, glyph, s.hue, Math.min(1, shine * 1.5))
+				p.dot(s.x * w, y, s.b > 0.8 ? 2 : 1, s.hue, Math.min(1, shine * 1.5))
 			}
 
 			// the Moon, high and to the right, sliding a touch slower than the stars
-			const d = b.detail.ctx
-			d.save()
-			d.translate(w * 0.955, h * 0.2 + slide * 0.3)
-			moon(d, 30)
-			d.restore()
-
-			// haze over the horizon, where the most air is between you and the sky
-			if (cam.ground < h + 600) {
-				const g = ctx.createLinearGradient(0, cam.ground, 0, cam.ground - 520)
-				g.addColorStop(0, color(air.haze, 0.5))
-				g.addColorStop(1, color(air.haze, 0))
-				ctx.fillStyle = g
-				ctx.fillRect(0, cam.ground - 520, w, 520)
-			}
-
-			// the airglow line: a thin green band, the edge of space
-			if (opts.level.airglow !== null) {
-				const y = cam.y(opts.level.airglow)
-				if (y > -60 && y < h + 60) {
-					const g = ctx.createLinearGradient(0, y - 40, 0, y + 40)
-					g.addColorStop(0, color(AIRGLOW, 0))
-					g.addColorStop(0.5, color(AIRGLOW, 0.55))
-					g.addColorStop(1, color(AIRGLOW, 0))
-					ctx.fillStyle = g
-					ctx.fillRect(0, y - 40, w, 80)
-				}
-			}
+			p.sprite('moon', { w: MOON * 4.6, h: MOON * 4.6, x: MOON * 2.3, y: MOON * 3.3 }, ctx => moon(ctx, MOON), w * 0.955, h * 0.2 + slide * 0.3)
 		},
 	}
 }
 
 export type Sky = ReturnType<typeof Sky>
-
-function color(c: [number, number, number], a = 1) {
-	return `rgba(${Math.round(c[0] * 255)}, ${Math.round(c[1] * 255)}, ${Math.round(c[2] * 255)}, ${a})`
-}
