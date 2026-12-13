@@ -8,6 +8,8 @@ import { site } from '../site'
 // Who this is, the site's contents, and where else to find him.
 // On small screens it shrinks to the name and a menu; any navigation closes the menu.
 const open = ref(false)
+// links to the dev pages, only under bun dev: the build drops the list
+const dev = import.meta.env.DEV ? [{ to: '/dev/assets', label: 'Assets' }] : []
 const route = useRoute()
 watch(() => route.path, () => { open.value = false })
 </script>
@@ -31,6 +33,10 @@ watch(() => route.path, () => { open.value = false })
 						<span>{{ page.title }}</span>
 						<span class="years">{{ page.years }}</span>
 					</RouterLink>
+				</section>
+				<section v-if="dev.length" class="group">
+					<h2 class="eyebrow">Dev</h2>
+					<RouterLink v-for="d in dev" :key="d.to" :to="d.to" class="item hit">{{ d.label }}</RouterLink>
 				</section>
 			</nav>
 

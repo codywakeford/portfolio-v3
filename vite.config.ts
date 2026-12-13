@@ -3,7 +3,7 @@ import Vue from '@vitejs/plugin-vue'
 import Markdown from 'unplugin-vue-markdown/vite'
 import Icons from 'unplugin-icons/vite'
 import Shiki from '@shikijs/markdown-exit'
-import { headings } from './build/headings'
+import { headings } from './build/headings.ts'
 
 export default defineConfig({
 	plugins: [

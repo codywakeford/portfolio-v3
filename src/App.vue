@@ -1,18 +1,23 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import World from './components/World.vue'
 import Sidebar from './components/Sidebar.vue'
 import Ground from './components/Ground.vue'
+
+// the world draws the land where the page's ground is
+const ground = ref<InstanceType<typeof Ground> | null>(null)
+const line = () => ground.value?.line() ?? null
 </script>
 
 <template>
-	<World />
+	<World :ground="line" />
 	<div class="shell">
 		<Sidebar />
 		<main class="main">
 			<RouterView />
 		</main>
 	</div>
-	<Ground />
+	<Ground ref="ground" />
 </template>
 
 <style scoped>

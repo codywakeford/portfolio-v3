@@ -5,6 +5,9 @@ import Callout from './components/Callout.vue'
 import Figure from './components/Figure.vue'
 import Overview from './content/overview.md'
 import { routes } from './content'
+
+// pages for working on the site, only under bun dev: the build never sees them
+const dev = import.meta.env.DEV ? [{ path: '/dev/assets', component: () => import('./dev/Assets.vue') }] : []
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
 import './styles/theme.css'
@@ -13,7 +16,7 @@ import './styles/prose.css'
 export const createApp = ViteSSG(
 	App,
 	{
-		routes: [{ path: '/', component: Overview }, ...routes],
+		routes: [{ path: '/', component: Overview }, ...routes, ...dev],
 		scrollBehavior(to, _from, saved) {
 			if (saved) return saved
 			if (to.hash) return { el: to.hash, top: 96, behavior: 'smooth' }
