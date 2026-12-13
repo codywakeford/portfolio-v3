@@ -4,7 +4,8 @@
 import { drawRocket, height } from '../art'
 import { coin, fuel } from '../art/pickups'
 import type { Camera } from '../camera'
-import type { Picture } from '../picture'
+import type { Picture, Rgb } from '../picture'
+import { puffed } from './clouds'
 import type { FlightView } from '../play'
 
 const COIN = 1.1        // coins at this share of their catalogue size
@@ -59,8 +60,25 @@ export function Craft() {
 			}
 
 			for (const d of view.dots) p.dot(cam.x(d.x), cam.y(d.y), d.size, d.color, d.alpha)
+			// the billows over the rocket's foot
+			for (const b of view.puffs) {
+				const r = b.r * m
+				p.sprite(`puff:${b.r}:${b.thick}:${b.hot}:${m}`, { w: r * 2 + 4, h: r * 2 + 4, x: r + 2, y: r + 2 }, ctx => puff(ctx, r, b.thick, b.hot), cam.x(b.x), cam.y(b.y))
+			}
 		},
 	}
 }
 
 export type Craft = ReturnType<typeof Craft>
+
+const SMOKE_LIT: Rgb = [0.86, 0.88, 0.95]
+const SMOKE_MID: Rgb = [0.56, 0.59, 0.7]
+const SMOKE_SHADE: Rgb = [0.3, 0.32, 0.42]
+const SMOKE_HOT: Rgb = [1, 0.62, 0.28]
+
+// a puff of smoke, r pixels round, layered like the clouds; while the flame's on it its underside
+// glows. Thinner puffs are drawn fainter, which the bake turns into a dither
+function puff(ctx: CanvasRenderingContext2D, r: number, thick: number, hot: boolean) {
+	ctx.globalAlpha = thick / 4
+	puffed(ctx, [{ x: 0, y: 0, r: r }], hot ? SMOKE_HOT : SMOKE_SHADE, SMOKE_MID, SMOKE_LIT)
+}

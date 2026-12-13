@@ -1,7 +1,9 @@
-// Every quad of a frame, sprites and dots alike, in the order asked for, drawn in one call.
+// Quads, sprites and dots alike, in the order asked for, drawn in one call. A quad may be a
+// reflection, which the shader shimmers.
 import type { Program } from './gl'
 
-const STRIDE = 12  // rect 4, uv 4, tint 4
+const STRIDE = 16  // rect 4, uv 4, tint 4, fx 4
+const PLAIN = [0, 0, 0, 0] as const
 
 export function Batch(gl: WebGL2RenderingContext, pass: Program) {
 	let data = new Float32Array(4096 * STRIDE)
@@ -10,7 +12,7 @@ export function Batch(gl: WebGL2RenderingContext, pass: Program) {
 	const buffer = gl.createBuffer()
 	gl.bindVertexArray(vao)
 	gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-	for (const [name, offset] of [['aRect', 0], ['aUv', 4], ['aTint', 8]] as const) {
+	for (const [name, offset] of [['aRect', 0], ['aUv', 4], ['aTint', 8], ['aFx', 12]] as const) {
 		const at = gl.getAttribLocation(pass.program, name)
 		if (at < 0) throw new Error(`Batch: the quad pass has no ${name}`)
 		gl.enableVertexAttribArray(at)
@@ -22,7 +24,7 @@ export function Batch(gl: WebGL2RenderingContext, pass: Program) {
 	return {
 		count: () => count,
 		clear: () => { count = 0 },
-		push(rect: [number, number, number, number], uv: readonly [number, number, number, number], tint: [number, number, number, number]) {
+		push(rect: [number, number, number, number], uv: readonly [number, number, number, number], tint: [number, number, number, number], fx: readonly [number, number, number, number] = PLAIN) {
 			if ((count + 1) * STRIDE > data.length) {
 				const grown = new Float32Array(data.length * 2)
 				grown.set(data)
@@ -31,6 +33,7 @@ export function Batch(gl: WebGL2RenderingContext, pass: Program) {
 			data.set(rect, count * STRIDE)
 			data.set(uv, count * STRIDE + 4)
 			data.set(tint, count * STRIDE + 8)
+			data.set(fx, count * STRIDE + 12)
 			count++
 		},
 		draw() {

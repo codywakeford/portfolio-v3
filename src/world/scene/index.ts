@@ -1,9 +1,12 @@
-// What the world looks like from a camera: the sky, the best line, the land in front of it, the
-// launch site, then the flight when there is one.
+// What the world looks like from a camera, back to front: the sky and the lake, the far ridge,
+// clouds on the horizon and up the sky, the best line, the far shore and the spit, the launch site,
+// the flight, and while it flies, the clouds in front of it. The site and the flight are reflected in the lake.
 import { Sky } from './sky'
 import { Land } from './land'
+import { Clouds } from './clouds'
 import { Craft } from './craft'
 import { Site } from './site'
+import { waterline } from './lake'
 import { pad } from '../art'
 import type { Level } from '../levels'
 import type { Camera } from '../camera'
@@ -13,6 +16,7 @@ import type { Play } from '../play'
 export function Scene(opts: { level: Level, play: Play }) {
 	const sky = Sky({ level: opts.level })
 	const land = Land({ level: opts.level })
+	const clouds = Clouds({ seed: opts.level.seed })
 	const site = Site({ play: opts.play })
 	const craft = Craft()
 	return {
@@ -20,11 +24,18 @@ export function Scene(opts: { level: Level, play: Play }) {
 		land: land,
 		draw(p: Picture, cam: Camera, t: number) {
 			sky.draw(p, cam, t)
+			land.back(p, cam, t)
+			clouds.banks(p, cam)
+			clouds.sky(p, cam, false)
 			craft.best(p, cam, opts.play.best(), pad(opts.play.pad()).deck)
-			land.draw(p, cam, t)
+			land.front(p, cam, t)
+			p.mirror(waterline(cam))
 			site.draw(p, cam, t)
 			const flight = opts.play.flight()
 			if (flight) craft.draw(p, cam, flight, t)
+			p.mirror(null)
+			// clouds in front only while something's flying: over the page they'd cover the words
+			if (flight) clouds.sky(p, cam, true)
 		},
 	}
 }

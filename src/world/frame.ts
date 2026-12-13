@@ -15,7 +15,8 @@ export function Frame(opts: { renderer: Renderer, scene: Scene, play: Play, grou
 				opts.renderer.size(view.w, view.h)
 			}
 			// with no ground on the page, it's far below: the sky alone
-			let ground = opts.ground() ?? view.h + 100_000
+			const base = opts.ground() ?? view.h + 100_000
+			let ground = base
 			let centre = view.w / 2
 			const focus = opts.play.focus()
 			if (focus) {
@@ -25,8 +26,8 @@ export function Frame(opts: { renderer: Renderer, scene: Scene, play: Play, grou
 				ground += (Math.random() - 0.5) * 2 * shake
 				centre += (Math.random() - 0.5) * 2 * shake
 			}
-			const cam = Camera({ ppm: PPM, ground: ground, centre: centre, view: view })
-			opts.renderer.begin()
+			const cam = Camera({ ppm: PPM, ground: ground, centre: centre, view: view, base: base })
+			opts.renderer.begin(opts.still ? 0 : t)
 			opts.scene.draw(opts.renderer.picture, cam, opts.still ? 0 : t)
 			opts.renderer.render()
 		},

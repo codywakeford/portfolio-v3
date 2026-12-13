@@ -6,6 +6,9 @@ import type { Build, Slot } from './art'
 import type { Rgb } from './picture'
 
 export type Dot = { x: number, y: number, size: number, color: Rgb, alpha: number }
+// a puff of launch smoke: r in whole metres, thick from 4 (solid) to 1 (nearly gone), hot while
+// the flame still lights it
+export type Puff = { x: number, y: number, r: number, thick: number, hot: boolean }
 
 export type FlightView = {
 	build: Build
@@ -16,6 +19,7 @@ export type FlightView = {
 	gone: boolean      // in pieces: draw only the debris
 	pickups: { x: number, y: number, kind: 'coin' | 'fuel', phase: number }[]  // phase: s its spin runs behind
 	dots: Dot[]        // exhaust, smoke, sparks, debris
+	puffs: Puff[]      // the launch's billows
 }
 
 export type Focus = { x: number, y: number, shake: number }

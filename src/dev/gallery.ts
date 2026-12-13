@@ -52,7 +52,7 @@ export function Gallery(mode: Mode) {
 					size = view
 					renderer.size(view.w, view.h)
 				}
-				renderer.begin()
+				renderer.begin(time)
 				tile.paint(renderer.picture, view, time)
 				renderer.render()
 				out.drawImage(renderer.canvas, 0, 0)

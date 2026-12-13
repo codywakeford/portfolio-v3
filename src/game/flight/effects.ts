@@ -1,5 +1,4 @@
-// What a flight throws off, as dots: exhaust by what the engine burns, the smoke on the pad at
-// ignition, sparkles where a coin was caught, and the burst and debris of a crash. And the shake.
+// What a flight throws off, as dots: exhaust by what the engine burns, sparkles where a coin was caught, and the burst and debris of a crash. And the shake.
 import { Random } from '../../world/random'
 import type { Exhaust } from '../parts'
 import type { Dot } from '../../world/play'
@@ -33,11 +32,6 @@ export function Effects(opts: { seed: number, exhaust: Exhaust }) {
 		calm: () => list.length === 0 || list.every(p => p.age > 1.2),
 		ignite() {
 			shake = 3
-			// a cloud rolling out across the deck both ways
-			for (let i = 0; i < 90; i++) {
-				const side = random.next() < 0.5 ? -1 : 1
-				add({ x: random.range(-2, 2), y: 5.2, vx: side * random.range(4, 16), vy: random.range(0, 3), life: random.range(1, 2.2), size: random.next() < 0.3 ? 2 : 1, from: [0.7, 0.68, 0.66], to: [0.25, 0.25, 0.27], alpha: 0.7, drag: 2, fall: 0 })
-			}
 		},
 		burst(x: number, y: number, tall: number) {
 			shake = 9

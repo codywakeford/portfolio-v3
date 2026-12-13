@@ -13,12 +13,16 @@ export type SkyLook = {
 	hazeHeight: number                              // how far up the haze reaches
 	hazeAlpha: number                               // how thick it is at the horizon
 	glow: { y: number, strength: number } | null    // the airglow line, when it's on screen
+	// a lake from this y down, mirroring the sky, with the Moon's light glittering on it under the Moon
+	water: { y: number, moon: [number, number] } | null
 }
 
 export type Picture = {
 	// CSS pixels to an art pixel: what art finer than that can't show
 	pixel(): number
 	sky(look: SkyLook): void
+	// while set, everything drawn is also reflected in water about this y; null ends it
+	mirror(y: number | null): void
 	// art under a key, drawn once; it lands with its anchor at x, y
 	sprite(key: string, box: Box, draw: Draw, x: number, y: number): void
 	// a square of art pixels, size across
@@ -30,6 +34,8 @@ const AIRGLOW: Rgb = [0.3, 0.95, 0.5]
 export function raw(ctx: CanvasRenderingContext2D, pixel: number, view: { w: number, h: number }): Picture {
 	return {
 		pixel: () => pixel,
+		// the raw view is for checking the drawings themselves: no water, no reflections
+		mirror() {},
 		sky(look) {
 			ctx.fillStyle = css(look.tint)
 			ctx.fillRect(0, 0, view.w, view.h)

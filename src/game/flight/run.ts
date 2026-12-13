@@ -4,6 +4,7 @@
 import { altitude, launch, step, type Body, type Craft, type End, type Input } from './physics'
 import { Effects } from './effects'
 import { scatter } from './pickups'
+import { Billows } from './billows'
 import { height, type Build } from '../../world/art'
 import type { Figures } from '../rocket'
 import type { FlightView, Focus } from '../../world/play'
@@ -21,6 +22,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 	const f = opts.figures
 	const tall = height(opts.build)
 	const effects = Effects({ seed: opts.seed, exhaust: f.exhaust })
+	const billows = Billows({ seed: opts.seed, deck: opts.deck })
 	const pickups = scatter(opts.seed, opts.reach, opts.deck)
 	const craft: Craft = { figures: f, length: tall, seed: opts.seed }
 	let body: Body = launch(craft)
@@ -28,6 +30,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 	let taken = 0
 	let carry = 0
 	effects.ignite()
+	billows.ignite()
 
 	return {
 		body: () => body,
@@ -50,6 +53,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 					if (!end) collect(DT)
 				}
 				const burning = !end && body.fuel > 0
+				billows.step(DT, burning ? foot() : null)
 				effects.step(DT, burning ? { ...foot(), angle: body.angle + body.gimbal, vx: body.vx, vy: body.vy, power: f.throttle ? body.throttle : 1 } : null)
 			}
 		},
@@ -63,6 +67,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 				gone: end?.kind === 'crashed',
 				pickups: pickups.filter(p => !p.taken),
 				dots: effects.dots(),
+				puffs: billows.puffs(),
 			}
 		},
 		focus(): Focus {

@@ -85,16 +85,41 @@ uniform float uHazeHeight;
 uniform float uHazeAlpha;
 uniform float uGlowY;     // the airglow line's y, CSS pixels
 uniform float uGlow;      // the airglow's strength, 0 when it's off screen
+uniform float uWater;     // the lake's far edge, CSS pixels; below it is water
+uniform vec2 uMoon;       // the Moon on screen, CSS pixels: its light glitters on the water below it
+uniform float uTime;
 out vec4 outColor;
 
 const vec3 AIRGLOW = vec3(0.3, 0.95, 0.5);
+const vec3 MOONLIGHT = vec3(0.85, 0.88, 0.95);
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+
+vec3 air(float y) {
+	vec3 col = uTint;
+	if (y < uGround) col = mix(col, uHaze, uHazeAlpha * (1.0 - clamp((uGround - y) / uHazeHeight, 0.0, 1.0)));
+	return mix(col, AIRGLOW, uGlow * max(0.0, 1.0 - abs(y - uGlowY) / 40.0));
+}
 
 void main() {
 	vec2 a = floor(vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y) / uRatio / uPixel);
 	float y = (a.y + 0.5) * uPixel;
-	vec3 col = uTint;
-	if (y < uGround) col = mix(col, uHaze, uHazeAlpha * (1.0 - clamp((uGround - y) / uHazeHeight, 0.0, 1.0)));
-	col = mix(col, AIRGLOW, uGlow * max(0.0, 1.0 - abs(y - uGlowY) / 40.0));
+	float x = (a.x + 0.5) * uPixel;
+	vec3 col = air(y);
+	if (y > uWater) {
+		// the sky upside down in still dark water, with dashes of light drifting along it
+		float d = y - uWater;
+		col = air(uWater - d * 1.6) * 0.5 + vec3(0.004, 0.008, 0.02);
+		float run = floor((a.x + uTime * (1.0 + mod(a.y, 3.0))) / (6.0 + mod(a.y * 7.0, 11.0)));
+		if (hash(vec2(run, a.y)) > 0.965) col += air(uWater) * 0.35;
+		// the Moon's path: a column of glints under it, widening towards you
+		float spread = 4.0 + d * 0.3;
+		if (abs(x - uMoon.x) < spread) {
+			float glint = hash(vec2(floor((a.x + uTime * 4.0) / 3.0), a.y + floor(uTime * 3.0)));
+			float near = 1.0 - abs(x - uMoon.x) / spread;
+			if (glint > 0.7 - near * 0.25) col = mix(col, MOONLIGHT, 0.55 * near * clamp(1.0 - d / 500.0, 0.2, 1.0));
+		}
+	}
 	outColor = vec4(banded(col, bayer(a)), 1.0);
 }`,
 }
@@ -104,24 +129,58 @@ export const QUADS = {
 in vec4 aRect;   // x, y, w, h in CSS pixels
 in vec4 aUv;     // the atlas: left, top, right, bottom
 in vec4 aTint;   // r, g, b, alpha
+in vec4 aFx;     // a reflection: 1, its waterline's y and its width in CSS pixels; 0 otherwise
 uniform vec2 uView;
 out vec2 vUv;
 out vec4 vTint;
+out vec2 vPos;
+flat out vec4 vRect;
+flat out vec4 vFx;
 void main() {
 	vec2 corner = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1));
 	vec2 p = aRect.xy + corner * aRect.zw;
 	gl_Position = vec4(p.x / uView.x * 2.0 - 1.0, 1.0 - p.y / uView.y * 2.0, 0.0, 1.0);
 	vUv = mix(aUv.xy, aUv.zw, corner);
 	vTint = aTint;
+	vPos = p;
+	vRect = aUv;
+	vFx = aFx;
 }`,
 	fragment: `#version 300 es
 precision highp float;
+${PIXEL}
 uniform sampler2D uAtlas;
+uniform float uPixel;
+uniform float uTime;
 in vec2 vUv;
 in vec4 vTint;
+in vec2 vPos;
+flat in vec4 vRect;
+flat in vec4 vFx;
 out vec4 outColor;
+
+const vec3 WATER = vec3(0.42, 0.52, 0.78);
+
+float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+
 void main() {
-	vec4 c = texture(uAtlas, vUv);
-	outColor = vec4(c.rgb * vTint.rgb, c.a) * vTint.a;
+	if (vFx.x < 0.5) {
+		vec4 c = texture(uAtlas, vUv);
+		outColor = vec4(c.rgb * vTint.rgb, c.a) * vTint.a;
+		return;
+	}
+	// a reflection on the water: each row of art pixels sways on its own, further down more, rows
+	// drop out more the deeper it goes, and what's left is darkened, blued and dithered
+	vec2 a = floor(vPos / uPixel);
+	float depth = max(0.0, vPos.y - vFx.y);
+	float fade = clamp(1.0 - depth / 320.0, 0.0, 1.0);
+	if (hash(a.y + floor(uTime * 2.5) * 7.31) > fade * 0.85 + 0.2) discard;
+	float sway = sin(a.y * 0.9 + uTime * 2.2) + 0.6 * sin(a.y * 2.7 - uTime * 1.6);
+	float shift = floor(sway * (0.5 + depth * 0.025) + 0.5) * uPixel / max(vFx.z, 1.0) * (vRect.z - vRect.x);
+	vec2 uv = vec2(clamp(vUv.x + shift, min(vRect.x, vRect.z), max(vRect.x, vRect.z)), vUv.y);
+	vec4 c = texture(uAtlas, uv);
+	float alpha = c.a * vTint.a * (0.3 + 0.5 * fade);
+	if (alpha < bayer(a) * 0.98 + 0.01) discard;
+	outColor = vec4(c.rgb / max(c.a, 1e-4) * vTint.rgb * WATER, 1.0);
 }`,
 }

@@ -1,5 +1,7 @@
-// Turns a scene into pixel art. Each frame: `begin()`, draw on `picture`, `render()`. Sprites bake
-// once into the atlas; a frame is then the sky pass and one instanced draw of every quad. Booting
+// Turns a scene into pixel art. Each frame: `begin(t)`, draw on `picture`, `render()`. Sprites bake
+// once into the atlas; a frame is then the sky pass (and the water), the reflections, and one
+// instanced draw of every quad. While a mirror is set, everything drawn is also reflected about it,
+// into a batch of its own drawn under the rest, so a reflection never covers what's above the water. Booting
 // compiles the passes and claims the atlas, so it's whole or a thrown error.
 import { Atlas } from './atlas'
 import { Batch } from './batch'
@@ -33,23 +35,27 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 	const atlas = Atlas(gl, opts.atlas ?? 2048)
 	const sprites = Sprites({ gl: gl, atlas: atlas, pass: bakePass, look: look })
 	const batch = Batch(gl, quadPass)
+	const under = Batch(gl, quadPass)
 	const timer = GpuTimer(gl)
 	let view = { w: 1, h: 1 }
 	let sky: SkyLook | null = null
+	let mirror: number | null = null
+	let time = 0
 
 	const white = [atlas.white.u, atlas.white.v, atlas.white.u, atlas.white.v] as const
 	const picture: Picture = {
 		pixel: () => look.pixel,
 		sky(s) { sky = s },
+		mirror(y) { mirror = y === null ? null : Math.round(y / look.pixel) * look.pixel },
 		sprite(key, box, draw, x, y) {
 			const s = sprites.get(key, box, draw)
 			const px = look.pixel
 			// on the art-pixel grid, so every sprite's pixels line up with the sky's
-			batch.push([(Math.round(x / px) - s.ax) * px, (Math.round(y / px) - s.ay) * px, s.w * px, s.h * px], s.uv, [1, 1, 1, 1])
+			quad([(Math.round(x / px) - s.ax) * px, (Math.round(y / px) - s.ay) * px, s.w * px, s.h * px], s.uv, [1, 1, 1, 1])
 		},
 		dot(x, y, size, color, alpha = 1) {
 			const px = look.pixel
-			batch.push([Math.round(x / px) * px, Math.round(y / px) * px, size * px, size * px], white, [color[0], color[1], color[2], alpha])
+			quad([Math.round(x / px) * px, Math.round(y / px) * px, size * px, size * px], white, [color[0], color[1], color[2], alpha])
 		},
 	}
 
@@ -58,7 +64,7 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 		look: look,
 		ratio: ratio,
 		picture: picture,
-		stats: () => ({ gpu: timer.ms(), quads: batch.count(), sprites: sprites.held(), baked: sprites.baked() }),
+		stats: () => ({ gpu: timer.ms(), quads: batch.count() + under.count(), sprites: sprites.held(), baked: sprites.baked() }),
 		size(w: number, h: number) {
 			view = { w: w, h: h }
 			opts.canvas.width = Math.round(w * ratio)
@@ -66,9 +72,12 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 			opts.canvas.style.width = `${w}px`
 			opts.canvas.style.height = `${h}px`
 		},
-		begin() {
+		begin(t: number) {
 			batch.clear()
+			under.clear()
 			sky = null
+			mirror = null
+			time = t
 		},
 		render() {
 			gl.bindFramebuffer(gl.FRAMEBUFFER, null)
@@ -87,6 +96,9 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 			gl.bindTexture(gl.TEXTURE_2D, atlas.texture)
 			gl.uniform1i(quadPass.u('uAtlas'), 0)
 			gl.uniform2f(quadPass.u('uView'), view.w, view.h)
+			gl.uniform1f(quadPass.u('uPixel'), look.pixel)
+			gl.uniform1f(quadPass.u('uTime'), time)
+			under.draw()
 			batch.draw()
 			timer.end()
 		},
@@ -94,6 +106,13 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 			sprites.dispose()
 			atlas.dispose()
 		},
+	}
+
+	// a quad, and its reflection if there's a mirror: flipped about the waterline, its art upside down
+	function quad(rect: [number, number, number, number], uv: readonly [number, number, number, number], tint: [number, number, number, number]) {
+		batch.push(rect, uv, tint)
+		if (mirror === null) return
+		under.push([rect[0], 2 * mirror - rect[1] - rect[3], rect[2], rect[3]], [uv[0], uv[3], uv[2], uv[1]], tint, [1, mirror, rect[2], 0])
 	}
 
 	function drawSky(s: SkyLook) {
@@ -110,6 +129,9 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 		gl.uniform1f(skyPass.u('uHazeAlpha'), s.hazeAlpha)
 		gl.uniform1f(skyPass.u('uGlowY'), s.glow?.y ?? -1e6)
 		gl.uniform1f(skyPass.u('uGlow'), s.glow?.strength ?? 0)
+		gl.uniform1f(skyPass.u('uWater'), s.water?.y ?? 1e6)
+		gl.uniform2f(skyPass.u('uMoon'), s.water?.moon[0] ?? -1e6, s.water?.moon[1] ?? 0)
+		gl.uniform1f(skyPass.u('uTime'), time)
 		gl.drawArrays(gl.TRIANGLES, 0, 3)
 	}
 }

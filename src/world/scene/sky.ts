@@ -5,6 +5,7 @@ import { moon } from '../art'
 import { sky as skyAt, type Level } from '../levels'
 import type { Camera } from '../camera'
 import type { Picture, Rgb } from '../picture'
+import { shoreline } from './lake'
 
 type Star = { x: number, y: number, b: number, hue: Rgb, twinkle: number, phase: number }
 
@@ -29,6 +30,10 @@ export function Sky(opts: { level: Level }) {
 			const alt = Math.max(0, (cam.top() + cam.bottom()) / 2)
 			const air = skyAt(opts.level, alt)
 			const glow = opts.level.airglow === null ? null : cam.y(opts.level.airglow)
+			const strip = Math.max(h * 1.6, 1400)
+			const slide = cam.top() * cam.ppm * 0.04
+			const moonAt: [number, number] = [w * 0.955, h * 0.2 + slide * 0.3]
+			const shore = shoreline(cam)
 			p.sky({
 				tint: air.tint,
 				haze: air.haze,
@@ -36,14 +41,13 @@ export function Sky(opts: { level: Level }) {
 				hazeHeight: HAZE,
 				hazeAlpha: 0.5,
 				glow: glow !== null && glow > -60 && glow < h + 60 ? { y: glow, strength: 0.55 } : null,
+				water: shore < h ? { y: shore, moon: moonAt } : null,
 			})
 
-			// stars: dimmed by the air above you, and more again near the horizon
-			const strip = Math.max(h * 1.6, 1400)
-			const slide = cam.top() * cam.ppm * 0.04
+			// stars: dimmed by the air above you, and more again near the horizon, and none on the water
 			for (const s of stars) {
 				const y = ((s.y * strip + slide) % strip) - (strip - h) / 2
-				if (y < 0 || y > h) continue
+				if (y < 0 || y > Math.min(h, shore)) continue
 				const horizon = Math.min(1, Math.max(0, (cam.ground - y) / 380))
 				const shine = (0.15 + s.b * 0.85) * air.stars * horizon * (0.72 + 0.28 * Math.sin(t * s.twinkle + s.phase))
 				if (shine < 0.05) continue
@@ -51,7 +55,7 @@ export function Sky(opts: { level: Level }) {
 			}
 
 			// the Moon, high and to the right, sliding a touch slower than the stars
-			p.sprite('moon', { w: MOON * 4.6, h: MOON * 4.6, x: MOON * 2.3, y: MOON * 3.3 }, ctx => moon(ctx, MOON), w * 0.955, h * 0.2 + slide * 0.3)
+			p.sprite('moon', { w: MOON * 4.6, h: MOON * 4.6, x: MOON * 2.3, y: MOON * 3.3 }, ctx => moon(ctx, MOON), moonAt[0], moonAt[1])
 		},
 	}
 }
