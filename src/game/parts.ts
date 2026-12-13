@@ -1,9 +1,9 @@
 // The parts a player can own, as data: each slot's tree, from the junk the game starts with to
-// what real rockets fly. A part names its parent in the tree (owning the parent lets you buy it),
+// what real rockets fly, and the pads they start from. A part names its parent in the tree (owning the parent lets you buy it),
 // the art it's drawn with, its price, and its stats in real units. Three upgrade levels each raise
 // the part's main stat by `step`.
 
-export type Slot = 'nose' | 'body' | 'engine' | 'fins' | 'extra'
+export type Slot = 'nose' | 'body' | 'engine' | 'fins' | 'extra' | 'pad'
 
 export type Stats = {
 	mass: number       // kg, dry
@@ -17,19 +17,20 @@ export type Stats = {
 	magnet?: number    // m: how far coins are pulled in from
 	throttle?: boolean // engines: liquids throttle and shut down; solids burn until they're spent
 	exhaust?: Exhaust  // engines: what comes out
+	rail?: number      // m (pads): how far a guide rail holds it straight
 }
 
 export type Exhaust = 'smoke' | 'flame' | 'clear'
 
 // what an upgrade level improves, and by how much a level
-export type Step = { stat: 'fuel' | 'thrust' | 'cd' | 'turn' | 'magnet' | 'health', by: number }
+export type Step = { stat: 'fuel' | 'thrust' | 'cd' | 'turn' | 'magnet' | 'health' | 'rail', by: number }
 
 export type Part = {
 	id: string
 	name: string
 	slot: Slot
 	parent: string | null  // null: a root of its slot's tree
-	art: string | null     // the rocket art part it's drawn with; extras aren't drawn yet
+	art: string | null     // the art it's drawn with (a rocket part, or a pad's); extras aren't drawn yet
 	cost: number
 	stats: Stats
 	step: Step
@@ -40,33 +41,41 @@ export const LEVELS = 3
 
 export const PARTS: Part[] = [
 	// bodies: what holds the propellant, and what holds you together
-	{ id: 'cardboard', name: 'Cardboard tube', slot: 'body', parent: null, art: 'cardboard', cost: 0, stats: { mass: 0.25, fuel: 0.08, diameter: 0.08, health: 1 }, step: { stat: 'fuel', by: 0.15 }, note: 'A postal tube and a lot of tape.' },
-	{ id: 'pvc', name: 'Drainpipe', slot: 'body', parent: 'cardboard', art: 'pvc', cost: 150, stats: { mass: 0.4, fuel: 0.2, diameter: 0.1, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'Stronger, holds more, weighs more.' },
-	{ id: 'aluminium', name: 'Aluminium tube', slot: 'body', parent: 'pvc', art: 'aluminium', cost: 700, stats: { mass: 0.9, fuel: 1.2, diameter: 0.15, health: 3 }, step: { stat: 'fuel', by: 0.15 }, note: 'Light for its strength: the first real airframe.' },
-	{ id: 'steel', name: 'Welded steel', slot: 'body', parent: 'aluminium', art: 'steel', cost: 3000, stats: { mass: 4, fuel: 6, diameter: 0.3, health: 6 }, step: { stat: 'fuel', by: 0.15 }, note: 'Heavy, but takes a beating.' },
-	{ id: 'carbon', name: 'Carbon composite', slot: 'body', parent: 'aluminium', art: 'carbon', cost: 5000, stats: { mass: 2, fuel: 6, diameter: 0.3, health: 3 }, step: { stat: 'fuel', by: 0.15 }, note: 'Half the mass of steel, half the toughness.' },
+	{ id: 'barrel', name: 'Wooden barrel', slot: 'body', parent: null, art: 'barrel', cost: 0, stats: { mass: 14, fuel: 4.5, diameter: 0.6, health: 1 }, step: { stat: 'fuel', by: 0.15 }, note: 'A cider barrel, tarred inside.' },
+	{ id: 'drum', name: 'Oil drum', slot: 'body', parent: 'barrel', art: 'drum', cost: 150, stats: { mass: 22, fuel: 11, diameter: 0.75, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'Steel, sealed, and holds twice as much.' },
+	{ id: 'boiler', name: 'Water tank', slot: 'body', parent: 'drum', art: 'boiler', cost: 350, stats: { mass: 34, fuel: 28, diameter: 0.9, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'Made to hold pressure. Out of someone\'s loft.' },
+	{ id: 'aluminium', name: 'Aluminium tube', slot: 'body', parent: 'boiler', art: 'aluminium', cost: 700, stats: { mass: 50, fuel: 67, diameter: 1.1, health: 3 }, step: { stat: 'fuel', by: 0.15 }, note: 'Light for its strength: the first real airframe.' },
+	{ id: 'steel', name: 'Welded steel', slot: 'body', parent: 'aluminium', art: 'steel', cost: 3000, stats: { mass: 224, fuel: 336, diameter: 2.2, health: 6 }, step: { stat: 'fuel', by: 0.15 }, note: 'Heavy, but takes a beating.' },
+	{ id: 'carbon', name: 'Carbon composite', slot: 'body', parent: 'aluminium', art: 'carbon', cost: 5000, stats: { mass: 112, fuel: 336, diameter: 2.2, health: 3 }, step: { stat: 'fuel', by: 0.15 }, note: 'Half the mass of steel, half the toughness.' },
 
 	// engines: thrust gets you off the ground, isp gets you far
-	{ id: 'candy', name: 'Candy motor', slot: 'engine', parent: null, art: 'candy', cost: 0, stats: { mass: 0.04, thrust: 14, isp: 120, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.12 }, note: 'Sugar and saltpetre, cooked in a pan.' },
-	{ id: 'powder', name: 'Black powder motor', slot: 'engine', parent: 'candy', art: 'powder', cost: 90, stats: { mass: 0.08, thrust: 20, isp: 165, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.12 }, note: 'Hobby-shop reliable.' },
-	{ id: 'composite', name: 'Composite solid', slot: 'engine', parent: 'powder', art: 'solid-nozzle', cost: 500, stats: { mass: 0.15, thrust: 40, isp: 210, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.12 }, note: 'Rubber-bound perchlorate: what boosters burn.' },
-	{ id: 'kerosene', name: 'Kerosene engine', slot: 'engine', parent: 'composite', art: 'kerosene-bell', cost: 3500, stats: { mass: 1, thrust: 150, isp: 310, throttle: true, exhaust: 'flame' }, step: { stat: 'thrust', by: 0.12 }, note: 'Liquid fuel: pumps, a bell, a real plume, and a throttle.' },
-	{ id: 'hydrolox', name: 'Hydrogen engine', slot: 'engine', parent: 'composite', art: 'hydrolox-bell', cost: 5500, stats: { mass: 1.2, thrust: 180, isp: 420, throttle: true, exhaust: 'clear' }, step: { stat: 'thrust', by: 0.12 }, note: 'Less push, far more reach.' },
+	{ id: 'holey-can', name: 'Holey can', slot: 'engine', parent: null, art: 'holey-can', cost: 0, stats: { mass: 2.2, thrust: 780, isp: 120, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.12 }, note: 'A paint can of sugar fuel, holes punched in the bottom.' },
+	{ id: 'bell', name: 'Bell nozzle', slot: 'engine', parent: 'holey-can', art: 'bell', cost: 90, stats: { mass: 4.5, thrust: 1120, isp: 165, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.12 }, note: 'A proper nozzle: the same burn, pushed one way.' },
+	{ id: 'composite', name: 'Composite solid', slot: 'engine', parent: 'bell', art: 'solid-nozzle', cost: 500, stats: { mass: 8.4, thrust: 2240, isp: 210, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.12 }, note: 'Rubber-bound perchlorate: what boosters burn.' },
+	{ id: 'kerosene', name: 'Kerosene engine', slot: 'engine', parent: 'composite', art: 'kerosene-bell', cost: 3500, stats: { mass: 56, thrust: 8400, isp: 310, throttle: true, exhaust: 'flame' }, step: { stat: 'thrust', by: 0.12 }, note: 'Liquid fuel: pumps, a bell, a real plume, and a throttle.' },
+	{ id: 'hydrolox', name: 'Hydrogen engine', slot: 'engine', parent: 'composite', art: 'hydrolox-bell', cost: 5500, stats: { mass: 67, thrust: 10000, isp: 420, throttle: true, exhaust: 'clear' }, step: { stat: 'thrust', by: 0.12 }, note: 'Less push, far more reach.' },
 
 	// noses: how cleanly you cut the air
-	{ id: 'cap', name: 'Bottle cap', slot: 'nose', parent: null, art: 'cap', cost: 0, stats: { mass: 0.01, cd: 0.9 }, step: { stat: 'cd', by: -0.06 }, note: 'Flat-faced. The air notices.' },
-	{ id: 'cone', name: 'Plastic cone', slot: 'nose', parent: 'cap', art: 'cone', cost: 60, stats: { mass: 0.012, cd: 0.5 }, step: { stat: 'cd', by: -0.06 }, note: 'A pointy end.' },
-	{ id: 'ogive', name: 'Ogive', slot: 'nose', parent: 'cone', art: 'ogive', cost: 400, stats: { mass: 0.06, cd: 0.32 }, step: { stat: 'cd', by: -0.06 }, note: 'A curve that pushes the air aside gently.' },
-	{ id: 'fairing', name: 'Fairing', slot: 'nose', parent: 'ogive', art: 'fairing', cost: 2000, stats: { mass: 0.5, cd: 0.25 }, step: { stat: 'cd', by: -0.06 }, note: 'Room for a payload, and smooth at speed.' },
+	{ id: 'bucket', name: 'Bucket', slot: 'nose', parent: null, art: 'bucket', cost: 0, stats: { mass: 0.6, cd: 0.9 }, step: { stat: 'cd', by: -0.06 }, note: 'Upside down. Flat-topped. The air notices.' },
+	{ id: 'cone', name: 'Traffic cone', slot: 'nose', parent: 'bucket', art: 'traffic-cone', cost: 60, stats: { mass: 0.7, cd: 0.5 }, step: { stat: 'cd', by: -0.06 }, note: 'Liberated from roadworks. A pointy end.' },
+	{ id: 'ogive', name: 'Ogive', slot: 'nose', parent: 'cone', art: 'ogive', cost: 400, stats: { mass: 3.4, cd: 0.32 }, step: { stat: 'cd', by: -0.06 }, note: 'A curve that pushes the air aside gently.' },
+	{ id: 'fairing', name: 'Fairing', slot: 'nose', parent: 'ogive', art: 'fairing', cost: 2000, stats: { mass: 28, cd: 0.25 }, step: { stat: 'cd', by: -0.06 }, note: 'Room for a payload, and smooth at speed.' },
 
 	// fins: without them, a rocket wobbles and can barely be steered
-	{ id: 'plywood', name: 'Plywood fins', slot: 'fins', parent: null, art: 'plywood', cost: 60, stats: { mass: 0.06, cd: 0.08, turn: 30 }, step: { stat: 'turn', by: 0.15 }, note: 'Glued on. Mostly straight.' },
-	{ id: 'alu-fins', name: 'Aluminium fins', slot: 'fins', parent: 'plywood', art: 'fins', cost: 450, stats: { mass: 0.12, cd: 0.05, turn: 50 }, step: { stat: 'turn', by: 0.15 }, note: 'Thin, true and stiff.' },
-	{ id: 'grid-fins', name: 'Grid fins', slot: 'fins', parent: 'alu-fins', art: 'grid-fins', cost: 2500, stats: { mass: 0.5, cd: 0.12, turn: 90 }, step: { stat: 'turn', by: 0.15 }, note: 'Steer hard at any speed, at a cost in drag.' },
+	{ id: 'planks', name: 'Nailed planks', slot: 'fins', parent: null, art: 'planks', cost: 60, stats: { mass: 3.4, cd: 0.08, turn: 30 }, step: { stat: 'turn', by: 0.15 }, note: 'Nailed on. Mostly straight.' },
+	{ id: 'alu-fins', name: 'Aluminium fins', slot: 'fins', parent: 'planks', art: 'fins', cost: 450, stats: { mass: 6.7, cd: 0.05, turn: 50 }, step: { stat: 'turn', by: 0.15 }, note: 'Thin, true and stiff.' },
+	{ id: 'grid-fins', name: 'Grid fins', slot: 'fins', parent: 'alu-fins', art: 'grid-fins', cost: 2500, stats: { mass: 28, cd: 0.12, turn: 90 }, step: { stat: 'turn', by: 0.15 }, note: 'Steer hard at any speed, at a cost in drag.' },
 
 	// extras: the arcade side
-	{ id: 'magnet', name: 'Coin magnet', slot: 'extra', parent: null, art: null, cost: 150, stats: { mass: 0.15, magnet: 6 }, step: { stat: 'magnet', by: 0.3 }, note: 'Coins nearby come to you.' },
-	{ id: 'shield', name: 'Bumper', slot: 'extra', parent: null, art: null, cost: 350, stats: { mass: 0.2, health: 1 }, step: { stat: 'health', by: 1 }, note: 'One more knock before it breaks.' },
+	{ id: 'magnet', name: 'Coin magnet', slot: 'extra', parent: null, art: null, cost: 150, stats: { mass: 8.4, magnet: 6 }, step: { stat: 'magnet', by: 0.3 }, note: 'Coins nearby come to you.' },
+	{ id: 'shield', name: 'Bumper', slot: 'extra', parent: null, art: null, cost: 350, stats: { mass: 11, health: 1 }, step: { stat: 'health', by: 1 }, note: 'One more knock before it breaks.' },
+
+	// pads: where it starts from. A rail holds it straight until it's clear, so a wobbly rocket
+	// gets a clean start; pads weigh nothing, they stay behind
+	{ id: 'dirt', name: 'Dirt patch', slot: 'pad', parent: null, art: 'dirt', cost: 0, stats: { mass: 0, rail: 0 }, step: { stat: 'rail', by: 0.25 }, note: 'Two bricks on trodden earth.' },
+	{ id: 'timber', name: 'Timber stage', slot: 'pad', parent: 'dirt', art: 'timber', cost: 120, stats: { mass: 0, rail: 4 }, step: { stat: 'rail', by: 0.25 }, note: 'A stage with a guide rail: it leaves pointing up.' },
+	{ id: 'concrete', name: 'Concrete pad', slot: 'pad', parent: 'timber', art: 'concrete', cost: 600, stats: { mass: 0, rail: 10 }, step: { stat: 'rail', by: 0.25 }, note: 'A flame trench, floodlights and a longer rail.' },
+	{ id: 'tower', name: 'Launch tower', slot: 'pad', parent: 'concrete', art: 'tower', cost: 2500, stats: { mass: 0, rail: 25 }, step: { stat: 'rail', by: 0.25 }, note: 'Seventy metres of steel to hold it true.' },
 ]
 
 const BY_ID = new Map(PARTS.map(p => [p.id, p]))

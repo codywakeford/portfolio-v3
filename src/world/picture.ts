@@ -47,6 +47,7 @@ export function raw(ctx: CanvasRenderingContext2D, pixel: number, view: { w: num
 				ctx.fillRect(0, look.glow.y - 40, view.w, 80)
 			}
 		},
+		// the raw view is for checking the drawings themselves: it draws no rings
 		sprite(_key, _box, draw, x, y) {
 			ctx.save()
 			ctx.translate(x, y)

@@ -1,7 +1,8 @@
-// What the world needs from a game being played over it: the rocket to stand on the pad, the flight
+// What the world needs from a game being played over it: the rocket and the pad it stands on, what's
+// hovered or chosen among them, the flight
 // to draw when there is one, where the camera should look, the best height, and a tick before each
 // frame. In world metres: x from the pad, y up from the ground.
-import type { Build } from './art'
+import type { Build, Slot } from './art'
 import type { Rgb } from './picture'
 
 export type Dot = { x: number, y: number, size: number, color: Rgb, alpha: number }
@@ -19,8 +20,13 @@ export type FlightView = {
 
 export type Focus = { x: number, y: number, shake: number }
 
+// how a part of the rocket, or the pad, is marked on the pad: traced when hovered, or chosen
+export type Mark = 'hover' | 'open' | null
+
 export type Play = {
 	rocket: () => Build
+	pad: () => string                          // the pad's art
+	mark: (piece: Slot | 'pad') => Mark
 	flight: () => FlightView | null
 	focus: () => Focus | null
 	best: () => number

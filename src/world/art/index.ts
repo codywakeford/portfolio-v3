@@ -1,5 +1,5 @@
 // Every piece of art, in one catalogue: what the dev pages show, and what the game looks up.
-import { BEACON, blink, drawBeacon, drawPad } from './pad'
+import { blink, drawBeacon, pads } from './pads'
 import { moon } from './bodies'
 import { balloon, bird, debris, meteor, plane, satellite, station } from './hazards'
 import { coin, crate, fuel } from './pickups'
@@ -17,6 +17,8 @@ export type Art = {
 }
 
 const builds: { id: string, name: string, note: string, build: Build, burn: number }[] = [
+	{ id: 'junk', name: 'Junk', note: 'What the game starts with: barrel, holey can, bucket', build: { diameter: 7, stages: [{ engine: 'holey-can', tank: 'barrel' }], nose: 'bucket', fins: null }, burn: 0 },
+	{ id: 'backyard', name: 'Backyard best', note: 'Oil drum, bell nozzle, traffic cone, planks', build: { diameter: 6, stages: [{ engine: 'bell', tank: 'drum' }], nose: 'traffic-cone', fins: 'planks' }, burn: 1 },
 	{ id: 'starter', name: 'Starter', note: 'Kerosene first stage, hydrogen upper stage', build: STARTER, burn: 0 },
 	{ id: 'starter-lit', name: 'Starter, lit', note: 'The first stage burning', build: STARTER, burn: 1 },
 	{ id: 'solid', name: 'Sounding rocket', note: 'One solid stage: cheap, no throttle', build: { diameter: 5, stages: [{ engine: 'solid-nozzle', tank: 'solid' }], nose: 'cone', fins: 'fins' }, burn: 1 },
@@ -40,11 +42,16 @@ export const catalogue: Art[] = [
 	})),
 	{ id: 'plume-kerosene', name: 'Kerosene plume', group: 'Parts', size: { w: 12, h: 22 }, draw: (ctx, t) => { ctx.translate(0, -22); plume(ctx, 'kerosene', 6, t, 1) } },
 	{ id: 'plume-ion', name: 'Ion plume', group: 'Parts', size: { w: 12, h: 10 }, draw: (ctx, t) => { ctx.translate(0, -10); plume(ctx, 'ion', 6, t, 1) } },
-	{ id: 'pad', name: 'Launch pad', group: 'Ground', note: 'Deck, tower, lights, water tank', size: { w: 100, h: 86 }, draw: (ctx, t) => {
-		drawPad(ctx)
-		ctx.translate(BEACON.x, BEACON.y)
-		drawBeacon(ctx, blink(t))
-	} },
+	...pads.map(p => ({
+		id: `pad-${p.id}`, name: `Pad: ${p.id}`, group: 'Ground' as const, note: `deck ${p.deck} m`, size: p.size,
+		draw: (ctx: CanvasRenderingContext2D, t: number) => {
+			p.draw(ctx)
+			if (p.beacon) {
+				ctx.translate(p.beacon.x, p.beacon.y)
+				drawBeacon(ctx, blink(t))
+			}
+		},
+	})),
 	{ id: 'bird', name: 'Bird', group: 'Hazards', note: 'The page, troposphere', size: { w: 5, h: 3 }, draw: bird },
 	{ id: 'plane', name: 'Airliner', group: 'Hazards', note: 'Troposphere', size: { w: 50, h: 14 }, draw: plane },
 	{ id: 'balloon', name: 'Weather balloon', group: 'Hazards', note: 'Stratosphere', size: { w: 16, h: 22 }, draw: balloon },
@@ -58,6 +65,6 @@ export const catalogue: Art[] = [
 	{ id: 'moon', name: 'The Moon', group: 'Bodies', note: 'The destination', size: { w: 50, h: 50 }, draw: ctx => moon(ctx, 20) },
 ]
 
-export { drawPad, drawBeacon, blink, BEACON, DECK } from './pad'
-export { drawRocket, layout, part, STARTER, height, type Build, type Piece } from './rocket'
+export { drawBeacon, blink, pad, pads, type Pad } from './pads'
+export { drawRocket, layout, part, STARTER, height, type Build, type Piece, type Slot } from './rocket'
 export { moon } from './bodies'

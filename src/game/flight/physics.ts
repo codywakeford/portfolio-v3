@@ -73,11 +73,13 @@ export function step(b: Body, c: Craft, input: Input, dt: number): { body: Body,
 	if (!f.stable && b.left) target += (noise(b.t * DRIFT, c.seed) - 0.5) * 2 * WOBBLE
 	else if (f.stable && !burning && speed > 2 && steer === 0) target = wrap(Math.atan2(b.vx, b.vy) - b.angle) * VANE * Math.min(1, speed / 20)
 	const grip = 1.5 + f.turn / 15
-	const spin = b.left ? b.spin + (target - b.spin) * grip * dt : 0
-	const angle = b.left ? wrap(b.angle + spin * dt) : 0
+	// on the pad's rail it can't turn: it leaves pointing straight up
+	const railed = !b.left || alt < f.rail
+	const spin = railed ? 0 : b.spin + (target - b.spin) * grip * dt
+	const angle = railed ? 0 : wrap(b.angle + spin * dt)
 	// the nozzle swings against the turn, so the thrust pushes the tail round
 	const gimbal = b.gimbal + (-Math.sign(steer) * GIMBAL - b.gimbal) * Math.min(1, 12 * dt)
-	const push = angle + gimbal
+	const push = railed ? 0 : angle + gimbal
 
 	// forces
 	const drag = 0.5 * rho * speed * speed * f.cd * (f.stable ? 1 : UNSTABLE.drag) * f.area

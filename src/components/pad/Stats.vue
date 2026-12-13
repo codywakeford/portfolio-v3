@@ -22,6 +22,7 @@ const ROWS: Row[] = [
 	{ label: 'Δv', get: p => p.figures.dv, show: format.speed, better: 'up' },
 	{ label: 'Drag', get: p => p.figures.cd, show: v => `Cd ${v.toFixed(2)}`, better: 'down' },
 	{ label: 'Turning', get: p => p.figures.turn, show: format.turn, better: 'up' },
+	{ label: 'Launch rail', get: p => p.figures.rail, show: v => v > 0 ? format.height(v) : 'none', better: 'up' },
 ]
 const PREDICT: Row[] = [
 	{ label: 'Height', get: p => p.prediction.apogee, show: format.height, better: 'up' },

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Game } from '../../game'
-import { DECK, height } from '../../world/art'
+import { height, pad } from '../../world/art'
+import { art } from '../../game/rocket'
 import { PPM } from '../../world/camera'
 import Status from './Status.vue'
 import Stats from './Stats.vue'
@@ -23,7 +24,8 @@ const measure = () => {
 	size.value = { w: el.value.clientWidth, h: el.value.clientHeight, vw: window.innerWidth }
 }
 // where the rocket stands, in this element's pixels: the world centres it on the window
-const foot = computed(() => ({ x: size.value.vw / 2, y: size.value.h - props.depth - DECK * PPM }))
+const deck = computed(() => pad(art(game.state.loadout.pad)).deck)
+const foot = computed(() => ({ x: size.value.vw / 2, y: size.value.h - props.depth - deck.value * PPM }))
 const top = computed(() => foot.value.y - height(game.art.value) * PPM)
 
 const close = () => {
@@ -105,7 +107,7 @@ onBeforeUnmount(() => {
 	<div ref="el" class="pad" @click="close">
 		<template v-if="size.h && game.phase.value === 'pad'">
 			<Tree :game="game" :top="top" :x="foot.x + 210" :from="{ x: foot.x, y: top }" />
-			<Rocket :game="game" :foot="foot" :ppm="PPM" />
+			<Rocket :game="game" :foot="foot" :ppm="PPM" :deck="deck" />
 		</template>
 		<Result :game="game" @back="back" />
 		<div class="dock">

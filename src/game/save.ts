@@ -4,17 +4,19 @@ import { PARTS, LEVELS, part } from './parts'
 import { EXTRAS, START, type Loadout, type Owned } from './rocket'
 
 export const KEY = 'launch.save'
-const VERSION = 1
+const VERSION = 2
 
-// parts the game no longer has: a save that owns one loses it rather than being refused
-// (the parachute, sprint 6: flights end when the fuel does, so nothing comes down)
-const RETIRED = ['parachute']
+// version 1 (sprints 5–6) to 2 (sprint 7): the junk tier was redrawn, so its parts were renamed;
+// the parachute went when flights stopped coming down (null); and the pad became a slot
+const RENAMED: Record<string, string | null> = {
+	cardboard: 'barrel', pvc: 'drum', candy: 'holey-can', powder: 'bell', cap: 'bucket', plywood: 'planks', parachute: null,
+}
 
-export type Save = { version: 1, coins: number, best: number, owned: Owned, loadout: Loadout }
+export type Save = { version: 2, coins: number, best: number, owned: Owned, loadout: Loadout }
 
 export function fresh(): Save {
 	const owned: Owned = {}
-	for (const id of [START.nose, START.body, START.engine]) owned[id] = 0
+	for (const id of [START.nose, START.body, START.engine, START.pad]) owned[id] = 0
 	return { version: VERSION, coins: 0, best: 0, owned: owned, loadout: { ...START, extras: [] } }
 }
 
@@ -29,8 +31,8 @@ export function parse(text: string): Save {
 	catch {
 		throw new SaveError('not JSON')
 	}
-	const d = data as Record<string, unknown>
-	if (typeof d !== 'object' || d === null) throw new SaveError('not an object')
+	if (typeof data !== 'object' || data === null) throw new SaveError('not an object')
+	const d = (data as Record<string, unknown>).version === 1 ? migrate(data as Record<string, unknown>) : data as Record<string, unknown>
 	if (d.version !== VERSION) throw new SaveError(`version ${String(d.version)}, expected ${VERSION}`)
 	const count = (v: unknown, name: string) => {
 		if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new SaveError(`${name} isn't a count`)
@@ -39,10 +41,6 @@ export function parse(text: string): Save {
 	const owned: Owned = {}
 	if (typeof d.owned !== 'object' || d.owned === null) throw new SaveError('no owned parts')
 	for (const [id, level] of Object.entries(d.owned)) {
-		if (RETIRED.includes(id)) {
-			console.info(`Save: "${id}" is no longer a part; it's been taken off`)
-			continue
-		}
 		if (!PARTS.some(p => p.id === id)) throw new SaveError(`owns an unknown part "${id}"`)
 		if (typeof level !== 'number' || level < 0 || level > LEVELS || !Number.isInteger(level)) throw new SaveError(`"${id}" is at level ${String(level)}`)
 		owned[id] = level
@@ -64,7 +62,24 @@ export function parse(text: string): Save {
 			body: fitted(l.body, 'body'),
 			engine: fitted(l.engine, 'engine'),
 			fins: l.fins === null ? null : fitted(l.fins, 'fins'),
-			extras: l.extras.filter(e => !RETIRED.includes(e)).map(e => fitted(e, 'extra')),
+			extras: l.extras.map(e => fitted(e, 'extra')),
+			pad: fitted(l.pad, 'pad'),
 		},
 	}
+}
+
+// a version 1 save in version 2's shape, still to be checked like any other
+function migrate(d: Record<string, unknown>): Record<string, unknown> {
+	const rename = (id: unknown) => typeof id === 'string' && id in RENAMED ? RENAMED[id] : id
+	const owned: Record<string, unknown> = { dirt: 0 }
+	if (typeof d.owned === 'object' && d.owned !== null) {
+		for (const [id, level] of Object.entries(d.owned)) {
+			const to = rename(id)
+			if (typeof to === 'string') owned[to] = level
+		}
+	}
+	const l = (typeof d.loadout === 'object' && d.loadout !== null ? d.loadout : {}) as Record<string, unknown>
+	const extras = Array.isArray(l.extras) ? l.extras.map(rename).filter(e => e !== null) : l.extras
+	console.info('Save: moved from version 1 to 2 (the junk tier renamed, the parachute gone, a dirt pad added)')
+	return { ...d, version: 2, owned: owned, loadout: { ...l, nose: rename(l.nose), body: rename(l.body), engine: rename(l.engine), fins: rename(l.fins), extras: extras, pad: 'dirt' } }
 }

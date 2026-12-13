@@ -6,9 +6,10 @@ import { EXTRAS } from '../../game/rocket'
 import { layout, part as artPart } from '../../world/art'
 import { icon } from './icon'
 
-// The rocket on the pad as the hangar's menu: each part is a target over its pixels, hovering
-// lights it and names it, clicking opens its slot's tree. Empty slots show where a part would go.
-const props = defineProps<{ game: Game, foot: { x: number, y: number }, ppm: number }>()
+// The rocket on the pad as the hangar's menu: each part, and the pad, is an invisible target over
+// its pixels. Hovering names it and the world traces it; clicking opens its slot's tree and the
+// trace turns blue. Empty slots show where a part would go.
+const props = defineProps<{ game: Game, foot: { x: number, y: number }, ppm: number, deck: number }>()
 
 type Target = { key: string, slot: Slot, name: string, left: number, top: number, width: number, height: number, empty: boolean }
 
@@ -39,8 +40,11 @@ const targets = computed<Target[]>(() => {
 		const engine = artPart(build.stages[0].engine).h
 		for (const s of [-1, 1]) out.push(box(`fins${s}`, 'fins', s < 0 ? -d : d / 2, engine, d / 2, 6, true))
 	}
-	// fins sit over the body: they're on top for the pointer
-	return out.sort((a, b) => Number(a.slot === 'fins') - Number(b.slot === 'fins'))
+	// the pad: its deck, either side of the rocket, down to the ground
+	out.push(box('pad', 'pad', -14, -(props.deck + 1.5), 28, props.deck + 1.5))
+	// fins sit over the body, and everything over the pad: on top for the pointer
+	const layer = (t: Target) => t.slot === 'pad' ? 0 : t.slot === 'fins' ? 2 : 1
+	return out.sort((a, b) => layer(a) - layer(b))
 })
 
 // the extra slots: a column of small squares beside the body
@@ -56,6 +60,10 @@ const extras = computed(() => {
 })
 
 const hovered = ref<Target | null>(null)
+const hover = (t: Target | null) => {
+	hovered.value = t
+	props.game.ui.hover = t?.slot ?? null
+}
 const open = (slot: Slot) => {
 	props.game.ui.open = props.game.ui.open === slot ? null : slot
 	props.game.ui.preview = null
@@ -65,11 +73,11 @@ const open = (slot: Slot) => {
 <template>
 	<div class="rocket">
 		<button
-			v-for="t in targets" :key="t.key" type="button" class="target hit"
-			:class="{ empty: t.empty, on: game.ui.open === t.slot || hovered?.slot === t.slot }"
+			v-for="t in targets" :key="t.key" type="button" class="target"
+			:class="{ empty: t.empty }"
 			:style="{ left: `${t.left}px`, top: `${t.top}px`, width: `${t.width}px`, height: `${t.height}px` }"
 			:aria-label="`${t.name}: change the ${t.slot}`"
-			@mouseenter="hovered = t" @mouseleave="hovered = null" @click.stop="open(t.slot)"
+			@mouseenter="hover(t)" @mouseleave="hover(null)" @click.stop="open(t.slot)"
 		/>
 		<button
 			v-for="(e, i) in extras" :key="`extra${i}`" type="button" class="extra hit"
@@ -90,6 +98,7 @@ const open = (slot: Slot) => {
 <style scoped>
 .rocket { position: absolute; inset: 0; pointer-events: none; }
 .target, .extra { position: absolute; padding: 0; pointer-events: auto; cursor: pointer; background: transparent; border: 1px solid transparent; border-radius: var(--radius); }
+.target:focus-visible { outline: 1px solid var(--accent); }
 .target.empty { border: 1px dashed rgba(255, 255, 255, 0.18); }
 .extra { width: 28px; height: 28px; display: grid; place-items: center; border: 1px dashed rgba(255, 255, 255, 0.18); color: var(--ink-mute); font: 14px var(--mono); }
 .extra img { width: 26px; height: 26px; image-rendering: pixelated; }

@@ -4,7 +4,7 @@
 import { altitude, launch, step, type Body, type Craft, type End, type Input } from './physics'
 import { Effects } from './effects'
 import { scatter } from './pickups'
-import { DECK, height, type Build } from '../../world/art'
+import { height, type Build } from '../../world/art'
 import type { Figures } from '../rocket'
 import type { FlightView, Focus } from '../../world/play'
 
@@ -16,11 +16,12 @@ export const SKY_COIN = 2
 
 const STILL: Input = { up: false, down: false, left: false, right: false }
 
-export function Run(opts: { figures: Figures, build: Build, seed: number, reach: number }) {
+// deck: m the pad stands the rocket up
+export function Run(opts: { figures: Figures, build: Build, deck: number, seed: number, reach: number }) {
 	const f = opts.figures
 	const tall = height(opts.build)
 	const effects = Effects({ seed: opts.seed, exhaust: f.exhaust })
-	const pickups = scatter(opts.seed, opts.reach)
+	const pickups = scatter(opts.seed, opts.reach, opts.deck)
 	const craft: Craft = { figures: f, length: tall, seed: opts.seed }
 	let body: Body = launch(craft)
 	let end: End | null = null
@@ -56,7 +57,7 @@ export function Run(opts: { figures: Figures, build: Build, seed: number, reach:
 			return {
 				build: opts.build,
 				x: body.x,
-				y: body.y + DECK,
+				y: body.y + opts.deck,
 				angle: body.angle,
 				gimbal: body.gimbal,
 				gone: end?.kind === 'crashed',
@@ -65,13 +66,13 @@ export function Run(opts: { figures: Figures, build: Build, seed: number, reach:
 			}
 		},
 		focus(): Focus {
-			return { x: body.x, y: body.y + DECK, shake: effects.shake() }
+			return { x: body.x, y: body.y + opts.deck, shake: effects.shake() }
 		},
 	}
 
 	// the rocket's foot, where the nozzle is: half its length back from the middle along its axis
 	function foot() {
-		return { x: body.x - Math.sin(body.angle) * tall / 2, y: body.y + DECK - Math.cos(body.angle) * tall / 2 }
+		return { x: body.x - Math.sin(body.angle) * tall / 2, y: body.y + opts.deck - Math.cos(body.angle) * tall / 2 }
 	}
 
 	// a pickup is caught near the rocket's whole length; a magnet draws coins in from its reach

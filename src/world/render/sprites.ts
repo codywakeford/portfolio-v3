@@ -5,8 +5,9 @@ import type { Atlas } from './atlas'
 import type { Program } from './gl'
 import { texture } from './gl'
 
-// the art to bake, in CSS pixels: its size, and where its anchor sits from the top left
-export type Box = { w: number, h: number, x: number, y: number }
+// the art to bake, in CSS pixels: its size, and where its anchor sits from the top left; and a ring
+// traced round it, if it's hovered or chosen (its key must say so)
+export type Box = { w: number, h: number, x: number, y: number, ring?: [number, number, number] }
 export type Draw = (ctx: CanvasRenderingContext2D) => void
 
 export type Sprite = {
@@ -99,6 +100,8 @@ export function Sprites(opts: { gl: WebGL2RenderingContext, atlas: Atlas, pass: 
 		gl.uniform1f(pass.u('uLevels'), opts.look.levels)
 		gl.uniform1f(pass.u('uDither'), opts.look.dither)
 		gl.uniform1f(pass.u('uOutline'), opts.look.outline)
+		const ring = box.ring ?? [0, 0, 0]
+		gl.uniform4f(pass.u('uRing'), ring[0], ring[1], ring[2], box.ring ? 1 : 0)
 		gl.drawArrays(gl.TRIANGLES, 0, 3)
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null)
 		count++

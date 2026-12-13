@@ -35,6 +35,7 @@ uniform vec2 uOrigin;        // the sprite's corner in the atlas
 uniform vec2 uSize;          // the sprite in art pixels
 uniform float uLod;          // the drawing's mip level an art pixel spans
 uniform float uOutline;      // how much darker a shape's rim is
+uniform vec4 uRing;          // a line round the outside of the art, one art pixel wide; a = 0 for none
 out vec4 outColor;
 
 vec4 art(vec2 a) { return textureLod(uDrawing, (a + 0.5) / uSize, uLod); }
@@ -46,8 +47,17 @@ void main() {
 	vec4 c = art(a);
 	float b = bayer(a);
 
-	// solid or empty: a soft edge or a faint light becomes a dither, never a fade
-	if (c.a < b * 0.96 + 0.02) { outColor = vec4(0.0); return; }
+	// solid or empty: a soft edge or a faint light becomes a dither, never a fade. An empty pixel
+	// touching the art takes the ring, if there is one: hovered and chosen things are traced
+	if (c.a < b * 0.96 + 0.02) {
+		float touch = 0.0;
+		touch = max(touch, step(0.5, art(a + vec2(1, 0)).a));
+		touch = max(touch, step(0.5, art(a - vec2(1, 0)).a));
+		touch = max(touch, step(0.5, art(a + vec2(0, 1)).a));
+		touch = max(touch, step(0.5, art(a - vec2(0, 1)).a));
+		outColor = touch * uRing.a > 0.0 ? vec4(uRing.rgb, 1.0) : vec4(0.0);
+		return;
+	}
 	vec3 col = banded(c.rgb / max(c.a, 1e-4), b);
 
 	// the rim: a solid pixel beside an empty one

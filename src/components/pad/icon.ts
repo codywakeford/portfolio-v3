@@ -1,7 +1,7 @@
 // A part's icon: its rocket art drawn small and snapped to pixels (hard edges, no smoothing), so the
 // trees match the pixel-art world without a GPU. Extras aren't on the rocket yet; they get a symbol.
 import { part } from '../../game/parts'
-import { part as artPart } from '../../world/art'
+import { pad, part as artPart } from '../../world/art'
 import { C } from '../../world/art/palette'
 import { rgb } from '../../world/art/paint'
 
@@ -39,17 +39,19 @@ export function icon(id: string): string {
 	const ctx = big.getContext('2d')
 	if (!ctx) throw new Error('icon: no 2D context')
 	const p = part(id)
-	const art = p.art ? artPart(p.art) : null
+	const ground = p.slot === 'pad' && p.art ? pad(p.art) : null
+	const art = p.art && !ground ? artPart(p.art) : null
 	const symbol = SYMBOLS[id]
-	if (!art && !symbol) throw new Error(`icon: "${id}" has neither art nor a symbol`)
-	// fit the part, standing on the icon's floor
-	const d = 5
-	const w = art ? (art.slot === 'fins' ? d * 2 : d) : 10
-	const h = art ? art.h : 10
+	if (!art && !ground && !symbol) throw new Error(`icon: "${id}" has neither art nor a symbol`)
+	// fit the part (at the width it's drawn, if it's a body), or the pad, standing on the icon's floor
+	const d = art?.d ?? 5
+	const w = ground ? ground.size.w : art ? (art.slot === 'fins' ? d * 2 : d * 1.1) : 10
+	const h = ground ? ground.size.h : art ? art.h : 10
 	const s = Math.min((SIZE - 4) / w, (SIZE - 4) / h) * SUPER
 	ctx.translate(big.width / 2, big.height - (big.height - h * s) / 2)
 	ctx.scale(s, s)
-	if (art) art.draw(ctx, d, 0)
+	if (ground) ground.draw(ctx)
+	else if (art) art.draw(ctx, d, 0)
 	else symbol(ctx)
 
 	// down to art pixels, then every pixel solid or empty

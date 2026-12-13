@@ -2,12 +2,13 @@
 // hangar's hover and open tree. The server is the browser's storage: loaded once, written on change.
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { LEVELS, part, upgradeCost, type Slot } from './parts'
-import { build, figures, fit, type Loadout } from './rocket'
+import { art, build, figures, fit, type Loadout } from './rocket'
 import { predict } from './predict'
 import { KEY, SaveError, fresh, parse, type Save } from './save'
 import { Run } from './flight/run'
 import type { Input } from './flight/physics'
 import type { Play } from '../world/play'
+import { pad } from '../world/art'
 
 export type Phase = 'pad' | 'flight' | 'result'
 
@@ -40,6 +41,7 @@ export function Game() {
 	const ui = reactive({
 		open: null as Slot | null,     // the slot whose tree is open
 		preview: null as string | null, // the part hovered in it
+		hover: null as Slot | null,     // the slot hovered on the pad
 	})
 
 	const phase = ref<Phase>('pad')
@@ -125,6 +127,11 @@ export function Game() {
 
 	const play: Play = {
 		rocket: () => build(state.loadout),
+		pad: () => art(state.loadout.pad),
+		mark: piece => {
+			const slot = piece === 'tank' ? 'body' : piece
+			return ui.open === slot ? 'open' : ui.hover === slot ? 'hover' : null
+		},
 		flight: () => run.value?.view() ?? null,
 		focus: () => run.value?.focus() ?? null,
 		best: () => state.best,
@@ -144,10 +151,11 @@ export function Game() {
 			if (phase.value !== 'pad') throw new Error(`Game: launching from ${phase.value}`)
 			ui.open = null
 			ui.preview = null
+			ui.hover = null
 			flights++
 			ended = 0
 			const reach = Math.max(state.best, now.value.prediction.apogee) * 1.4 + 30
-			run.value = Run({ figures: now.value.figures, build: build(state.loadout), seed: flights * 977 + Math.floor(state.best), reach: reach })
+			run.value = Run({ figures: now.value.figures, build: build(state.loadout), deck: pad(art(state.loadout.pad)).deck, seed: flights * 977 + Math.floor(state.best), reach: reach })
 			phase.value = 'flight'
 		},
 		// back to the pad, ready for Space

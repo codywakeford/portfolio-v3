@@ -1,7 +1,6 @@
 // What's waiting in the sky: coins in shapes (a row, a column, a ring, a diagonal, an arrow) and
 // the odd fuel can, each group placed clear of the others, up the way a rocket might go.
 import { Random } from '../../world/random'
-import { DECK } from '../../world/art'
 
 export type Pickup = { x: number, y: number, kind: 'coin' | 'fuel', phase: number, taken: boolean }
 
@@ -21,14 +20,15 @@ const SHAPES: [number, number][][] = [
 	[[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]],
 ]
 
-export function scatter(seed: number, reach: number): Pickup[] {
+// up from the pad's deck to as far as it might reach
+export function scatter(seed: number, reach: number, deck: number): Pickup[] {
 	const random = Random(seed * 7 + 3)
 	const out: Pickup[] = []
 	const groups: { x: number, y: number, r: number }[] = []
 	const clear = (x: number, y: number, r: number) => groups.every(g => Math.hypot(g.x - x, g.y - y) > g.r + r + GAP)
-	for (let y = DECK + CLEAR; y < reach; y += 26 + (y - DECK) * 0.06) {
+	for (let y = deck + CLEAR; y < reach; y += 26 + (y - deck) * 0.06) {
 		// wider apart and further out as it climbs
-		const spread = 20 + (y - DECK) * 0.15
+		const spread = 20 + (y - deck) * 0.15
 		for (let tries = 0; tries < 6; tries++) {
 			const fuel = random.next() < FUEL
 			const shape = fuel ? [[0, 0] as [number, number]] : SHAPES[Math.floor(random.next() * SHAPES.length)]

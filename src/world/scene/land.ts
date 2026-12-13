@@ -1,8 +1,7 @@
-// The land: far ridges with a few lit towns, the near hills flattening towards the pad, the ground,
-// and the pad with the rocket on it. The ridges and ground are three window-wide sprites centred on
+// The land: far ridges with a few lit towns, the near hills flattening towards the pad, and the
+// ground. The ridges and ground are three window-wide sprites centred on
 // the pad, baked when the window changes; scrolling and a flight drifting sideways only move them.
 import { fractal, noise } from '../random'
-import { BEACON, DECK, blink, drawBeacon, drawPad, drawRocket, height, type Build } from '../art'
 import type { Level } from '../levels'
 import type { Camera } from '../camera'
 import type { Picture, Rgb } from '../picture'
@@ -15,7 +14,7 @@ const RISE = 230  // CSS pixels the land reaches above the ground line
 
 type Town = { x: number, y: number, rate: number, phase: number }
 
-export function Land(opts: { level: Level, rocket: () => Build | null }) {
+export function Land(opts: { level: Level }) {
 	const seed = opts.level.seed
 	let towns: { key: string, at: Town[] } = { key: '', at: [] }
 
@@ -52,26 +51,6 @@ export function Land(opts: { level: Level, rocket: () => Build | null }) {
 			for (const town of towns.at) {
 				p.dot(pad + town.x, g - town.y, 1, WARM, 0.9 * (0.7 + 0.3 * Math.sin(t * town.rate + town.phase)))
 			}
-
-			// the pad and the rocket on it, drawn in metres
-			p.sprite(`pad:${ppm}`, { w: 130 * ppm, h: 96 * ppm, x: 66 * ppm, y: 92 * ppm }, ctx => {
-				ctx.scale(ppm, ppm)
-				drawPad(ctx)
-			}, cam.x(0), g)
-			const on = blink(t)
-			p.sprite(`beacon:${ppm}:${on}`, { w: 8 * ppm, h: 8 * ppm, x: 4 * ppm, y: 4 * ppm }, ctx => {
-				ctx.scale(ppm, ppm)
-				drawBeacon(ctx, on)
-			}, cam.x(BEACON.x), g + BEACON.y * ppm)
-			// the rocket as the player built it: its parts are its key, so a swap bakes it anew
-			const rocket = opts.rocket()
-			if (!rocket) return
-			const tall = height(rocket)
-			const wide = rocket.diameter * 5
-			p.sprite(`rocket:${JSON.stringify(rocket)}:${ppm}`, { w: wide * ppm, h: (tall + 2) * ppm, x: wide / 2 * ppm, y: (tall + 1) * ppm }, ctx => {
-				ctx.scale(ppm, ppm)
-				drawRocket(ctx, rocket, 0, 0)
-			}, cam.x(0), g - DECK * ppm)
 		},
 	}
 }

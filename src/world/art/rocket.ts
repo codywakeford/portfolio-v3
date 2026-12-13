@@ -3,46 +3,31 @@
 // A part's look comes from its family, the way its engine works: that's what the player chooses.
 import { C } from './palette'
 import { band, cylinder, flat, light, line, rgb, solid } from './paint'
+import { bell, ogive, type Family, type Part, type Slot } from './part'
+import { junk } from './junk'
 
-export type Slot = 'nose' | 'tank' | 'engine' | 'fins'
-export type Family = 'structure' | 'solid' | 'kerosene' | 'hydrolox' | 'air' | 'nuclear' | 'ion'
-
-export type Part = {
-	id: string
-	name: string
-	slot: Slot
-	family: Family
-	h: number  // length in metres, at a diameter of 6 m
-	draw: (ctx: CanvasRenderingContext2D, d: number, t: number) => void
-}
+export type { Family, Part, Slot }
 
 export const parts: Part[] = [
-	// the junk the game starts with: a backyard rocket
+	...junk,
+	// noses
+	{ id: 'cone', name: 'Cone', slot: 'nose', family: 'structure', h: 8, draw: (ctx, d) => solid(ctx, [[-d / 2, 0], [0, -8], [d / 2, 0]], C.hull) },
+	{ id: 'ogive', name: 'Ogive', slot: 'nose', family: 'structure', h: 10, draw: (ctx, d) => solid(ctx, ogive(d / 2, 10), C.hull) },
 	{
-		id: 'cap', name: 'Bottle cap', slot: 'nose', family: 'structure', h: 2,
+		id: 'capsule', name: 'Capsule and escape tower', slot: 'nose', family: 'structure', h: 14,
 		draw: (ctx, d) => {
-			solid(ctx, [[-d / 2, 0], [-d * 0.46, -1.3], [-d * 0.3, -2], [d * 0.3, -2], [d * 0.46, -1.3], [d / 2, 0]], C.cap)
-			for (let x = -0.4; x <= 0.41; x += 0.2) line(ctx, [[x * d, -0.2], [x * d * 0.8, -1.6]], C.cap, 0.18, 0.6)
+			solid(ctx, [[-d / 2, 0], [-d * 0.32, -4.5], [d * 0.32, -4.5], [d / 2, 0]], C.dark)
+			line(ctx, [[0, -4.5], [0, -12]], C.steel, 0.5)
+			line(ctx, [[-0.8, -5], [0, -8], [0.8, -5]], C.steel, 0.3)
+			solid(ctx, [[-0.7, -11.5], [0, -14], [0.7, -11.5]], C.can)
 		},
 	},
 	{
-		id: 'cardboard', name: 'Cardboard tube', slot: 'tank', family: 'structure', h: 18,
-		draw: (ctx, d) => {
-			cylinder(ctx, 0, 0, d, 18, C.cardboard)
-			// the tube's spiral seam, and tape holding it together
-			for (let y = 1; y < 18; y += 3) line(ctx, [[-d / 2, -y], [d / 2, -y - 1.6]], C.cardboard, 0.15, 0.6)
-			band(ctx, 0, -3, d * 1.02, 1.4, C.tape)
-			band(ctx, 0, -13, d * 1.02, 1.4, C.tape)
-		},
+		id: 'fairing', name: 'Payload fairing', slot: 'nose', family: 'structure', h: 12,
+		draw: (ctx, d) => solid(ctx, [[-d / 2, 0], [-d * 0.62, -3], ...ogive(d * 0.62, 9).map(([x, y]) => [x, y - 3] as [number, number]), [d * 0.62, -3], [d / 2, 0]], C.hull),
 	},
-	{
-		id: 'pvc', name: 'Drainpipe', slot: 'tank', family: 'structure', h: 20,
-		draw: (ctx, d) => {
-			cylinder(ctx, 0, 0, d, 20, C.pvc)
-			for (let y = 4; y < 18; y += 1.4) line(ctx, [[-d * 0.1, -y], [d * 0.18, -y]], C.dark, 0.25, 1)
-			band(ctx, 0, -19.2, d * 1.08, 0.8, C.pvc)
-		},
-	},
+
+	// airframes: what's built once the junk runs out
 	{
 		id: 'aluminium', name: 'Aluminium tube', slot: 'tank', family: 'structure', h: 22,
 		draw: (ctx, d) => {
@@ -65,46 +50,6 @@ export const parts: Part[] = [
 			for (let y = 0; y < 26; y += 2) line(ctx, [[-d / 2, -y], [d / 2, -y - 2]], C.carbon, 0.2, 1.8)
 			band(ctx, 0, -20, d, 1.2, C.accent)
 		},
-	},
-	{
-		id: 'candy', name: 'Candy motor', slot: 'engine', family: 'solid', h: 2,
-		draw: (ctx, d) => {
-			flat(ctx, [[-d * 0.42, -2], [d * 0.42, -2], [d * 0.3, 0], [-d * 0.3, 0]], C.cardboard, 0.8)
-			flat(ctx, [[-d * 0.14, -0.6], [d * 0.14, -0.6], [d * 0.14, 0], [-d * 0.14, 0]], C.black)
-		},
-	},
-	{
-		id: 'powder', name: 'Black powder motor', slot: 'engine', family: 'solid', h: 2.5,
-		draw: (ctx, d) => {
-			solid(ctx, [[-d * 0.4, -2.5], [d * 0.4, -2.5], [d * 0.26, 0], [-d * 0.26, 0]], C.clay)
-			flat(ctx, [[-d * 0.12, -0.5], [d * 0.12, -0.5], [d * 0.12, 0], [-d * 0.12, 0]], C.black)
-		},
-	},
-	{
-		id: 'plywood', name: 'Plywood fins', slot: 'fins', family: 'structure', h: 6,
-		draw: (ctx, d) => {
-			for (const s of [-1, 1]) {
-				flat(ctx, [[s * d / 2, -6], [s * d, -1.5], [s * d, 0], [s * d / 2, 0]], C.plywood)
-				line(ctx, [[s * d * 0.6, -4], [s * d * 0.9, -1.2]], C.plywood, 0.15, 0.7)
-			}
-		},
-	},
-
-	// noses
-	{ id: 'cone', name: 'Cone', slot: 'nose', family: 'structure', h: 8, draw: (ctx, d) => solid(ctx, [[-d / 2, 0], [0, -8], [d / 2, 0]], C.hull) },
-	{ id: 'ogive', name: 'Ogive', slot: 'nose', family: 'structure', h: 10, draw: (ctx, d) => solid(ctx, ogive(d / 2, 10), C.hull) },
-	{
-		id: 'capsule', name: 'Capsule and escape tower', slot: 'nose', family: 'structure', h: 14,
-		draw: (ctx, d) => {
-			solid(ctx, [[-d / 2, 0], [-d * 0.32, -4.5], [d * 0.32, -4.5], [d / 2, 0]], C.dark)
-			line(ctx, [[0, -4.5], [0, -12]], C.steel, 0.5)
-			line(ctx, [[-0.8, -5], [0, -8], [0.8, -5]], C.steel, 0.3)
-			solid(ctx, [[-0.7, -11.5], [0, -14], [0.7, -11.5]], C.can)
-		},
-	},
-	{
-		id: 'fairing', name: 'Payload fairing', slot: 'nose', family: 'structure', h: 12,
-		draw: (ctx, d) => solid(ctx, [[-d / 2, 0], [-d * 0.62, -3], ...ogive(d * 0.62, 9).map(([x, y]) => [x, y - 3] as [number, number]), [d * 0.62, -3], [d / 2, 0]], C.hull),
 	},
 
 	// tanks: their skin says what's inside
@@ -295,22 +240,4 @@ export function plume(ctx: CanvasRenderingContext2D, family: Family, d: number, 
 	ctx.quadraticCurveTo(d * 0.55, long * 0.4, d * 0.3, 0)
 	ctx.fill()
 	light(ctx, 0, d * 0.3, d * (family === 'ion' ? 0.5 : 0.9), color, 0.6 * burn)
-}
-
-function ogive(r: number, h: number): [number, number][] {
-	const points: [number, number][] = [[-r, 0]]
-	for (let i = 1; i <= 8; i++) {
-		const f = i / 8
-		points.push([-r * Math.cos(f * Math.PI / 2) ** 0.8, -h * Math.sin(f * Math.PI / 2)])
-	}
-	for (let i = 7; i >= 0; i--) {
-		const f = i / 8
-		points.push([r * Math.cos(f * Math.PI / 2) ** 0.8, -h * Math.sin(f * Math.PI / 2)])
-	}
-	return points
-}
-
-// an engine bell hanging from its throat at y = -h down to its mouth at y = 0
-function bell(x: number, throat: number, mouth: number, h: number): [number, number][] {
-	return [[x - throat, -h], [x + throat, -h], [x + mouth * 0.7, -h * 0.4], [x + mouth, 0], [x - mouth, 0], [x - mouth * 0.7, -h * 0.4]]
 }
