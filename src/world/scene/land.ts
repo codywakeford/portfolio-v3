@@ -2,7 +2,7 @@
 // and the pad with the rocket on it. The ridges and ground are one sprite as wide as the window,
 // baked when its width changes; scrolling only moves it.
 import { fractal, noise } from '../random'
-import { BEACON, DECK, STARTER, blink, drawBeacon, drawPad, drawRocket, height } from '../art'
+import { BEACON, DECK, blink, drawBeacon, drawPad, drawRocket, height, type Build } from '../art'
 import type { Level } from '../levels'
 import type { Camera } from '../camera'
 import type { Picture, Rgb } from '../picture'
@@ -15,7 +15,7 @@ const RISE = 230  // CSS pixels the land reaches above the ground line
 
 type Town = { x: number, y: number, rate: number, phase: number }
 
-export function Land(opts: { level: Level }) {
+export function Land(opts: { level: Level, rocket: () => Build }) {
 	const seed = opts.level.seed
 	let towns: { key: string, at: Town[] } = { key: '', at: [] }
 
@@ -57,11 +57,13 @@ export function Land(opts: { level: Level }) {
 				ctx.scale(ppm, ppm)
 				drawBeacon(ctx, on)
 			}, cam.x(BEACON.x), g + BEACON.y * ppm)
-			const tall = height(STARTER)
-			const wide = STARTER.diameter * 5
-			p.sprite(`rocket:starter:${ppm}`, { w: wide * ppm, h: (tall + 2) * ppm, x: wide / 2 * ppm, y: (tall + 1) * ppm }, ctx => {
+			// the rocket as the player built it: its parts are its key, so a swap bakes it anew
+			const rocket = opts.rocket()
+			const tall = height(rocket)
+			const wide = rocket.diameter * 5
+			p.sprite(`rocket:${JSON.stringify(rocket)}:${ppm}`, { w: wide * ppm, h: (tall + 2) * ppm, x: wide / 2 * ppm, y: (tall + 1) * ppm }, ctx => {
 				ctx.scale(ppm, ppm)
-				drawRocket(ctx, STARTER, 0, 0)
+				drawRocket(ctx, rocket, 0, 0)
 			}, cam.x(0), g - DECK * ppm)
 		},
 	}

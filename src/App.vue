@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, provide, ref } from 'vue'
 import World from './components/World.vue'
+import { Game } from './game'
 import Sidebar from './components/Sidebar.vue'
 import Ground from './components/Ground.vue'
 
 // the world draws the land where the page's ground is
 const ground = ref<InstanceType<typeof Ground> | null>(null)
 const line = () => ground.value?.line() ?? null
+
+// the game lives with the page: the pad at its foot is the hangar. Its save is the browser's, so
+// it loads once the page is in one (not while pre-rendering)
+const game = Game()
+provide('game', game)
+onMounted(() => game.load(window.localStorage))
 </script>
 
 <template>
-	<World :ground="line" />
+	<World :ground="line" :rocket="() => game.art.value" />
 	<div class="shell">
 		<Sidebar />
 		<main class="main">

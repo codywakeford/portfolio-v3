@@ -27,7 +27,7 @@ _Started 2026-12-13._
   curve checks this rather than a guess.
 - **The hangar is the launch pad.** Clicking the pad dims the page and rings the rocket with its parts.
 
-Sprints: 2 renderer, art and sky · 3 the renderer, properly · 4 sprites and the perf baseline · 5 flight to 100 km · 6 the hangar, tree and saves · 7 to the Moon.
+Sprints: 2 renderer, art and sky · 3 the renderer, properly · 4 sprites and the perf baseline · 5 the hangar · 6 the flight · 7 to the Moon.
 
 ## This sprint
 

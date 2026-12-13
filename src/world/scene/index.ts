@@ -4,10 +4,11 @@ import { Land } from './land'
 import type { Level } from '../levels'
 import type { Camera } from '../camera'
 import type { Picture } from '../picture'
+import type { Build } from '../art'
 
-export function Scene(opts: { level: Level }) {
+export function Scene(opts: { level: Level, rocket: () => Build }) {
 	const sky = Sky({ level: opts.level })
-	const land = Land({ level: opts.level })
+	const land = Land({ level: opts.level, rocket: opts.rocket })
 	return {
 		sky: sky,
 		land: land,

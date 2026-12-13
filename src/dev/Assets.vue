@@ -4,7 +4,7 @@ import { useHead } from '@unhead/vue'
 import Tile from './Tile.vue'
 import { Gallery } from './gallery'
 import { fitArt, fromAltitude } from './paint'
-import { catalogue, type Group } from '../world/art'
+import { STARTER, catalogue, type Group } from '../world/art'
 import { Scene } from '../world/scene'
 import { Loop } from '../world/loop'
 import { LOOK } from '../world/render'
@@ -22,7 +22,7 @@ provide('gallery', gallery)
 // the altitude slider runs on a log scale, so the first kilometre gets as much travel as the last
 const slider = ref(0)
 const alt = computed(() => slider.value === 0 ? 0 : Math.round(10 ** (slider.value / 100 * Math.log10(500_000))))
-const scene = Scene({ level: level })
+const scene = Scene({ level: level, rocket: () => STARTER })
 const sky = fromAltitude(scene, () => alt.value)
 
 const groups = computed(() => {

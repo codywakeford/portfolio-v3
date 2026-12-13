@@ -59,5 +59,5 @@ export const catalogue: Art[] = [
 ]
 
 export { drawPad, drawBeacon, blink, BEACON, DECK } from './pad'
-export { drawRocket, STARTER, height, type Build } from './rocket'
+export { drawRocket, layout, part, STARTER, height, type Build, type Piece } from './rocket'
 export { moon } from './bodies'

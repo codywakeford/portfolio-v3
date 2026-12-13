@@ -26,4 +26,12 @@ export const C = {
 	bird: [0.45, 0.47, 0.52],
 	balloon: [0.92, 0.92, 0.95],
 	meteor: [1, 0.7, 0.35],
+	cardboard: [0.6, 0.45, 0.29],
+	tape: [0.78, 0.76, 0.66],
+	plywood: [0.74, 0.58, 0.38],
+	pvc: [0.84, 0.85, 0.82],
+	cap: [0.86, 0.22, 0.2],
+	aluminium: [0.76, 0.79, 0.84],
+	carbon: [0.17, 0.18, 0.2],
+	clay: [0.55, 0.52, 0.48],
 } satisfies Record<string, Rgb>

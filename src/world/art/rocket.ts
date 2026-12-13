@@ -17,6 +17,79 @@ export type Part = {
 }
 
 export const parts: Part[] = [
+	// the junk the game starts with: a backyard rocket
+	{
+		id: 'cap', name: 'Bottle cap', slot: 'nose', family: 'structure', h: 2,
+		draw: (ctx, d) => {
+			solid(ctx, [[-d / 2, 0], [-d * 0.46, -1.3], [-d * 0.3, -2], [d * 0.3, -2], [d * 0.46, -1.3], [d / 2, 0]], C.cap)
+			for (let x = -0.4; x <= 0.41; x += 0.2) line(ctx, [[x * d, -0.2], [x * d * 0.8, -1.6]], C.cap, 0.18, 0.6)
+		},
+	},
+	{
+		id: 'cardboard', name: 'Cardboard tube', slot: 'tank', family: 'structure', h: 18,
+		draw: (ctx, d) => {
+			cylinder(ctx, 0, 0, d, 18, C.cardboard)
+			// the tube's spiral seam, and tape holding it together
+			for (let y = 1; y < 18; y += 3) line(ctx, [[-d / 2, -y], [d / 2, -y - 1.6]], C.cardboard, 0.15, 0.6)
+			band(ctx, 0, -3, d * 1.02, 1.4, C.tape)
+			band(ctx, 0, -13, d * 1.02, 1.4, C.tape)
+		},
+	},
+	{
+		id: 'pvc', name: 'Drainpipe', slot: 'tank', family: 'structure', h: 20,
+		draw: (ctx, d) => {
+			cylinder(ctx, 0, 0, d, 20, C.pvc)
+			for (let y = 4; y < 18; y += 1.4) line(ctx, [[-d * 0.1, -y], [d * 0.18, -y]], C.dark, 0.25, 1)
+			band(ctx, 0, -19.2, d * 1.08, 0.8, C.pvc)
+		},
+	},
+	{
+		id: 'aluminium', name: 'Aluminium tube', slot: 'tank', family: 'structure', h: 22,
+		draw: (ctx, d) => {
+			cylinder(ctx, 0, 0, d, 22, C.aluminium)
+			for (const y of [0.6, 11, 21.4]) for (let x = -0.38; x <= 0.39; x += 0.19) line(ctx, [[x * d, -y], [x * d + 0.05, -y]], C.dark, 0.35)
+		},
+	},
+	{
+		id: 'steel', name: 'Welded steel', slot: 'tank', family: 'structure', h: 24,
+		draw: (ctx, d) => {
+			cylinder(ctx, 0, 0, d, 24, C.steel)
+			for (const y of [6, 12, 18]) band(ctx, 0, -y, d, 0.4, C.dark)
+			band(ctx, 0, -9, d, 1.6, C.black)
+		},
+	},
+	{
+		id: 'carbon', name: 'Carbon composite', slot: 'tank', family: 'structure', h: 26,
+		draw: (ctx, d) => {
+			cylinder(ctx, 0, 0, d, 26, C.carbon)
+			for (let y = 0; y < 26; y += 2) line(ctx, [[-d / 2, -y], [d / 2, -y - 2]], C.carbon, 0.2, 1.8)
+			band(ctx, 0, -20, d, 1.2, C.accent)
+		},
+	},
+	{
+		id: 'candy', name: 'Candy motor', slot: 'engine', family: 'solid', h: 2,
+		draw: (ctx, d) => {
+			flat(ctx, [[-d * 0.42, -2], [d * 0.42, -2], [d * 0.3, 0], [-d * 0.3, 0]], C.cardboard, 0.8)
+			flat(ctx, [[-d * 0.14, -0.6], [d * 0.14, -0.6], [d * 0.14, 0], [-d * 0.14, 0]], C.black)
+		},
+	},
+	{
+		id: 'powder', name: 'Black powder motor', slot: 'engine', family: 'solid', h: 2.5,
+		draw: (ctx, d) => {
+			solid(ctx, [[-d * 0.4, -2.5], [d * 0.4, -2.5], [d * 0.26, 0], [-d * 0.26, 0]], C.clay)
+			flat(ctx, [[-d * 0.12, -0.5], [d * 0.12, -0.5], [d * 0.12, 0], [-d * 0.12, 0]], C.black)
+		},
+	},
+	{
+		id: 'plywood', name: 'Plywood fins', slot: 'fins', family: 'structure', h: 6,
+		draw: (ctx, d) => {
+			for (const s of [-1, 1]) {
+				flat(ctx, [[s * d / 2, -6], [s * d, -1.5], [s * d, 0], [s * d / 2, 0]], C.plywood)
+				line(ctx, [[s * d * 0.6, -4], [s * d * 0.9, -1.2]], C.plywood, 0.15, 0.7)
+			}
+		},
+	},
+
 	// noses
 	{ id: 'cone', name: 'Cone', slot: 'nose', family: 'structure', h: 8, draw: (ctx, d) => solid(ctx, [[-d / 2, 0], [0, -8], [d / 2, 0]], C.hull) },
 	{ id: 'ogive', name: 'Ogive', slot: 'nose', family: 'structure', h: 10, draw: (ctx, d) => solid(ctx, ogive(d / 2, 10), C.hull) },
@@ -164,6 +237,26 @@ export const STARTER: Build = {
 
 export function height(build: Build) {
 	return build.stages.reduce((h, s) => h + part(s.engine).h + part(s.tank).h, 0) + part(build.nose).h
+}
+
+// where each part of a build sits, in metres up from its foot: what the pad's hover and clicks find
+export type Piece = { slot: Slot, id: string, stage: number, y: number, h: number, w: number }
+
+export function layout(build: Build): Piece[] {
+	const d = build.diameter
+	const out: Piece[] = []
+	let y = 0
+	build.stages.forEach((stage, i) => {
+		const engine = part(stage.engine)
+		const tank = part(stage.tank)
+		out.push({ slot: 'engine', id: engine.id, stage: i, y: y, h: engine.h, w: d })
+		y += engine.h
+		out.push({ slot: 'tank', id: tank.id, stage: i, y: y, h: tank.h, w: d })
+		if (i === 0 && build.fins) out.push({ slot: 'fins', id: build.fins, stage: 0, y: y, h: part(build.fins).h, w: d * 2 })
+		y += tank.h
+	})
+	out.push({ slot: 'nose', id: build.nose, stage: build.stages.length - 1, y: y, h: part(build.nose).h, w: d })
+	return out
 }
 
 // draws the build standing on y = 0; `burn` lights the bottom engine, 0 to 1
