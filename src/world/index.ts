@@ -1,18 +1,26 @@
-// The world behind the site: the renderer drawing the scene from a camera that follows the page.
-// The page tells it where the ground is on screen; everything else follows from that.
+// The world behind the site: the renderer drawing the scene from a camera that follows the page,
+// or the flight. The page says where the ground is; the game being played says the rest.
 import { Renderer } from './render'
 import { Scene } from './scene'
 import { Frame } from './frame'
 import { Loop } from './loop'
 import { levels } from './levels'
-import type { Build } from './art'
+import type { Play } from './play'
 
-export function World(opts: { canvas: HTMLCanvasElement, ground: () => number | null, rocket: () => Build, still: boolean }) {
+export function World(opts: { canvas: HTMLCanvasElement, ground: () => number | null, play: Play, still: boolean }) {
 	const level = levels[0]
 	const renderer = Renderer({ canvas: opts.canvas })
-	const scene = Scene({ level: level, rocket: opts.rocket })
-	const frame = Frame({ renderer: renderer, scene: scene, ground: opts.ground, still: opts.still })
-	const loop = Loop({ tick: frame.draw })
+	const scene = Scene({ level: level, play: opts.play })
+	const frame = Frame({ renderer: renderer, scene: scene, play: opts.play, ground: opts.ground, still: opts.still })
+	// the game steps first, then the frame shows where it got to
+	let last: number | null = null
+	const loop = Loop({
+		tick: t => {
+			opts.play.tick(last === null ? 0 : t - last)
+			last = t
+			frame.draw(t)
+		},
+	})
 	return {
 		renderer: renderer,
 		scene: scene,

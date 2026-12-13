@@ -1,11 +1,32 @@
 // The game at the pad: progress, the rocket as fitted, what each part in a tree offers, and the
 // hangar's hover and open tree. The server is the browser's storage: loaded once, written on change.
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { LEVELS, part, upgradeCost, type Slot } from './parts'
 import { build, figures, fit, type Loadout } from './rocket'
 import { predict } from './predict'
 import { KEY, SaveError, fresh, parse, type Save } from './save'
+import { Run } from './flight/run'
+import type { Input } from './flight/physics'
+import type { Play } from '../world/play'
 
+export type Phase = 'pad' | 'flight' | 'result'
+
+// what a flight earned, and how it ended
+export type Result = {
+	kind: 'spent' | 'crashed' | 'stuck'
+	apogee: number
+	height: number   // coins for the height reached
+	sky: number      // coins caught on the way
+	total: number    // what was banked: all of it, or half if it ended in pieces
+	best: boolean    // a new record
+	time: number
+}
+
+// coins for height: generous low down, less a metre as the numbers grow
+export const pay = (apogee: number) => Math.round(Math.max(0, apogee) ** 0.85)
+// how long after the end the result comes up: a wreck burns a moment; a spent rocket has already
+// had its second
+const SETTLE = { spent: 0.3, crashed: 1.2, stuck: 0.3 }
 // what clicking a part in a tree would do
 export type Offer =
 	| { kind: 'locked', needs: string }
@@ -20,6 +41,14 @@ export function Game() {
 		open: null as Slot | null,     // the slot whose tree is open
 		preview: null as string | null, // the part hovered in it
 	})
+
+	const phase = ref<Phase>('pad')
+	const input = reactive<Input>({ up: false, down: false, left: false, right: false })
+	const hud = reactive({ alt: 0, speed: 0, fuel: 1, throttle: 1, apogee: 0, sky: 0, dry: 0 })
+	const result = ref<Result | null>(null)
+	const run = shallowRef<ReturnType<typeof Run> | null>(null)
+	let ended = 0
+	let flights = 0
 
 	const fitted = (id: string) => {
 		const l = state.loadout
@@ -58,9 +87,81 @@ export function Game() {
 		return { figures: f, prediction: predict(f) }
 	})
 
+	// a flight's end, banked once the wreck has settled
+	const finish = () => {
+		const r = run.value
+		const end = r?.end()
+		if (!r || !end) throw new Error('Game: finishing a flight that hasn\'t ended')
+		const apogee = r.body().apogee
+		const height = end.kind === 'stuck' ? 0 : pay(apogee)
+		const sky = r.taken()
+		const total = Math.round((height + sky) * (end.kind === 'crashed' ? 0.5 : 1))
+		const best = apogee > state.best
+		state.coins += total
+		if (best) state.best = apogee
+		result.value = { kind: end.kind, apogee: apogee, height: height, sky: sky, total: total, best: best, time: r.body().t }
+		phase.value = 'result'
+	}
+
+	const tick = (dt: number) => {
+		const r = run.value
+		if (!r) return
+		r.step(dt, phase.value === 'flight' ? input : { up: false, down: false, left: false, right: false })
+		const b = r.body()
+		const f = now.value.figures
+		hud.alt = Math.max(0, r.altitude())
+		hud.speed = Math.hypot(b.vx, b.vy)
+		hud.fuel = f.fuel > 0 ? b.fuel / f.fuel : 0
+		hud.throttle = b.throttle
+		hud.apogee = b.apogee
+		hud.sky = r.taken()
+		hud.dry = b.dry
+		const end = r.end()
+		if (phase.value === 'flight' && end) {
+			ended += dt
+			if (ended >= SETTLE[end.kind] && (end.kind !== 'crashed' || r.settled())) finish()
+		}
+	}
+
+	const play: Play = {
+		rocket: () => build(state.loadout),
+		flight: () => run.value?.view() ?? null,
+		focus: () => run.value?.focus() ?? null,
+		best: () => state.best,
+		tick: tick,
+	}
+
 	return {
 		state: state,
 		ui: ui,
+		phase: phase,
+		input: input,
+		hud: hud,
+		result: result,
+		play: play,
+		// light it: the rocket as fitted, with coins up as far as it might reach
+		launch() {
+			if (phase.value !== 'pad') throw new Error(`Game: launching from ${phase.value}`)
+			ui.open = null
+			ui.preview = null
+			flights++
+			ended = 0
+			const reach = Math.max(state.best, now.value.prediction.apogee) * 1.4 + 30
+			run.value = Run({ figures: now.value.figures, build: build(state.loadout), seed: flights * 977 + Math.floor(state.best), reach: reach })
+			phase.value = 'flight'
+		},
+		// back to the pad, ready for Space
+		back() {
+			run.value = null
+			result.value = null
+			phase.value = 'pad'
+		},
+		// Esc mid-flight: nothing banked
+		abandon() {
+			run.value = null
+			result.value = null
+			phase.value = 'pad'
+		},
 		now: now,
 		preview: preview,
 		art: computed(() => build(state.loadout)),

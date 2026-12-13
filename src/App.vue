@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, provide, ref } from 'vue'
+import { onMounted, provide, ref, watch } from 'vue'
 import World from './components/World.vue'
 import { Game } from './game'
 import Sidebar from './components/Sidebar.vue'
@@ -14,11 +14,16 @@ const line = () => ground.value?.line() ?? null
 const game = Game()
 provide('game', game)
 onMounted(() => game.load(window.localStorage))
+
+// in flight the page steps aside: the writing fades and the page holds still at the pad
+watch(game.phase, phase => {
+	document.documentElement.style.overflow = phase === 'pad' ? '' : 'hidden'
+})
 </script>
 
 <template>
-	<World :ground="line" :rocket="() => game.art.value" />
-	<div class="shell">
+	<World :ground="line" :play="game.play" />
+	<div class="shell" :class="{ away: game.phase.value !== 'pad' }">
 		<Sidebar />
 		<main class="main">
 			<RouterView />
@@ -38,6 +43,8 @@ onMounted(() => game.load(window.localStorage))
 	align-items: start;
 }
 .main { min-width: 0; }
+.shell { transition: opacity 0.4s; }
+.shell.away { opacity: 0; pointer-events: none; }
 
 @media (max-width: 900px) {
 	.shell { grid-template-columns: minmax(0, 1fr); padding: 0 20px; gap: 40px; }

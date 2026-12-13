@@ -1,5 +1,5 @@
 // A rocket as the player built it: a part in each slot, what that adds up to, and how it's drawn.
-import { at, part, type Slot } from './parts'
+import { at, part, type Exhaust, type Slot } from './parts'
 import type { Build } from '../world/art'
 
 export type Loadout = { nose: string, body: string, engine: string, fins: string | null, extras: string[] }
@@ -19,15 +19,16 @@ export type Figures = {
 	turn: number     // °/s
 	health: number
 	magnet: number   // m
-	keep: number     // share of coins a crash keeps
 	stable: boolean  // finned: without fins a rocket wobbles off its line
+	throttle: boolean // a liquid engine: W and S throttle it
+	exhaust: Exhaust
 	twr: number      // thrust over weight, full
 	dv: number       // m/s, ideal
 }
 
 const G = 9.81
 // with no fins a rocket can still be nudged, barely
-const BARE_TURN = 8
+const BARE_TURN = 18
 
 export function figures(loadout: Loadout, owned: Owned): Figures {
 	const s = (id: string) => at(part(id), owned[id] ?? 0)
@@ -51,8 +52,9 @@ export function figures(loadout: Loadout, owned: Owned): Figures {
 		turn: fins?.turn ?? BARE_TURN,
 		health: (body.health ?? 1) + extras.reduce((h, e) => h + (e.health ?? 0), 0),
 		magnet: Math.max(0, ...extras.map(e => e.magnet ?? 0)),
-		keep: Math.max(0, ...extras.map(e => e.keep ?? 0)),
 		stable: fins !== null,
+		throttle: engine.throttle ?? false,
+		exhaust: engine.exhaust ?? 'smoke',
 		twr: thrust / ((dry + fuel) * G),
 		dv: isp * G * Math.log((dry + fuel) / dry),
 	}

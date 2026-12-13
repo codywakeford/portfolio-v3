@@ -16,6 +16,8 @@ export type SkyLook = {
 }
 
 export type Picture = {
+	// CSS pixels to an art pixel: what art finer than that can't show
+	pixel(): number
 	sky(look: SkyLook): void
 	// art under a key, drawn once; it lands with its anchor at x, y
 	sprite(key: string, box: Box, draw: Draw, x: number, y: number): void
@@ -27,6 +29,7 @@ const AIRGLOW: Rgb = [0.3, 0.95, 0.5]
 
 export function raw(ctx: CanvasRenderingContext2D, pixel: number, view: { w: number, h: number }): Picture {
 	return {
+		pixel: () => pixel,
 		sky(look) {
 			ctx.fillStyle = css(look.tint)
 			ctx.fillRect(0, 0, view.w, view.h)

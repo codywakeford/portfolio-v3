@@ -10,20 +10,7 @@ const SUPER = 4
 const kept = new Map<string, string>()
 
 const SYMBOLS: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
-	parachute: ctx => {
-		ctx.fillStyle = rgb(C.cap)
-		ctx.beginPath()
-		ctx.arc(0, -6, 5, Math.PI, 0)
-		ctx.fill()
-		ctx.strokeStyle = rgb(C.tape)
-		ctx.lineWidth = 0.5
-		for (const x of [-5, -1.5, 1.5, 5]) {
-			ctx.beginPath()
-			ctx.moveTo(x, -6)
-			ctx.lineTo(0, 0)
-			ctx.stroke()
-		}
-	},
+
 	magnet: ctx => {
 		ctx.strokeStyle = rgb(C.cap)
 		ctx.lineWidth = 2.4

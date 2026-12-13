@@ -9,6 +9,8 @@ import type { Prediction } from '../../game/predict'
 // The right panel: what the rocket adds up to, and what it'll do. Hovering a part in a tree shows
 // what taking it would change, figure by figure.
 const props = defineProps<{ game: Game }>()
+const emit = defineEmits<{ launch: [] }>()
+const flying = computed(() => props.game.phase.value !== 'pad')
 
 type Pair = { figures: Figures, prediction: Prediction }
 type Row = { label: string, get: (p: Pair) => number, show: (v: number) => string, better: 'up' | 'down' }
@@ -22,7 +24,7 @@ const ROWS: Row[] = [
 	{ label: 'Turning', get: p => p.figures.turn, show: format.turn, better: 'up' },
 ]
 const PREDICT: Row[] = [
-	{ label: 'Apogee', get: p => p.prediction.apogee, show: format.height, better: 'up' },
+	{ label: 'Height', get: p => p.prediction.apogee, show: format.height, better: 'up' },
 	{ label: 'Flight', get: p => p.prediction.flight, show: format.time, better: 'up' },
 ]
 
@@ -41,7 +43,15 @@ const hovered = computed(() => {
 </script>
 
 <template>
-	<section class="panel glass">
+	<section v-if="flying" class="panel glass">
+		<p class="label">Flight</p>
+		<dl class="keys">
+			<dt><kbd>A</kbd><kbd>D</kbd></dt><dd>steer</dd>
+			<dt><kbd>W</kbd><kbd>S</kbd></dt><dd>{{ game.now.value.figures.throttle ? 'throttle' : 'solids can\'t throttle' }}</dd>
+			<dt><kbd>Esc</kbd></dt><dd>abandon</dd>
+		</dl>
+	</section>
+	<section v-else class="panel glass">
 		<template v-if="hovered">
 			<p class="label">{{ hovered.part.slot }}</p>
 			<p class="name">{{ hovered.part.name }}</p>
@@ -59,7 +69,7 @@ const hovered = computed(() => {
 			</template>
 		</dl>
 
-		<button class="launch" type="button" disabled title="The flight is the next sprint">Launch <i>next sprint</i></button>
+		<button class="launch" type="button" @click="emit('launch')">Launch <kbd>Space</kbd></button>
 	</section>
 </template>
 
@@ -83,11 +93,16 @@ dd { margin: 0; text-align: right; color: var(--ink); white-space: nowrap; }
 	font: 600 13px var(--mono);
 	letter-spacing: 0.2em;
 	text-transform: uppercase;
-	color: var(--ink-mute);
-	background: rgba(255, 255, 255, 0.03);
-	border: 1px solid var(--rule);
+	color: var(--ink);
+	background: var(--accent-lo);
+	border: 1px solid var(--accent);
 	border-radius: var(--radius);
-	cursor: not-allowed;
+	cursor: pointer;
 }
-.launch i { font: 10px var(--mono); letter-spacing: 0.08em; text-transform: none; color: var(--ink-mute); margin-left: 6px; }
+.launch:hover { background: rgba(106, 169, 255, 0.28); }
+kbd { margin-left: 4px; padding: 1px 5px; font: 10px var(--mono); letter-spacing: 0; text-transform: none; color: var(--ink-soft); border: 1px solid var(--rule-strong); border-radius: 2px; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; margin: 12px 0 0; font: 11.5px var(--mono); align-items: center; }
+.keys dt { white-space: nowrap; }
+.keys dt kbd { margin: 0 3px 0 0; }
+.keys dd { margin: 0; color: var(--ink-soft); }
 </style>

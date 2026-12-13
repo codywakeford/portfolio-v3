@@ -1,6 +1,6 @@
 // The land: far ridges with a few lit towns, the near hills flattening towards the pad, the ground,
-// and the pad with the rocket on it. The ridges and ground are one sprite as wide as the window,
-// baked when its width changes; scrolling only moves it.
+// and the pad with the rocket on it. The ridges and ground are three window-wide sprites centred on
+// the pad, baked when the window changes; scrolling and a flight drifting sideways only move them.
 import { fractal, noise } from '../random'
 import { BEACON, DECK, blink, drawBeacon, drawPad, drawRocket, height, type Build } from '../art'
 import type { Level } from '../levels'
@@ -15,7 +15,7 @@ const RISE = 230  // CSS pixels the land reaches above the ground line
 
 type Town = { x: number, y: number, rate: number, phase: number }
 
-export function Land(opts: { level: Level, rocket: () => Build }) {
+export function Land(opts: { level: Level, rocket: () => Build | null }) {
 	const seed = opts.level.seed
 	let towns: { key: string, at: Town[] } = { key: '', at: [] }
 
@@ -29,22 +29,28 @@ export function Land(opts: { level: Level, rocket: () => Build }) {
 
 			// x is from the pad, y up from the ground line
 			const key = `land:${w}:${h}:${ppm}`
-			p.sprite(key, { w: w + 16, h: RISE + h, x: cam.centre + 8, y: RISE }, ctx => {
-				const left = -cam.centre - 8
-				const right = w - cam.centre + 8
-				ridge(ctx, left, right, far, FAR, [0.16, 0.22, 0.34])
-				ridge(ctx, left, right, x => {
-					const m = x / ppm
-					const flat = Math.min(1, Math.max(0, (Math.abs(m) - 70) / 160))
-					return (8 + fractal(m / 260, seed + 7, 4) * 60) * flat
-				}, NEAR, [0.2, 0.21, 0.24])
-				grain(ctx, left, right, h, seed)
-			}, cam.centre, g)
+			const pad = cam.x(0)
+			// three tiles a window wide, on the grain's grid so they meet without a seam; only
+			// those on screen are drawn
+			for (const i of [-1, 0, 1]) {
+				const left = Math.floor((i * w - w / 2 - 8) / 6) * 6
+				const right = left + w + 18
+				if (pad + right < 0 || pad + left > w) continue
+				p.sprite(`${key}:${i}`, { w: right - left, h: RISE + h, x: -left, y: RISE }, ctx => {
+					ridge(ctx, left, right, far, FAR, [0.16, 0.22, 0.34])
+					ridge(ctx, left, right, x => {
+						const m = x / ppm
+						const flat = Math.min(1, Math.max(0, (Math.abs(m) - 70) / 160))
+						return (8 + fractal(m / 260, seed + 7, 4) * 60) * flat
+					}, NEAR, [0.2, 0.21, 0.24])
+					grain(ctx, left, right, h, seed)
+				}, pad, g)
+			}
 
 			// a few warm lights along the far ridge, flickering
-			if (towns.key !== key) towns = { key: key, at: place(w, cam.centre, far, seed) }
+			if (towns.key !== key) towns = { key: key, at: place(w, far, seed) }
 			for (const town of towns.at) {
-				p.dot(town.x, g - town.y, 1, WARM, 0.9 * (0.7 + 0.3 * Math.sin(t * town.rate + town.phase)))
+				p.dot(pad + town.x, g - town.y, 1, WARM, 0.9 * (0.7 + 0.3 * Math.sin(t * town.rate + town.phase)))
 			}
 
 			// the pad and the rocket on it, drawn in metres
@@ -59,6 +65,7 @@ export function Land(opts: { level: Level, rocket: () => Build }) {
 			}, cam.x(BEACON.x), g + BEACON.y * ppm)
 			// the rocket as the player built it: its parts are its key, so a swap bakes it anew
 			const rocket = opts.rocket()
+			if (!rocket) return
 			const tall = height(rocket)
 			const wide = rocket.diameter * 5
 			p.sprite(`rocket:${JSON.stringify(rocket)}:${ppm}`, { w: wide * ppm, h: (tall + 2) * ppm, x: wide / 2 * ppm, y: (tall + 1) * ppm }, ctx => {
@@ -104,13 +111,13 @@ function grain(ctx: CanvasRenderingContext2D, left: number, right: number, depth
 	}
 }
 
-// where the towns are: on the far ridge, a height above the ground line
-function place(w: number, centre: number, far: (x: number) => number, seed: number): Town[] {
+// where the towns are: on the far ridge, x from the pad, a height above the ground line
+function place(w: number, far: (x: number) => number, seed: number): Town[] {
 	const at: Town[] = []
-	for (let i = 0; i < 40; i++) {
+	for (let i = 0; i < 120; i++) {
 		if (noise(i * 1.3, seed + 51) < 0.55) continue
-		const x = noise(i * 3.7, seed + 50) * w
-		const top = far(x - centre)
+		const x = (noise(i * 3.7, seed + 50) - 0.5) * w * 3
+		const top = far(x)
 		at.push({ x: x, y: top - 4 - noise(i * 2.1, seed + 52) * (top - 8), rate: 0.5 + noise(i, seed + 53), phase: i })
 	}
 	return at

@@ -6,6 +6,10 @@ import { EXTRAS, START, type Loadout, type Owned } from './rocket'
 export const KEY = 'launch.save'
 const VERSION = 1
 
+// parts the game no longer has: a save that owns one loses it rather than being refused
+// (the parachute, sprint 6: flights end when the fuel does, so nothing comes down)
+const RETIRED = ['parachute']
+
 export type Save = { version: 1, coins: number, best: number, owned: Owned, loadout: Loadout }
 
 export function fresh(): Save {
@@ -35,6 +39,10 @@ export function parse(text: string): Save {
 	const owned: Owned = {}
 	if (typeof d.owned !== 'object' || d.owned === null) throw new SaveError('no owned parts')
 	for (const [id, level] of Object.entries(d.owned)) {
+		if (RETIRED.includes(id)) {
+			console.info(`Save: "${id}" is no longer a part; it's been taken off`)
+			continue
+		}
 		if (!PARTS.some(p => p.id === id)) throw new SaveError(`owns an unknown part "${id}"`)
 		if (typeof level !== 'number' || level < 0 || level > LEVELS || !Number.isInteger(level)) throw new SaveError(`"${id}" is at level ${String(level)}`)
 		owned[id] = level
@@ -56,7 +64,7 @@ export function parse(text: string): Save {
 			body: fitted(l.body, 'body'),
 			engine: fitted(l.engine, 'engine'),
 			fins: l.fins === null ? null : fitted(l.fins, 'fins'),
-			extras: l.extras.map(e => fitted(e, 'extra')),
+			extras: l.extras.filter(e => !RETIRED.includes(e)).map(e => fitted(e, 'extra')),
 		},
 	}
 }

@@ -39,6 +39,7 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 
 	const white = [atlas.white.u, atlas.white.v, atlas.white.u, atlas.white.v] as const
 	const picture: Picture = {
+		pixel: () => look.pixel,
 		sky(s) { sky = s },
 		sprite(key, box, draw, x, y) {
 			const s = sprites.get(key, box, draw)

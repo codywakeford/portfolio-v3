@@ -1,0 +1,28 @@
+// What the world needs from a game being played over it: the rocket to stand on the pad, the flight
+// to draw when there is one, where the camera should look, the best height, and a tick before each
+// frame. In world metres: x from the pad, y up from the ground.
+import type { Build } from './art'
+import type { Rgb } from './picture'
+
+export type Dot = { x: number, y: number, size: number, color: Rgb, alpha: number }
+
+export type FlightView = {
+	build: Build
+	x: number          // the rocket's middle, which it turns about
+	y: number
+	angle: number      // rad from straight up, clockwise
+	gimbal: number     // rad: the nozzle off its axis
+	gone: boolean      // in pieces: draw only the debris
+	pickups: { x: number, y: number, kind: 'coin' | 'fuel', phase: number }[]  // phase: s its spin runs behind
+	dots: Dot[]        // exhaust, smoke, sparks, debris
+}
+
+export type Focus = { x: number, y: number, shake: number }
+
+export type Play = {
+	rocket: () => Build
+	flight: () => FlightView | null
+	focus: () => Focus | null
+	best: () => number
+	tick: (dt: number) => void
+}

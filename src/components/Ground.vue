@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { inject, ref } from 'vue'
+import type { Game } from '../game'
 import { site } from '../site'
 import Pad from './pad/Pad.vue'
 
@@ -7,6 +8,8 @@ import Pad from './pad/Pad.vue'
 // pad; this leaves the room for them and says where the ground line is on screen.
 const DEPTH = 130  // pixels of ground below the line
 
+const game = inject<Game>('game')
+if (!game) throw new Error('Ground: no game provided')
 const el = ref<HTMLElement | null>(null)
 defineExpose({
 	line: () => el.value ? el.value.getBoundingClientRect().bottom - DEPTH : null,
@@ -16,7 +19,7 @@ defineExpose({
 <template>
 	<footer ref="el" class="ground">
 		<Pad :depth="DEPTH" />
-		<div class="base">
+		<div class="base" :class="{ away: game.phase.value !== 'pad' }">
 			<p class="eyebrow"><b>Launch pad</b> <i>//</i> click the rocket to change it</p>
 			<p class="eyebrow">© {{ new Date().getFullYear() }} {{ site.name }}</p>
 		</div>
@@ -37,5 +40,6 @@ defineExpose({
 	justify-content: space-between;
 }
 .base .eyebrow { margin: 0; font-size: 10.5px; }
-.base { pointer-events: none; }
+.base { pointer-events: none; transition: opacity 0.4s; }
+.base.away { opacity: 0; }
 </style>

@@ -7,6 +7,8 @@ import Status from './Status.vue'
 import Stats from './Stats.vue'
 import Rocket from './Rocket.vue'
 import Tree from './Tree.vue'
+import Result from './Result.vue'
+import type { Input } from '../../game/flight/physics'
 
 // The hangar at the foot of the page: what you have on the left, what the rocket adds up to on the
 // right, and the rocket itself as the menu, its trees growing into the sky above it.
@@ -28,7 +30,58 @@ const close = () => {
 	game.ui.open = null
 	game.ui.preview = null
 }
-const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+
+// Space launches once the pad has the bottom of the screen; the page jumps the rest of the way
+const near = () => el.value !== null && el.value.getBoundingClientRect().top < window.innerHeight * 0.45
+const launch = () => {
+	window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })
+	game.launch()
+}
+const back = () => game.back()
+
+const HELD: Record<string, keyof Input> = {
+	KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
+	KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+}
+const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && e.target.closest('input, textarea, select') !== null
+const release = () => {
+	for (const k of Object.values(HELD)) game.input[k] = false
+}
+const key = (e: KeyboardEvent) => {
+	if (typing(e)) return
+	const phase = game.phase.value
+	const held = HELD[e.code]
+	if (held && phase === 'flight') {
+		e.preventDefault()
+		game.input[held] = true
+		return
+	}
+	if (e.code === 'Space') {
+		if (phase === 'pad' && near()) {
+			e.preventDefault()
+			if (!e.repeat) launch()
+		}
+		else if (phase === 'flight') e.preventDefault()
+		else if (phase === 'result') {
+			e.preventDefault()
+			if (!e.repeat) back()
+		}
+		return
+	}
+	if ((e.code === 'Enter' || e.code === 'KeyR') && phase === 'result') {
+		e.preventDefault()
+		back()
+		return
+	}
+	if (e.key === 'Escape') {
+		if (phase === 'pad') close()
+		else game.abandon()
+	}
+}
+const up = (e: KeyboardEvent) => {
+	const held = HELD[e.code]
+	if (held) game.input[held] = false
+}
 let observer: ResizeObserver | null = null
 onMounted(() => {
 	measure()
@@ -36,23 +89,28 @@ onMounted(() => {
 	if (el.value) observer.observe(el.value)
 	window.addEventListener('resize', measure)
 	window.addEventListener('keydown', key)
+	window.addEventListener('keyup', up)
+	window.addEventListener('blur', release)
 })
 onBeforeUnmount(() => {
 	observer?.disconnect()
 	window.removeEventListener('resize', measure)
 	window.removeEventListener('keydown', key)
+	window.removeEventListener('keyup', up)
+	window.removeEventListener('blur', release)
 })
 </script>
 
 <template>
 	<div ref="el" class="pad" @click="close">
-		<template v-if="size.h">
+		<template v-if="size.h && game.phase.value === 'pad'">
 			<Tree :game="game" :top="top" :x="foot.x + 210" :from="{ x: foot.x, y: top }" />
 			<Rocket :game="game" :foot="foot" :ppm="PPM" />
 		</template>
+		<Result :game="game" @back="back" />
 		<div class="dock">
 			<Status :game="game" @click.stop />
-			<Stats :game="game" @click.stop />
+			<Stats :game="game" @click.stop @launch="launch" />
 		</div>
 	</div>
 	<p class="narrow eyebrow">The launch pad needs a keyboard and a wider screen.</p>
