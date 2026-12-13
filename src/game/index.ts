@@ -1,9 +1,9 @@
-// The game at the pad: progress, the rocket as fitted, what each part in a tree offers, and the
-// hangar's hover and open tree. The server is the browser's storage: loaded once, written on change.
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
-import { LEVELS, part, upgradeCost, type Slot } from './parts'
-import { art, build, figures, fit, type Loadout } from './rocket'
-import { predict } from './predict'
+// The game: progress, the hangar where the ship is researched and put together, and a flight once
+// it's launched. The server is the browser's storage: loaded once, written on change.
+import { reactive, ref, shallowRef, watch } from 'vue'
+import { art } from './ship'
+import { Hangar } from './hangar'
+import { current } from './flight/stack'
 import { KEY, SaveError, fresh, parse, type Save } from './save'
 import { Run } from './flight/run'
 import type { Input } from './flight/physics'
@@ -28,66 +28,20 @@ export const pay = (apogee: number) => Math.round(Math.max(0, apogee) ** 0.85)
 // how long after the end the result comes up: a wreck burns a moment; a spent rocket has already
 // had its second
 const SETTLE = { spent: 0.3, crashed: 1.2, stuck: 0.3 }
-// what clicking a part in a tree would do
-export type Offer =
-	| { kind: 'locked', needs: string }
-	| { kind: 'buy', cost: number, afford: boolean }
-	| { kind: 'fit' }
-	| { kind: 'upgrade', cost: number, afford: boolean }
-	| { kind: 'max' }
+export type { Offer, Mode } from './hangar'
 
 export function Game() {
 	const state = reactive<Save>(fresh())
-	const ui = reactive({
-		open: null as Slot | null,     // the slot whose tree is open
-		preview: null as string | null, // the part hovered in it
-		hover: null as Slot | null,     // the slot hovered on the pad
-	})
+	const hangar = Hangar({ state: state })
 
 	const phase = ref<Phase>('pad')
 	const input = reactive<Input>({ up: false, down: false, left: false, right: false })
-	const hud = reactive({ alt: 0, speed: 0, fuel: 1, throttle: 1, apogee: 0, sky: 0, dry: 0 })
+	// the flight as the panels show it: the stage burning (from 0) and its fuel, as a share of its tank
+	const hud = reactive({ alt: 0, speed: 0, stage: 0, fuel: 1, boost: 0, throttle: 1, apogee: 0, sky: 0, dry: 0 })
 	const result = ref<Result | null>(null)
 	const run = shallowRef<ReturnType<typeof Run> | null>(null)
 	let ended = 0
 	let flights = 0
-
-	const fitted = (id: string) => {
-		const l = state.loadout
-		return l.nose === id || l.body === id || l.engine === id || l.fins === id || l.extras.includes(id)
-	}
-
-	const offer = (id: string): Offer => {
-		const p = part(id)
-		const level = state.owned[id]
-		if (level === undefined) {
-			if (p.parent && state.owned[p.parent] === undefined) return { kind: 'locked', needs: part(p.parent).name }
-			return { kind: 'buy', cost: p.cost, afford: state.coins >= p.cost }
-		}
-		if (!fitted(id)) return { kind: 'fit' }
-		if (level >= LEVELS) return { kind: 'max' }
-		const cost = upgradeCost(p, level)
-		return { kind: 'upgrade', cost: cost, afford: state.coins >= cost }
-	}
-
-	// the rocket as it would be after taking an offer: what the stats panel compares against
-	const after = (id: string): { loadout: Loadout, owned: Save['owned'] } | null => {
-		const o = offer(id)
-		if (o.kind === 'locked' || o.kind === 'max') return null
-		if (o.kind === 'upgrade') return { loadout: state.loadout, owned: { ...state.owned, [id]: (state.owned[id] ?? 0) + 1 } }
-		return { loadout: fit(state.loadout, id), owned: { ...state.owned, [id]: state.owned[id] ?? 0 } }
-	}
-
-	const now = computed(() => {
-		const f = figures(state.loadout, state.owned)
-		return { figures: f, prediction: predict(f) }
-	})
-	const preview = computed(() => {
-		const next = ui.preview ? after(ui.preview) : null
-		if (!next) return null
-		const f = figures(next.loadout, next.owned)
-		return { figures: f, prediction: predict(f) }
-	})
 
 	// a flight's end, banked once the wreck has settled
 	const finish = () => {
@@ -110,10 +64,13 @@ export function Game() {
 		if (!r) return
 		r.step(dt, phase.value === 'flight' ? input : { up: false, down: false, left: false, right: false })
 		const b = r.body()
-		const f = now.value.figures
+		const f = hangar.now.value.figures
+		const stage = current(f, b.tanks)
 		hud.alt = Math.max(0, r.altitude())
 		hud.speed = Math.hypot(b.vx, b.vy)
-		hud.fuel = f.fuel > 0 ? b.fuel / f.fuel : 0
+		hud.stage = b.tanks.stage
+		hud.fuel = stage && stage.fuel > 0 ? b.tanks.fuel / stage.fuel : 0
+		hud.boost = f.boosters && b.tanks.strapped ? b.tanks.boost / f.boosters.fuel : 0
 		hud.throttle = b.throttle
 		hud.apogee = b.apogee
 		hud.sky = r.taken()
@@ -126,12 +83,10 @@ export function Game() {
 	}
 
 	const play: Play = {
-		rocket: () => build(state.loadout),
-		pad: () => art(state.loadout.pad),
-		mark: piece => {
-			const slot = piece === 'tank' ? 'body' : piece
-			return ui.open === slot ? 'open' : ui.hover === slot ? 'hover' : null
-		},
+		rocket: () => (hangar.preview.value ?? hangar.now.value).build,
+		pad: () => art((hangar.preview.value ?? hangar.now.value).ship.pad),
+		ppm: () => hangar.ppm.value,
+		mark: hangar.mark,
 		flight: () => run.value?.view() ?? null,
 		focus: () => run.value?.focus() ?? null,
 		best: () => state.best,
@@ -140,22 +95,23 @@ export function Game() {
 
 	return {
 		state: state,
-		ui: ui,
+		hangar: hangar,
 		phase: phase,
 		input: input,
 		hud: hud,
 		result: result,
 		play: play,
-		// light it: the rocket as fitted, with coins up as far as it might reach
+		// light it: the ship as it stands, with coins up as far as it might reach. A ship that can't
+		// fly says why on the launch button, which is never offered
 		launch() {
 			if (phase.value !== 'pad') throw new Error(`Game: launching from ${phase.value}`)
-			ui.open = null
-			ui.preview = null
-			ui.hover = null
+			const now = hangar.now.value
+			if (now.refusal) throw new Error(`Game: launching a ship that can't fly (${now.refusal.reason})`)
+			hangar.clear()
 			flights++
 			ended = 0
-			const reach = Math.max(state.best, now.value.prediction.apogee) * 1.4 + 30
-			run.value = Run({ figures: now.value.figures, build: build(state.loadout), deck: pad(art(state.loadout.pad)).deck, seed: flights * 977 + Math.floor(state.best), reach: reach })
+			const reach = Math.max(state.best, now.prediction.apogee) * 1.4 + 30
+			run.value = Run({ figures: now.figures, build: now.build, deck: pad(art(state.ship.pad)).deck, seed: flights * 977 + Math.floor(state.best), reach: reach })
 			phase.value = 'flight'
 		},
 		// back to the pad, ready for Space
@@ -169,28 +125,6 @@ export function Game() {
 			run.value = null
 			result.value = null
 			phase.value = 'pad'
-		},
-		now: now,
-		preview: preview,
-		art: computed(() => build(state.loadout)),
-		offer: offer,
-		fitted: fitted,
-		// take what a part offers; the UI only offers what can be taken
-		take(id: string) {
-			const o = offer(id)
-			if (o.kind === 'buy') {
-				if (!o.afford) throw new Error(`Game: can't afford ${id}`)
-				state.coins -= o.cost
-				state.owned[id] = 0
-				state.loadout = fit(state.loadout, id)
-			}
-			else if (o.kind === 'fit') state.loadout = fit(state.loadout, id)
-			else if (o.kind === 'upgrade') {
-				if (!o.afford) throw new Error(`Game: can't afford upgrading ${id}`)
-				state.coins -= o.cost
-				state.owned[id] = (state.owned[id] ?? 0) + 1
-			}
-			else throw new Error(`Game: ${id} offers nothing (${o.kind})`)
 		},
 		// read the save from the browser and keep it written; a broken save is kept aside and said
 		load(storage: Storage) {
@@ -207,7 +141,7 @@ export function Game() {
 			}
 			watch(state, () => storage.setItem(KEY, JSON.stringify(state)), { deep: true })
 		},
-		// dev only: coins to try the trees before flight exists
+		// dev only: coins to try the research before earning them
 		grant(coins: number) {
 			state.coins += coins
 		},

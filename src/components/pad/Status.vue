@@ -8,7 +8,9 @@ import { format } from './format'
 const props = defineProps<{ game: Game }>()
 // in bun dev only; the build drops it
 const Grant = import.meta.env.DEV ? defineAsyncComponent(() => import('../../dev/Grant.vue')) : null
-const f = computed(() => props.game.now.value.figures)
+const f = computed(() => props.game.hangar.now.value.figures)
+// the stage burning: its fuel, as the left panel shows it
+const stage = computed(() => f.value.stages[props.game.hud.stage] ?? null)
 const flying = computed(() => props.game.phase.value !== 'pad')
 </script>
 
@@ -26,8 +28,18 @@ const flying = computed(() => props.game.phase.value !== 'pad')
 		</template>
 
 		<div class="gauge">
-			<p class="row"><span class="label" :class="{ out: flying && game.hud.dry > 0 }">{{ flying && game.hud.dry > 0 ? 'Out of fuel' : 'Fuel' }}</span><span>{{ format.mass(f.fuel * (flying ? game.hud.fuel : 1)) }}</span></p>
-			<div class="bar"><i :style="{ width: `${(flying ? game.hud.fuel : 1) * 100}%` }" /></div>
+			<template v-if="flying">
+				<p class="row"><span class="label" :class="{ out: game.hud.dry > 0 }">{{ game.hud.dry > 0 ? 'Out of fuel' : f.stages.length > 1 ? `Stage ${game.hud.stage + 1}` : 'Fuel' }}</span><span>{{ format.mass((stage?.fuel ?? 0) * game.hud.fuel) }}</span></p>
+				<div class="bar"><i :style="{ width: `${game.hud.fuel * 100}%` }" /></div>
+			</template>
+			<template v-else>
+				<p class="row"><span class="label">Fuel</span><span>{{ format.mass(f.fuel) }}</span></p>
+				<div class="bar"><i style="width: 100%" /></div>
+			</template>
+		</div>
+		<div v-if="f.boosters && (!flying || game.hud.boost > 0)" class="gauge">
+			<p class="row"><span class="label">Boosters</span><span>{{ format.mass(f.boosters.fuel * (flying ? game.hud.boost : 1)) }}</span></p>
+			<div class="bar"><i class="warm" :style="{ width: `${(flying ? game.hud.boost : 1) * 100}%` }" /></div>
 		</div>
 		<div v-if="f.throttle" class="gauge">
 			<p class="row"><span class="label">Throttle</span><span>{{ Math.round((flying ? game.hud.throttle : 1) * 100) }}%</span></p>

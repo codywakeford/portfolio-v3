@@ -1,7 +1,7 @@
 // What a rocket's art is made of: parts that each draw themselves from y = 0 up to -h at a
 // diameter, and the few shapes several of them share.
 
-export type Slot = 'nose' | 'tank' | 'engine' | 'fins'
+export type Slot = 'nose' | 'tank' | 'engine' | 'fins' | 'booster'
 export type Family = 'structure' | 'solid' | 'kerosene' | 'hydrolox' | 'air' | 'nuclear' | 'ion'
 
 export type Part = {
@@ -10,7 +10,7 @@ export type Part = {
 	slot: Slot
 	family: Family
 	h: number    // length in metres, at a diameter of 6 m
-	d?: number   // tanks: the diameter the rocket is drawn at when it's built on this
+	d?: number   // tanks and boosters: the diameter they're drawn at
 	draw: (ctx: CanvasRenderingContext2D, d: number, t: number) => void
 }
 

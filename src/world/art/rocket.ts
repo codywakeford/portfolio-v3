@@ -1,15 +1,16 @@
-// The rocket, as parts. Each part draws itself from y = 0 up to -h at a given diameter, so a build
-// is a stack: engines hang under their tanks, stages sit on interstages, the nose goes on top.
-// A part's look comes from its family, the way its engine works: that's what the player chooses.
+// The rocket's parts. Each draws itself from y = 0 up to -h at a given diameter, so a rocket is a
+// stack of them (build.ts). A part's look comes from its family, the way its engine works.
 import { C } from './palette'
-import { band, cylinder, flat, light, line, rgb, solid } from './paint'
+import { band, cylinder, flat, line, solid } from './paint'
 import { bell, ogive, type Family, type Part, type Slot } from './part'
 import { junk } from './junk'
+import { boosters } from './boosters'
 
 export type { Family, Part, Slot }
 
 export const parts: Part[] = [
 	...junk,
+	...boosters,
 	// noses
 	{ id: 'cone', name: 'Cone', slot: 'nose', family: 'structure', h: 8, draw: (ctx, d) => solid(ctx, [[-d / 2, 0], [0, -8], [d / 2, 0]], C.hull) },
 	{ id: 'ogive', name: 'Ogive', slot: 'nose', family: 'structure', h: 10, draw: (ctx, d) => solid(ctx, ogive(d / 2, 10), C.hull) },
@@ -163,81 +164,4 @@ export const part = (id: string) => {
 	const found = parts.find(p => p.id === id)
 	if (!found) throw new Error(`rocket: no part "${id}"`)
 	return found
-}
-
-// a rocket: stages from the bottom up, each an engine under a tank, then the nose
-export type Build = {
-	diameter: number
-	stages: { engine: string, tank: string }[]
-	nose: string
-	fins: string | null
-}
-
-export const STARTER: Build = {
-	diameter: 8,
-	stages: [{ engine: 'kerosene-bell', tank: 'kerosene' }, { engine: 'hydrolox-bell', tank: 'hydrolox' }],
-	nose: 'ogive',
-	fins: 'fins',
-}
-
-export function height(build: Build) {
-	return build.stages.reduce((h, s) => h + part(s.engine).h + part(s.tank).h, 0) + part(build.nose).h
-}
-
-// where each part of a build sits, in metres up from its foot: what the pad's hover and clicks find
-export type Piece = { slot: Slot, id: string, stage: number, y: number, h: number, w: number }
-
-export function layout(build: Build): Piece[] {
-	const d = build.diameter
-	const out: Piece[] = []
-	let y = 0
-	build.stages.forEach((stage, i) => {
-		const engine = part(stage.engine)
-		const tank = part(stage.tank)
-		out.push({ slot: 'engine', id: engine.id, stage: i, y: y, h: engine.h, w: d })
-		y += engine.h
-		out.push({ slot: 'tank', id: tank.id, stage: i, y: y, h: tank.h, w: d })
-		if (i === 0 && build.fins) out.push({ slot: 'fins', id: build.fins, stage: 0, y: y, h: part(build.fins).h, w: d * 2 })
-		y += tank.h
-	})
-	out.push({ slot: 'nose', id: build.nose, stage: build.stages.length - 1, y: y, h: part(build.nose).h, w: d })
-	return out
-}
-
-// draws the build standing on y = 0; `burn` lights the bottom engine, 0 to 1
-export function drawRocket(ctx: CanvasRenderingContext2D, build: Build, t: number, burn = 0) {
-	const d = build.diameter
-	if (burn > 0) plume(ctx, part(build.stages[0].engine).family, d, t, burn)
-	ctx.save()
-	build.stages.forEach((stage, i) => {
-		const engine = part(stage.engine)
-		const tank = part(stage.tank)
-		// an upper stage's engine sits inside the interstage, a ring of the tank's width
-		if (i > 0) cylinder(ctx, 0, 0, d, engine.h, C.dark)
-		else engine.draw(ctx, d, t)
-		ctx.translate(0, -engine.h)
-		tank.draw(ctx, d, t)
-		if (i === 0 && build.fins) part(build.fins).draw(ctx, d, t)
-		ctx.translate(0, -tank.h)
-	})
-	part(build.nose).draw(ctx, d, t)
-	ctx.restore()
-}
-
-// the exhaust, by how the engine burns: smoky solid, clean hydrogen, a blue ion wisp
-export function plume(ctx: CanvasRenderingContext2D, family: Family, d: number, t: number, burn: number) {
-	const flicker = 1 + 0.08 * Math.sin(t * 31) + 0.05 * Math.sin(t * 17)
-	const long = (family === 'ion' ? 6 : family === 'hydrolox' ? 22 : 18) * burn * flicker
-	const color = family === 'ion' ? C.ion : family === 'hydrolox' ? C.core : C.flame
-	const g = ctx.createLinearGradient(0, 0, 0, long)
-	g.addColorStop(0, rgb(C.core, 1.4))
-	g.addColorStop(0.25, rgb(color, 1.1, 0.95))
-	g.addColorStop(1, rgb(color, 0.6, 0))
-	ctx.fillStyle = g
-	ctx.beginPath()
-	ctx.moveTo(-d * 0.3, 0)
-	ctx.quadraticCurveTo(-d * 0.55, long * 0.4, 0, long)
-	ctx.quadraticCurveTo(d * 0.55, long * 0.4, d * 0.3, 0)
-	ctx.fill()
-	light(ctx, 0, d * 0.3, d * (family === 'ion' ? 0.5 : 0.9), color, 0.6 * burn)
 }

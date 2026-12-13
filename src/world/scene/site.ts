@@ -1,7 +1,7 @@
-// The launch site: the pad the player has, and the rocket standing on it, each part its own sprite
+// The launch site: the pad the player has, and the rocket standing on it, each piece its own sprite
 // so a hovered or chosen one is traced round its own pixels. A trace is baked with the art (its key
 // says so), and a marked part is drawn last, so its ring sits over its neighbours.
-import { blink, drawBeacon, layout, pad, part, type Build, type Piece } from '../art'
+import { blink, drawBeacon, layout, pad, type Piece } from '../art'
 import type { Camera } from '../camera'
 import type { Picture, Rgb } from '../picture'
 import type { Mark, Play } from '../play'
@@ -34,24 +34,22 @@ export function Site(opts: { play: Play }) {
 
 			// the rocket stands on the deck only while it isn't flying
 			if (opts.play.flight()) return
-			const rocket = opts.play.rocket()
-			const pieces = layout(rocket).map(piece => ({ piece: piece, mark: opts.play.mark(piece.slot) }))
-			pieces.sort((a, b) => Number(a.mark !== null) - Number(b.mark !== null))
+			const pieces = layout(opts.play.rocket()).filter(piece => piece.id !== null).map(piece => ({ piece: piece, mark: opts.play.mark(piece.socket) }))
+			pieces.sort((a, b) => Number(a.mark !== null) - Number(b.mark !== null) || Number(b.piece.slot === 'booster') - Number(a.piece.slot === 'booster'))
 			const foot = g - here.deck * m
-			for (const { piece, mark } of pieces) drawPiece(p, rocket, piece, mark, cam.x(0), foot - piece.y * m, m)
+			for (const { piece, mark } of pieces) drawPiece(p, piece, mark, cam.x(piece.x), foot - piece.y * m, m)
 		},
 	}
 }
 
 export type Site = ReturnType<typeof Site>
 
-function drawPiece(p: Picture, rocket: Build, piece: Piece, mark: Mark, x: number, y: number, m: number) {
-	const d = rocket.diameter
-	const w = d * 2.4 + 2
+function drawPiece(p: Picture, piece: Piece, mark: Mark, x: number, y: number, m: number) {
+	const w = piece.w * 2.4 + 2
 	const h = piece.h + 2
-	p.sprite(`piece:${piece.id}:${d}:${m}:${mark}`, { w: w * m, h: h * m, x: w / 2 * m, y: (h - 1) * m, ring: ring(mark) }, ctx => {
+	p.sprite(`piece:${piece.look}:${m}:${mark}`, { w: w * m, h: h * m, x: w / 2 * m, y: (h - 1) * m, ring: ring(mark) }, ctx => {
 		ctx.scale(m, m)
-		part(piece.id).draw(ctx, d, 0)
+		piece.draw(ctx, 0)
 	}, x, y)
 }
 

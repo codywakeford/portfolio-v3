@@ -1,0 +1,85 @@
+// What a ship adds up to, in real units: each stage's burn, the boosters', what rides on top, how it
+// meets the air and how it steers. An empty half of a stage counts as nothing, so a ship being put
+// together still has figures to compare.
+import { at, part, type Exhaust } from './parts'
+import { full, mass, vacuum } from './flight/stack'
+import type { Ship } from './ship'
+
+export type Owned = Record<string, number>  // part id → upgrade level
+
+// one thing that burns: a stage, or the pair of boosters
+export type Burn = { dry: number, fuel: number, thrust: number, isp: number, throttle: boolean, exhaust: Exhaust }
+
+export type Figures = {
+	stages: Burn[]          // the bottom one first; fins count in the first's dry mass
+	boosters: Burn | null   // both of the pair
+	top: number             // kg that rides to the end: the nose and the gadgets
+	cd: number
+	area: number            // m², the frontal area drag acts on
+	turn: number            // °/s
+	health: number
+	magnet: number          // m
+	stable: boolean         // finned: without fins a rocket wobbles off its line
+	rail: number            // m the pad's rail holds it straight
+	throttle: boolean       // some stage throttles
+	mass: number            // kg on the pad
+	fuel: number            // kg, every tank
+	thrust: number          // N off the pad: the first stage and the boosters
+	twr: number             // thrust over weight on the pad
+	dv: number              // m/s, ideal
+	legs: number[]          // m/s of it each stage gives (the boosters' in the first)
+}
+
+const G = 9.81
+// with no fins a rocket can still be nudged, barely
+const BARE_TURN = 18
+
+export function figures(ship: Ship, owned: Owned): Figures {
+	const s = (id: string) => at(part(id), owned[id] ?? 0)
+	const nose = s(ship.nose)
+	const fins = ship.fins ? s(ship.fins) : null
+	const gadgets = ship.gadgets.map(s)
+	const pad = s(ship.pad)
+	const tanks = ship.stages.map(st => st.tank ? s(st.tank) : null)
+	const stages: Burn[] = ship.stages.map((st, i) => {
+		const tank = tanks[i]
+		const engine = st.engine ? s(st.engine) : null
+		return {
+			dry: (tank?.mass ?? 0) + (engine?.mass ?? 0) + (i === 0 ? fins?.mass ?? 0 : 0),
+			fuel: tank?.fuel ?? 0,
+			thrust: engine?.thrust ?? 0,
+			isp: engine?.isp ?? 0,
+			throttle: engine?.throttle ?? false,
+			exhaust: engine?.exhaust ?? 'smoke',
+		}
+	})
+	const b = ship.boosters ? s(ship.boosters) : null
+	const boosters: Burn | null = b ? { dry: b.mass * 2, fuel: (b.fuel ?? 0) * 2, thrust: (b.thrust ?? 0) * 2, isp: b.isp ?? 0, throttle: false, exhaust: b.exhaust ?? 'smoke' } : null
+	const r = Math.max(0.05, ...tanks.map(t => (t?.diameter ?? 0) / 2))
+	const br = b ? (b.diameter ?? 0.3) / 2 : 0
+	const base = {
+		stages: stages,
+		boosters: boosters,
+		top: nose.mass + gadgets.reduce((m, g) => m + g.mass, 0),
+		cd: (nose.cd ?? 1) + (fins?.cd ?? 0),
+		area: Math.PI * (r * r + 2 * br * br),
+		turn: fins?.turn ?? BARE_TURN,
+		health: Math.max(1, ...tanks.map(t => t?.health ?? 1)) + gadgets.reduce((h, g) => h + (g.health ?? 0), 0),
+		magnet: Math.max(0, ...gadgets.map(g => g.magnet ?? 0)),
+		stable: fins !== null,
+		rail: pad.rail ?? 0,
+		throttle: stages.some(st => st.throttle),
+	}
+	const weight = mass(base, full(base))
+	const thrust = (stages[0]?.thrust ?? 0) + (boosters?.thrust ?? 0)
+	const legs = vacuum(base)
+	return {
+		...base,
+		mass: weight,
+		fuel: stages.reduce((f, st) => f + st.fuel, 0) + (boosters?.fuel ?? 0),
+		thrust: thrust,
+		twr: thrust / (weight * G),
+		dv: legs.reduce((a, l) => a + l, 0),
+		legs: legs,
+	}
+}

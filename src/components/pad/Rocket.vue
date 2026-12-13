@@ -1,107 +1,149 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { Game } from '../../game'
-import { part, type Slot } from '../../game/parts'
-import { EXTRAS } from '../../game/rocket'
-import { layout, part as artPart } from '../../world/art'
+import { part } from '../../game/parts'
+import { holds, takes } from '../../game/ship'
+import { height, layout } from '../../world/art'
 import { icon } from './icon'
+import { socketName } from './kinds'
+import type { Hold } from './hold'
 
-// The rocket on the pad as the hangar's menu: each part, and the pad, is an invisible target over
-// its pixels. Hovering names it and the world traces it; clicking opens its slot's tree and the
-// trace turns blue. Empty slots show where a part would go.
-const props = defineProps<{ game: Game, foot: { x: number, y: number }, ppm: number, deck: number }>()
+// The ship on the pad, as sockets: each piece, the pad, and the empty places a part could go, an
+// invisible target over its pixels (the world traces the piece) or a dashed box where nothing is yet.
+// Press a part to pick it up; hover a socket with one held and it lights if the part goes there.
+// Clicking a part shows its kind: in the drawer, or in research, its tree.
+const props = defineProps<{ game: Game, hold: Hold, foot: { x: number, y: number }, ppm: number, deck: number }>()
 
-type Target = { key: string, slot: Slot, name: string, left: number, top: number, width: number, height: number, empty: boolean }
+type Target = { key: string, socket: string, id: string | null, left: number, top: number, width: number, height: number }
 
-const SLOTS = { nose: 'nose', tank: 'body', engine: 'engine', fins: 'fins' } as const
+const hangar = props.game.hangar
 
 const targets = computed<Target[]>(() => {
 	const { x, y } = props.foot
 	const m = props.ppm
-	const build = props.game.art.value
-	const d = build.diameter
-	const l = props.game.state.loadout
-	const name = (slot: Slot) => {
-		const id = slot === 'extra' ? null : l[slot]
-		return id ? part(id).name : 'No fins'
-	}
-	const box = (key: string, slot: Slot, x0: number, y0: number, w: number, h: number, empty = false): Target =>
-		({ key: key, slot: slot, name: name(slot), left: x + x0 * m, top: y - (y0 + h) * m, width: w * m, height: h * m, empty: empty })
+	const ship = props.game.state.ship
+	const build = hangar.now.value.build
+	const sockets = hangar.sockets.value
+	const box = (key: string, socket: string, x0: number, y0: number, w: number, h: number): Target =>
+		({ key: key, socket: socket, id: holds(ship, socket), left: x + x0 * m, top: y - (y0 + h) * m, width: w * m, height: h * m })
 
 	const out: Target[] = []
-	for (const p of layout(build)) {
-		const slot = SLOTS[p.slot]
-		// fins stand either side of the body, so they're two targets beside it
-		if (p.slot === 'fins') for (const s of [-1, 1]) out.push(box(`fins${s}`, slot, s < 0 ? -d : d / 2, p.y, d / 2, p.h))
-		else out.push(box(p.slot, slot, -d / 2, p.y, d, p.h))
+	const pieces = layout(build)
+	for (const p of pieces) {
+		// fins and boosters stand either side of the body
+		if (p.slot === 'fins') for (const s of [-1, 1]) out.push(box(`fins${s}`, 'fins', s < 0 ? -p.w : p.w / 4, p.y, p.w * 0.75, p.h))
+		else if (p.slot === 'booster') out.push(box(`boosters${Math.sign(p.x)}`, 'boosters', p.x - p.w / 2, p.y, p.w, p.h))
+		else out.push(box(p.socket, p.socket, -p.w / 2, p.y, p.w, p.h))
 	}
-	if (!l.fins) {
-		// where fins would go: on the body, just above the engine
-		const engine = artPart(build.stages[0].engine).h
-		for (const s of [-1, 1]) out.push(box(`fins${s}`, 'fins', s < 0 ? -d : d / 2, engine, d / 2, 6, true))
+	const first = build.stages[0]
+	const engine = pieces.find(p => p.socket === 's0.engine')?.h ?? 2
+	if (!ship.fins) for (const s of [-1, 1]) out.push(box(`fins${s}`, 'fins', s < 0 ? -first.d * 1.1 : first.d / 2, engine, first.d * 0.6, 6))
+	if (!ship.boosters && sockets.includes('boosters')) for (const s of [-1, 1]) out.push(box(`boosters${s}`, 'boosters', s < 0 ? -first.d / 2 - 2.6 : first.d / 2 + 0.6, 0, 2, 8))
+	// a new stage would go under the nose: offered above it
+	if (sockets.includes('stage')) {
+		const top = build.stages.at(-1)?.d ?? 5
+		out.push(box('stage', 'stage', -top / 2, height(build) + 1.5, top, 5))
 	}
 	// the pad: its deck, either side of the rocket, down to the ground
 	out.push(box('pad', 'pad', -14, -(props.deck + 1.5), 28, props.deck + 1.5))
-	// fins sit over the body, and everything over the pad: on top for the pointer
-	const layer = (t: Target) => t.slot === 'pad' ? 0 : t.slot === 'fins' ? 2 : 1
+	// the pad under everything, the stage halves next, fins and boosters over them: for the pointer
+	const layer = (t: Target) => t.socket === 'pad' ? 0 : t.socket.startsWith('s') ? 1 : 2
 	return out.sort((a, b) => layer(a) - layer(b))
 })
 
-// the extra slots: a column of small squares beside the body
-const extras = computed(() => {
+// the gadget mounts: a column of small squares beside the rocket
+const mounts = computed(() => {
 	const m = props.ppm
-	const d = props.game.art.value.diameter
-	const fitted = props.game.state.loadout.extras
-	return Array.from({ length: EXTRAS }, (_, i) => ({
-		id: fitted[i] ?? null,
-		left: props.foot.x + d * m + 12,
-		top: props.foot.y - 14 * m + i * 34,
+	const d = Math.max(...hangar.now.value.build.stages.map(s => s.d))
+	return hangar.sockets.value.filter(s => s.startsWith('g')).map((socket, i) => ({
+		socket: socket,
+		id: holds(props.game.state.ship, socket),
+		left: props.foot.x + d * m + 18,
+		top: props.foot.y - 10 * m - 60 + i * 38,
 	}))
 })
 
-const hovered = ref<Target | null>(null)
-const hover = (t: Target | null) => {
-	hovered.value = t
-	props.game.ui.hover = t?.slot ?? null
+const fault = computed(() => hangar.now.value.refusal?.socket ?? null)
+const hovered = ref<{ socket: string, id: string | null, top: number } | null>(null)
+
+const enter = (socket: string, id: string | null, top: number) => {
+	hovered.value = { socket: socket, id: id, top: top }
+	hangar.ui.hover = socket
+	if (hangar.accepting(socket)) hangar.ui.over = socket
 }
-const open = (slot: Slot) => {
-	props.game.ui.open = props.game.ui.open === slot ? null : slot
-	props.game.ui.preview = null
+const leave = (socket: string) => {
+	hovered.value = null
+	if (hangar.ui.hover === socket) hangar.ui.hover = null
+	if (hangar.ui.over === socket) hangar.ui.over = null
 }
+const press = (e: PointerEvent, socket: string, id: string | null) => {
+	// an empty socket isn't picked up: a click on it lets a held part go there
+	if (!id) return
+	props.hold.press(e, id, socket, () => {
+		const slot = takes(socket)[0]
+		hangar.ui.kind = slot
+	})
+}
+const state = (socket: string, id: string | null) => ({
+	empty: !id && hangar.ui.mode === 'build',
+	takes: hangar.accepting(socket),
+	fault: fault.value === socket,
+	held: hangar.ui.held?.from === socket,
+})
 </script>
 
 <template>
 	<div class="rocket">
 		<button
 			v-for="t in targets" :key="t.key" type="button" class="target"
-			:class="{ empty: t.empty }"
+			:class="[state(t.socket, t.id), { stage: t.socket === 'stage' }]"
 			:style="{ left: `${t.left}px`, top: `${t.top}px`, width: `${t.width}px`, height: `${t.height}px` }"
-			:aria-label="`${t.name}: change the ${t.slot}`"
-			@mouseenter="hover(t)" @mouseleave="hover(null)" @click.stop="open(t.slot)"
-		/>
-		<button
-			v-for="(e, i) in extras" :key="`extra${i}`" type="button" class="extra hit"
-			:class="{ on: game.ui.open === 'extra' }"
-			:style="{ left: `${e.left}px`, top: `${e.top}px` }"
-			:aria-label="e.id ? `${part(e.id).name}: change extras` : 'An empty extra slot'"
-			@click.stop="open('extra')"
+			:aria-label="t.id ? `${part(t.id).name}, ${socketName(t.socket)}` : `${socketName(t.socket)}: empty`"
+			@pointerenter="enter(t.socket, t.id, t.top + t.height / 2)" @pointerleave="leave(t.socket)"
+			@pointerdown="press($event, t.socket, t.id)"
 		>
-			<img v-if="e.id" :src="icon(e.id)" alt="">
+			<span v-if="t.socket === 'stage'">+ stage</span>
+		</button>
+		<button
+			v-for="g in mounts" :key="g.socket" type="button" class="mount"
+			:class="state(g.socket, g.id)"
+			:style="{ left: `${g.left}px`, top: `${g.top}px` }"
+			:aria-label="g.id ? `${part(g.id).name}, a gadget` : 'An empty gadget mount'"
+			@pointerenter="enter(g.socket, g.id, g.top + 16)" @pointerleave="leave(g.socket)"
+			@pointerdown="press($event, g.socket, g.id)"
+		>
+			<img v-if="g.id" :src="icon(g.id)" alt="">
 			<span v-else>+</span>
 		</button>
-		<p v-if="hovered" class="tag" :style="{ left: `${foot.x - game.art.value.diameter * ppm - 12}px`, top: `${hovered.top + hovered.height / 2}px` }">
-			<b>{{ hovered.name }}</b> <i>{{ hovered.slot }}</i>
+		<p v-if="hovered && !game.hangar.ui.held" class="tag" :style="{ left: `${foot.x - 64}px`, top: `${hovered.top}px` }">
+			<b>{{ hovered.id ? part(hovered.id).name : 'Empty' }}</b> <i>{{ socketName(hovered.socket) }}</i>
 		</p>
 	</div>
 </template>
 
 <style scoped>
 .rocket { position: absolute; inset: 0; pointer-events: none; }
-.target, .extra { position: absolute; padding: 0; pointer-events: auto; cursor: pointer; background: transparent; border: 1px solid transparent; border-radius: var(--radius); }
-.target:focus-visible { outline: 1px solid var(--accent); }
-.target.empty { border: 1px dashed rgba(255, 255, 255, 0.18); }
-.extra { width: 28px; height: 28px; display: grid; place-items: center; border: 1px dashed rgba(255, 255, 255, 0.18); color: var(--ink-mute); font: 14px var(--mono); }
-.extra img { width: 26px; height: 26px; image-rendering: pixelated; }
+.target, .mount {
+	position: absolute;
+	padding: 0;
+	pointer-events: auto;
+	cursor: grab;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: var(--radius);
+	touch-action: none;
+}
+.target:focus-visible, .mount:focus-visible { outline: 1px solid var(--accent); }
+.empty { border: 1px dashed rgba(255, 255, 255, 0.16); cursor: default; }
+.stage { display: grid; place-items: center; font: 10px var(--mono); color: var(--ink-mute); white-space: nowrap; }
+.stage span { padding: 0 4px; }
+.takes { border: 1px dashed var(--accent); background: rgba(106, 169, 255, 0.08); cursor: copy; }
+.takes.stage { color: var(--accent); }
+.fault { border: 1px dashed #e8a04a; animation: pulse 0.9s ease-in-out infinite; }
+.held { opacity: 0.35; }
+@keyframes pulse { 50% { border-color: rgba(232, 160, 74, 0.25); } }
+.mount { width: 32px; height: 32px; display: grid; place-items: center; border: 1px dashed rgba(255, 255, 255, 0.18); color: var(--ink-mute); font: 14px var(--mono); }
+.mount img { width: 28px; height: 28px; image-rendering: pixelated; }
 .tag {
 	position: absolute;
 	margin: 0;

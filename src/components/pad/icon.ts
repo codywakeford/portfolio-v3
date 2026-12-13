@@ -1,5 +1,6 @@
 // A part's icon: its rocket art drawn small and snapped to pixels (hard edges, no smoothing), so the
-// trees match the pixel-art world without a GPU. Extras aren't on the rocket yet; they get a symbol.
+// trees match the pixel-art world without a GPU. What isn't drawn on the rocket (gadgets, staging)
+// gets a symbol.
 import { part } from '../../game/parts'
 import { pad, part as artPart } from '../../world/art'
 import { C } from '../../world/art/palette'
@@ -21,6 +22,9 @@ const SYMBOLS: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
 		ctx.fillRect(-4.6, -9.4, 2.4, 2.6)
 		ctx.fillRect(2.2, -9.4, 2.4, 2.6)
 	},
+	// staging: stages stacked with a gap where they part
+	decoupler: ctx => stages(ctx, 2),
+	'third-stage': ctx => stages(ctx, 3),
 	shield: ctx => {
 		ctx.strokeStyle = rgb(C.accent)
 		ctx.lineWidth = 1.6
@@ -28,6 +32,14 @@ const SYMBOLS: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
 		ctx.arc(0, -5, 4.2, 0, Math.PI * 2)
 		ctx.stroke()
 	},
+}
+
+function stages(ctx: CanvasRenderingContext2D, n: number) {
+	const h = 10 / n
+	for (let i = 0; i < n; i++) {
+		ctx.fillStyle = rgb(i === n - 1 ? C.accent : C.aluminium)
+		ctx.fillRect(-2.2, -(i + 1) * h + 0.5, 4.4, h - 1.1)
+	}
 }
 
 // a data URL, drawn once a part

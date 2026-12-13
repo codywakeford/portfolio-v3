@@ -1,10 +1,12 @@
-// The game's progress in the browser: coins, the best height, what's owned and what's fitted.
-// Versioned, so a later level (starting from the Moon) can add to it; checked once on the way in.
-import { PARTS, LEVELS, part } from './parts'
-import { EXTRAS, START, type Loadout, type Owned } from './rocket'
+// The game's progress in the browser: coins, the best height, what's researched and the ship as
+// it's put together. Versioned, so a later level (starting from the Moon) can add to it; an older
+// save is walked up a version at a time, then checked once on the way in.
+import { PARTS, LEVELS, part, type Slot } from './parts'
+import { START, capacity, type Ship } from './ship'
+import type { Owned } from './figures'
 
 export const KEY = 'launch.save'
-const VERSION = 2
+const VERSION = 3
 
 // version 1 (sprints 5–6) to 2 (sprint 7): the junk tier was redrawn, so its parts were renamed;
 // the parachute went when flights stopped coming down (null); and the pad became a slot
@@ -12,12 +14,12 @@ const RENAMED: Record<string, string | null> = {
 	cardboard: 'barrel', pvc: 'drum', candy: 'holey-can', powder: 'bell', cap: 'bucket', plywood: 'planks', parachute: null,
 }
 
-export type Save = { version: 2, coins: number, best: number, owned: Owned, loadout: Loadout }
+export type Save = { version: 3, coins: number, best: number, owned: Owned, ship: Ship }
 
 export function fresh(): Save {
 	const owned: Owned = {}
-	for (const id of [START.nose, START.body, START.engine, START.pad]) owned[id] = 0
-	return { version: VERSION, coins: 0, best: 0, owned: owned, loadout: { ...START, extras: [] } }
+	for (const id of ['bucket', 'barrel', 'holey-can', 'dirt']) owned[id] = 0
+	return { version: VERSION, coins: 0, best: 0, owned: owned, ship: structuredClone(START) }
 }
 
 export class SaveError extends Error {}
@@ -32,7 +34,9 @@ export function parse(text: string): Save {
 		throw new SaveError('not JSON')
 	}
 	if (typeof data !== 'object' || data === null) throw new SaveError('not an object')
-	const d = (data as Record<string, unknown>).version === 1 ? migrate(data as Record<string, unknown>) : data as Record<string, unknown>
+	let d = data as Record<string, unknown>
+	if (d.version === 1) d = toTwo(d)
+	if (d.version === 2) d = toThree(d)
 	if (d.version !== VERSION) throw new SaveError(`version ${String(d.version)}, expected ${VERSION}`)
 	const count = (v: unknown, name: string) => {
 		if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new SaveError(`${name} isn't a count`)
@@ -45,31 +49,38 @@ export function parse(text: string): Save {
 		if (typeof level !== 'number' || level < 0 || level > LEVELS || !Number.isInteger(level)) throw new SaveError(`"${id}" is at level ${String(level)}`)
 		owned[id] = level
 	}
-	const l = d.loadout as Record<string, unknown>
-	if (typeof l !== 'object' || l === null) throw new SaveError('no loadout')
-	const fitted = (id: unknown, slot: string) => {
-		if (typeof id !== 'string' || !(id in owned) || part(id).slot !== slot) throw new SaveError(`the ${slot} slot holds "${String(id)}"`)
+	const l = d.ship as Record<string, unknown>
+	if (typeof l !== 'object' || l === null) throw new SaveError('no ship')
+	const fitted = (id: unknown, slot: Slot) => {
+		if (typeof id !== 'string' || !(id in owned) || part(id).slot !== slot) throw new SaveError(`the ${slot} socket holds "${String(id)}"`)
 		return id
 	}
-	if (!Array.isArray(l.extras) || l.extras.length > EXTRAS) throw new SaveError('extras are wrong')
+	const maybe = (id: unknown, slot: Slot) => id === null ? null : fitted(id, slot)
+	const can = capacity(owned)
+	if (!Array.isArray(l.stages) || l.stages.length < 1 || l.stages.length > can.stages) throw new SaveError('the stages are wrong')
+	if (!Array.isArray(l.gadgets) || l.gadgets.length > can.mounts || new Set(l.gadgets).size !== l.gadgets.length) throw new SaveError('the gadgets are wrong')
 	return {
 		version: VERSION,
 		coins: count(d.coins, 'coins'),
 		best: count(d.best, 'best'),
 		owned: owned,
-		loadout: {
+		ship: {
 			nose: fitted(l.nose, 'nose'),
-			body: fitted(l.body, 'body'),
-			engine: fitted(l.engine, 'engine'),
-			fins: l.fins === null ? null : fitted(l.fins, 'fins'),
-			extras: l.extras.map(e => fitted(e, 'extra')),
+			stages: l.stages.map((s: unknown) => {
+				if (typeof s !== 'object' || s === null) throw new SaveError('a stage isn\'t an object')
+				const st = s as Record<string, unknown>
+				return { tank: maybe(st.tank, 'body'), engine: maybe(st.engine, 'engine') }
+			}),
+			boosters: maybe(l.boosters, 'booster'),
+			fins: maybe(l.fins, 'fins'),
+			gadgets: l.gadgets.map(g => fitted(g, 'extra')),
 			pad: fitted(l.pad, 'pad'),
 		},
 	}
 }
 
 // a version 1 save in version 2's shape, still to be checked like any other
-function migrate(d: Record<string, unknown>): Record<string, unknown> {
+function toTwo(d: Record<string, unknown>): Record<string, unknown> {
 	const rename = (id: unknown) => typeof id === 'string' && id in RENAMED ? RENAMED[id] : id
 	const owned: Record<string, unknown> = { dirt: 0 }
 	if (typeof d.owned === 'object' && d.owned !== null) {
@@ -82,4 +93,12 @@ function migrate(d: Record<string, unknown>): Record<string, unknown> {
 	const extras = Array.isArray(l.extras) ? l.extras.map(rename).filter(e => e !== null) : l.extras
 	console.info('Save: moved from version 1 to 2 (the junk tier renamed, the parachute gone, a dirt pad added)')
 	return { ...d, version: 2, owned: owned, loadout: { ...l, nose: rename(l.nose), body: rename(l.body), engine: rename(l.engine), fins: rename(l.fins), extras: extras, pad: 'dirt' } }
+}
+
+// a version 2 save in version 3's shape: one stage, its body and engine; extras are gadgets
+function toThree(d: Record<string, unknown>): Record<string, unknown> {
+	const l = (typeof d.loadout === 'object' && d.loadout !== null ? d.loadout : {}) as Record<string, unknown>
+	console.info('Save: moved from version 2 to 3 (the rocket is a ship of stages)')
+	const { loadout: _, ...rest } = d
+	return { ...rest, version: 3, ship: { nose: l.nose, stages: [{ tank: l.body, engine: l.engine }], boosters: null, fins: l.fins, gadgets: l.extras, pad: l.pad } }
 }

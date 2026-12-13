@@ -14,14 +14,14 @@ const EXHAUST: Record<Exhaust, { hot: Rgb, cold: Rgb, life: number, speed: numbe
 }
 const ROOM = 4000
 
-export type Nozzle = { x: number, y: number, angle: number, vx: number, vy: number, power: number }
+export type Nozzle = { x: number, y: number, angle: number, vx: number, vy: number, power: number, exhaust: Exhaust }
 
-export function Effects(opts: { seed: number, exhaust: Exhaust }) {
+export function Effects(opts: { seed: number }) {
 	const random = Random(opts.seed)
 	const list: Particle[] = []
-	const look = EXHAUST[opts.exhaust]
 	let shake = 0
-	let owed = 0
+	// puffs owed to each nozzle, by its place in the list
+	const owed: number[] = []
 
 	const add = (p: Omit<Particle, 'age'>) => {
 		if (list.length < ROOM) list.push({ ...p, age: 0 })
@@ -47,20 +47,32 @@ export function Effects(opts: { seed: number, exhaust: Exhaust }) {
 				add({ x: x, y: y + random.range(0, tall * 0.6), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: random.range(1.5, 2.6), size: 2, from: [0.7, 0.62, 0.5], to: [0.3, 0.27, 0.24], alpha: 1, drag: 0.3, fall: 30 })
 			}
 		},
+		// a dropped stage coming down: a spray of white water in the lake, or dust on the spit
+		splash(x: number, water: boolean) {
+			const from: Rgb = water ? [0.85, 0.9, 1] : [0.5, 0.42, 0.32]
+			const to: Rgb = water ? [0.4, 0.5, 0.7] : [0.22, 0.19, 0.16]
+			for (let i = 0; i < 40; i++) {
+				const a = random.range(0.35, Math.PI - 0.35)
+				const v = random.range(6, 20)
+				add({ x: x + random.range(-2, 2), y: 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: random.range(0.6, 1.3), size: random.next() < 0.3 ? 2 : 1, from: from, to: to, alpha: 0.9, drag: 0.6, fall: 25 })
+			}
+		},
 		sparkle(x: number, y: number) {
 			for (let i = 0; i < 10; i++) {
 				const a = random.range(0, Math.PI * 2)
 				add({ x: x, y: y, vx: Math.cos(a) * 8, vy: Math.sin(a) * 8, life: 0.35, size: 1, from: [1, 0.95, 0.6], to: [1, 0.7, 0.2], alpha: 1, drag: 3, fall: 0 })
 			}
 		},
-		step(dt: number, nozzle: Nozzle | null) {
+		step(dt: number, nozzles: Nozzle[]) {
 			shake = Math.max(0, shake - dt * 12)
-			if (nozzle && nozzle.power > 0) {
-				owed += look.rate * nozzle.power * dt
+			nozzles.forEach((nozzle, i) => {
+				if (nozzle.power <= 0) return
+				const look = EXHAUST[nozzle.exhaust]
+				owed[i] = (owed[i] ?? 0) + look.rate * nozzle.power * dt
 				const dx = -Math.sin(nozzle.angle)
 				const dy = -Math.cos(nozzle.angle)
-				while (owed >= 1) {
-					owed -= 1
+				while (owed[i] >= 1) {
+					owed[i] -= 1
 					const v = look.speed * random.range(0.7, 1.2)
 					const spread = random.range(-0.25, 0.25)
 					add({
@@ -69,7 +81,7 @@ export function Effects(opts: { seed: number, exhaust: Exhaust }) {
 						life: look.life * random.range(0.6, 1.2), size: random.next() < 0.25 ? 2 : 1, from: look.hot, to: look.cold, alpha: look.alpha, drag: 2.5, fall: 0,
 					})
 				}
-			}
+			})
 			for (const p of list) {
 				p.age += dt
 				p.vx -= p.vx * p.drag * dt

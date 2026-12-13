@@ -1,7 +1,7 @@
 // The flight over the land: the best-height line, coins, the rocket turned to its heading (baked a
 // sprite per step of heading that moves its nose one art pixel: finer can't show, and it stays
 // pixel art), and every dot it throws off.
-import { drawRocket, height } from '../art'
+import { drawRocket, height, reach, type Build } from '../art'
 import { coin, fuel } from '../art/pickups'
 import type { Camera } from '../camera'
 import type { Picture, Rgb } from '../picture'
@@ -42,22 +42,8 @@ export function Craft() {
 				}, cam.x(c.x), cam.y(c.y - 1.8 * COIN))
 			}
 
-			if (!view.gone) {
-				const tall = height(view.build)
-				const r = Math.hypot(tall / 2, view.build.diameter * 2.5) + 2
-				const turns = Math.max(72, Math.round(Math.PI * tall * m / p.pixel()))
-				const turn = ((Math.round(view.angle / (Math.PI * 2) * turns) % turns) + turns) % turns
-				const a = turn / turns * Math.PI * 2
-				// the rocket's middle: it turns about that
-				const mx = view.x
-				const my = view.y
-				p.sprite(`flying:${JSON.stringify(view.build)}:${m}:${turn}/${turns}`, { w: r * 2 * m, h: r * 2 * m, x: r * m, y: r * m }, ctx => {
-					ctx.scale(m, m)
-					ctx.rotate(a)
-					ctx.translate(0, tall / 2)
-					drawRocket(ctx, view.build, 0, 0)
-				}, cam.x(mx), cam.y(my))
-			}
+			for (const d of view.drops) turned(p, cam, d.build, d.x, d.y, d.angle)
+			if (!view.gone) turned(p, cam, view.build, view.x, view.y, view.angle)
 
 			for (const d of view.dots) p.dot(cam.x(d.x), cam.y(d.y), d.size, d.color, d.alpha)
 			// the billows over the rocket's foot
@@ -70,6 +56,23 @@ export function Craft() {
 }
 
 export type Craft = ReturnType<typeof Craft>
+
+// a build turned about its middle at (x, y), baked a sprite per step of heading that moves its nose
+// one art pixel
+function turned(p: Picture, cam: Camera, build: Build, x: number, y: number, angle: number) {
+	const m = cam.ppm
+	const tall = height(build)
+	const r = Math.hypot(tall / 2, reach(build)) + 2
+	const turns = Math.max(72, Math.round(Math.PI * tall * m / p.pixel()))
+	const turn = ((Math.round(angle / (Math.PI * 2) * turns) % turns) + turns) % turns
+	const a = turn / turns * Math.PI * 2
+	p.sprite(`flying:${JSON.stringify(build)}:${m}:${turn}/${turns}`, { w: r * 2 * m, h: r * 2 * m, x: r * m, y: r * m }, ctx => {
+		ctx.scale(m, m)
+		ctx.rotate(a)
+		ctx.translate(0, tall / 2)
+		drawRocket(ctx, build, 0, 0)
+	}, cam.x(x), cam.y(y))
+}
 
 const SMOKE_LIT: Rgb = [0.86, 0.88, 0.95]
 const SMOKE_MID: Rgb = [0.56, 0.59, 0.7]

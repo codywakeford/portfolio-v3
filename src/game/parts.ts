@@ -1,9 +1,11 @@
-// The parts a player can own, as data: each slot's tree, from the junk the game starts with to
-// what real rockets fly, and the pads they start from. A part names its parent in the tree (owning the parent lets you buy it),
-// the art it's drawn with, its price, and its stats in real units. Three upgrade levels each raise
-// the part's main stat by `step`.
+// The parts a player can research, as data: each slot's tree, from the junk the game starts with to
+// what real rockets fly, the pads they start from, and the rigging that lets a rocket have more
+// stages. A part names its parent in the tree (owning the parent lets you buy it), the art it's drawn
+// with, its price, and its stats in real units. Three upgrade levels each raise its main stat by
+// `step`. Once owned, a part can be fitted anywhere it fits, as many times as there are sockets.
 
-export type Slot = 'nose' | 'body' | 'engine' | 'fins' | 'extra' | 'pad'
+// rig: research that isn't fitted, but gives the rocket somewhere new to put parts
+export type Slot = 'nose' | 'body' | 'engine' | 'booster' | 'fins' | 'extra' | 'pad' | 'rig'
 
 export type Stats = {
 	mass: number       // kg, dry
@@ -18,6 +20,7 @@ export type Stats = {
 	throttle?: boolean // engines: liquids throttle and shut down; solids burn until they're spent
 	exhaust?: Exhaust  // engines: what comes out
 	rail?: number      // m (pads): how far a guide rail holds it straight
+	stages?: number    // rigging: how many stages a rocket can have
 }
 
 export type Exhaust = 'smoke' | 'flame' | 'clear'
@@ -33,7 +36,7 @@ export type Part = {
 	art: string | null     // the art it's drawn with (a rocket part, or a pad's); extras aren't drawn yet
 	cost: number
 	stats: Stats
-	step: Step
+	step: Step | null  // null: nothing to upgrade
 	note: string
 }
 
@@ -60,6 +63,15 @@ export const PARTS: Part[] = [
 	{ id: 'cone', name: 'Traffic cone', slot: 'nose', parent: 'bucket', art: 'traffic-cone', cost: 60, stats: { mass: 0.7, cd: 0.5 }, step: { stat: 'cd', by: -0.06 }, note: 'Liberated from roadworks. A pointy end.' },
 	{ id: 'ogive', name: 'Ogive', slot: 'nose', parent: 'cone', art: 'ogive', cost: 400, stats: { mass: 3.4, cd: 0.32 }, step: { stat: 'cd', by: -0.06 }, note: 'A curve that pushes the air aside gently.' },
 	{ id: 'fairing', name: 'Fairing', slot: 'nose', parent: 'ogive', art: 'fairing', cost: 2000, stats: { mass: 28, cd: 0.25 }, step: { stat: 'cd', by: -0.06 }, note: 'Room for a payload, and smooth at speed.' },
+
+	// boosters: a pair strapped beside the first stage, burning with it from the pad, each a tank
+	// and a motor in one (its stats are one booster's)
+	{ id: 'fireworks', name: 'Fireworks', slot: 'booster', parent: null, art: 'fireworks', cost: 250, stats: { mass: 1.6, fuel: 2.2, thrust: 380, isp: 115, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.12 }, note: 'Two big ones, gaffer-taped on. A shove off the pad.' },
+	{ id: 'srb', name: 'Strap-on solids', slot: 'booster', parent: 'fireworks', art: 'srb', cost: 1800, stats: { mass: 25, fuel: 80, thrust: 3500, isp: 200, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.12 }, note: 'Real boosters: they do the heavy lifting, then fall away.' },
+
+	// rigging: a decoupler under each stage above the first, firing when the stage below runs dry
+	{ id: 'decoupler', name: 'Decoupler', slot: 'rig', parent: null, art: null, cost: 400, stats: { mass: 0, stages: 2 }, step: null, note: 'A second stage: when the first runs dry it drops away and the next lights.' },
+	{ id: 'third-stage', name: 'Third stage', slot: 'rig', parent: 'decoupler', art: null, cost: 3000, stats: { mass: 0, stages: 3 }, step: null, note: 'Room for one more stage on top.' },
 
 	// fins: without them, a rocket wobbles and can barely be steered
 	{ id: 'planks', name: 'Nailed planks', slot: 'fins', parent: null, art: 'planks', cost: 60, stats: { mass: 3.4, cd: 0.08, turn: 30 }, step: { stat: 'turn', by: 0.15 }, note: 'Nailed on. Mostly straight.' },
@@ -93,6 +105,7 @@ export function tree(slot: Slot) {
 // a part's stats at an upgrade level, 0 to LEVELS
 export function at(p: Part, level: number): Stats {
 	const stats = { ...p.stats }
+	if (!p.step) return stats
 	const base = stats[p.step.stat]
 	if (base !== undefined) stats[p.step.stat] = p.step.stat === 'health' ? base + p.step.by * level : base * (1 + p.step.by * level)
 	return stats

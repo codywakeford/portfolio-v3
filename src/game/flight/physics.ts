@@ -1,11 +1,12 @@
 // A rocket in flight, in two dimensions: thrust along its nose, drag against its motion in air that
-// thins with height, gravity, propellant burning off, until a second after the tank runs dry. It
-// turns about its middle. The air pulls its
+// thins with height, gravity, its stack burning stage by stage (stack.ts), until a second after the
+// last tank runs dry. It turns about its middle. The air pulls its
 // path round to follow the nose, hard with fins and weakly without, so a turn under power is a
 // curve, not a slide. A step is a value function: a body and its inputs in, the next body out.
 import { noise } from '../../world/random'
-import type { Figures } from '../rocket'
+import type { Figures } from '../figures'
 import { GRACE, UNSTABLE } from '../predict'
+import { burn, current, full, mass, spent, type Tanks } from './stack'
 
 const G = 9.81
 const SEA = 1.225
@@ -30,39 +31,44 @@ export type Body = {
 	angle: number     // rad from straight up, clockwise positive
 	spin: number      // rad/s
 	gimbal: number    // rad: the nozzle off the axis, while steering
-	fuel: number      // kg left
+	tanks: Tanks      // what's left, and which stage is burning
 	throttle: number  // 0–1
-	dry: number       // s since the tank ran dry
+	dry: number       // s since the last tank ran dry
 	left: boolean     // it has left the pad
 	apogee: number    // m: the highest its foot has been
 	t: number
 }
 
-// what's flying: its figures, its length (the middle is half of it up), and the seed of its drift
-export type Craft = { figures: Figures, length: number, seed: number }
+// what's flying: its figures, its length with each stage still on (the middle is half of it up),
+// and the seed of its drift
+export type Craft = { figures: Figures, lengths: number[], seed: number }
 
 export type Input = { up: boolean, down: boolean, left: boolean, right: boolean }
 
 // how a flight ends, when it does
 export type End = { kind: 'spent' | 'crashed' | 'stuck', speed: number }
 
+// what happened to the stack in a step
+export type Events = { staged: boolean, dropped: boolean }
+
 export function launch(c: Craft): Body {
-	return { x: 0, y: c.length / 2, vx: 0, vy: 0, angle: 0, spin: 0, gimbal: 0, fuel: c.figures.fuel, throttle: 1, dry: 0, left: false, apogee: 0, t: 0 }
+	return { x: 0, y: c.lengths[0] / 2, vx: 0, vy: 0, angle: 0, spin: 0, gimbal: 0, tanks: full(c.figures), throttle: 1, dry: 0, left: false, apogee: 0, t: 0 }
 }
 
+// the length of what's still flying
+export const length = (b: Body, c: Craft) => c.lengths[b.tanks.stage]
 // how high the rocket's foot is: what's reported and paid for, as the prediction counts it
-export const altitude = (b: Body, c: Craft) => b.y - c.length / 2
+export const altitude = (b: Body, c: Craft) => b.y - length(b, c) / 2
 
-export function step(b: Body, c: Craft, input: Input, dt: number): { body: Body, end: End | null } {
+export function step(b: Body, c: Craft, input: Input, dt: number): { body: Body, end: End | null, events: Events } {
 	const f = c.figures
-	const m = f.dry + b.fuel
+	const m = mass(f, b.tanks)
 	const alt = altitude(b, c)
 	// solids burn flat out until they're spent; liquids follow the throttle
-	const throttle = f.throttle ? clamp(b.throttle + ((input.up ? 1 : 0) - (input.down ? 1 : 0)) * 1.5 * dt, 0, 1) : 1
-	const burning = b.fuel > 0
-	const flow = burning && f.isp > 0 ? f.thrust * throttle / (f.isp * G) : 0
-	const thrust = burning ? f.thrust * throttle * (f.stable ? 1 : UNSTABLE.thrust) : 0
-	const fuel = Math.max(0, b.fuel - flow * dt)
+	const throttle = current(f, b.tanks)?.throttle ? clamp(b.throttle + ((input.up ? 1 : 0) - (input.down ? 1 : 0)) * 1.5 * dt, 0, 1) : 1
+	const burned = burn(f, b.tanks, throttle, dt)
+	const burning = burned.thrust > 0
+	const thrust = burned.thrust * (f.stable ? 1 : UNSTABLE.thrust)
 	const speed = Math.hypot(b.vx, b.vy)
 	const rho = SEA * Math.exp(-Math.max(0, alt) / SCALE)
 
@@ -106,22 +112,32 @@ export function step(b: Body, c: Craft, input: Input, dt: number): { body: Body,
 		vy = Math.cos(turned) * v
 	}
 
-	const x = b.x + vx * dt
-	const y = b.y + vy * dt
+	let x = b.x + vx * dt
+	let y = b.y + vy * dt
+	const tanks = burned.tanks
+	const was = c.lengths[b.tanks.stage]
+	const long = c.lengths[tanks.stage]
+	// a stage dropped from the bottom: the middle of what's left is further up its axis
+	if (tanks.stage !== b.tanks.stage) {
+		x += Math.sin(angle) * (was - long) / 2
+		y += Math.cos(angle) * (was - long) / 2
+	}
 	// the lowest end of it, turned as it is
-	const low = y - Math.abs(Math.cos(angle)) * c.length / 2
+	const low = y - Math.abs(Math.cos(angle)) * long / 2
 	const left = b.left || low > 0.05
-	const foot = y - c.length / 2
-	const body: Body = { x: x, y: y, vx: vx, vy: vy, angle: angle, spin: spin, gimbal: gimbal, fuel: fuel, throttle: throttle, dry: fuel > 0 ? 0 : b.dry + dt, left: left, apogee: Math.max(b.apogee, foot), t: b.t + dt }
+	const foot = y - long / 2
+	const empty = spent(f, tanks)
+	const body: Body = { x: x, y: y, vx: vx, vy: vy, angle: angle, spin: spin, gimbal: gimbal, tanks: tanks, throttle: throttle, dry: empty ? b.dry + dt : 0, left: left, apogee: Math.max(b.apogee, foot), t: b.t + dt }
+	const events = { staged: burned.staged, dropped: burned.dropped }
 
-	if (!b.left && !left) body.y = c.length / 2
+	if (!b.left && !left) body.y = long / 2
 	if (left && low <= 0) {
 		const hit = Math.hypot(vx, vy)
-		return { body: { ...body, y: y - low, vx: 0, vy: 0 }, end: { kind: 'crashed', speed: hit } }
+		return { body: { ...body, y: y - low, vx: 0, vy: 0 }, end: { kind: 'crashed', speed: hit }, events: events }
 	}
-	if (left && body.dry >= GRACE) return { body: body, end: { kind: 'spent', speed: Math.hypot(vx, vy) } }
-	if (!left && fuel <= 0 && body.t > 0.5) return { body: body, end: { kind: 'stuck', speed: 0 } }
-	return { body: body, end: null }
+	if (left && body.dry >= GRACE) return { body: body, end: { kind: 'spent', speed: Math.hypot(vx, vy) }, events: events }
+	if (!left && empty && body.t > 0.5) return { body: body, end: { kind: 'stuck', speed: 0 }, events: events }
+	return { body: body, end: null, events: events }
 }
 
 function clamp(v: number, lo: number, hi: number) {

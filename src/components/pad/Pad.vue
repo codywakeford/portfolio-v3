@@ -2,17 +2,20 @@
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Game } from '../../game'
 import { height, pad } from '../../world/art'
-import { art } from '../../game/rocket'
-import { PPM } from '../../world/camera'
+import { art } from '../../game/ship'
+import { icon } from './icon'
+import { Hold } from './hold'
 import Status from './Status.vue'
 import Stats from './Stats.vue'
+import Drawer from './Drawer.vue'
 import Rocket from './Rocket.vue'
 import Tree from './Tree.vue'
 import Result from './Result.vue'
 import type { Input } from '../../game/flight/physics'
 
-// The hangar at the foot of the page: what you have on the left, what the rocket adds up to on the
-// right, and the rocket itself as the menu, its trees growing into the sky above it.
+// The hangar at the foot of the page: what you have on the left; on the right the drawer of parts
+// (or which research to show) over what the rocket adds up to; and the rocket itself, its sockets
+// taking parts dragged or clicked onto them, and in Research its trees growing into the sky above it.
 const props = defineProps<{ depth: number }>()
 const game = inject<Game>('game')
 if (!game) throw new Error('Pad: no game provided')
@@ -24,18 +27,23 @@ const measure = () => {
 	size.value = { w: el.value.clientWidth, h: el.value.clientHeight, vw: window.innerWidth }
 }
 // where the rocket stands, in this element's pixels: the world centres it on the window
-const deck = computed(() => pad(art(game.state.loadout.pad)).deck)
-const foot = computed(() => ({ x: size.value.vw / 2, y: size.value.h - props.depth - deck.value * PPM }))
-const top = computed(() => foot.value.y - height(game.art.value) * PPM)
+const hangar = game.hangar
+const hold = Hold({ hangar: hangar })
+const ppm = computed(() => hangar.ppm.value)
+const deck = computed(() => pad(art(game.state.ship.pad)).deck)
+const foot = computed(() => ({ x: size.value.vw / 2, y: size.value.h - props.depth - deck.value * ppm.value }))
+const top = computed(() => foot.value.y - height(hangar.now.value.build) * ppm.value)
 
+// Esc puts down what's held, then leaves research
 const close = () => {
-	game.ui.open = null
-	game.ui.preview = null
+	if (hangar.ui.held) hold.cancel()
+	else hangar.ui.mode = 'build'
 }
 
 // Space launches once the pad has the bottom of the screen; the page jumps the rest of the way
 const near = () => el.value !== null && el.value.getBoundingClientRect().top < window.innerHeight * 0.45
 const launch = () => {
+	if (hangar.now.value.refusal) return
 	window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })
 	game.launch()
 }
@@ -104,16 +112,20 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<div ref="el" class="pad" @click="close">
+	<div ref="el" class="pad" :class="{ holding: hangar.ui.held }">
 		<template v-if="size.h && game.phase.value === 'pad'">
-			<Tree :game="game" :top="top" :x="foot.x + 210" :from="{ x: foot.x, y: top }" />
-			<Rocket :game="game" :foot="foot" :ppm="PPM" :deck="deck" />
+			<Tree :game="game" :top="top" :ground="foot.y" :x="foot.x" :from="{ x: foot.x, y: top }" />
+			<Rocket :game="game" :hold="hold" :foot="foot" :ppm="ppm" :deck="deck" />
 		</template>
 		<Result :game="game" @back="back" />
 		<div class="dock">
 			<Status :game="game" @click.stop />
-			<Stats :game="game" @click.stop @launch="launch" />
+			<div class="side">
+				<Drawer v-if="size.h && game.phase.value === 'pad'" :game="game" :hold="hold" />
+				<Stats :game="game" @launch="launch" />
+			</div>
 		</div>
+		<img v-if="hangar.ui.held && hold.at.value" class="held" :src="icon(hangar.ui.held.id)" alt="" :style="{ left: `${hold.at.value.x}px`, top: `${hold.at.value.y}px` }">
 	</div>
 	<p class="narrow eyebrow">The launch pad needs a keyboard and a wider screen.</p>
 </template>
@@ -134,6 +146,10 @@ onBeforeUnmount(() => {
 	pointer-events: none;
 }
 .dock > * { pointer-events: auto; }
+.side { display: grid; gap: 8px; pointer-events: none; }
+.side > * { pointer-events: auto; }
+.holding { cursor: grabbing; }
+.held { position: fixed; width: 40px; height: 40px; margin: -20px 0 0 -20px; image-rendering: pixelated; pointer-events: none; opacity: 0.85; z-index: 10; }
 .narrow { display: none; }
 
 @media (max-width: 900px) {

@@ -3,7 +3,8 @@ import { blink, drawBeacon, pads } from './pads'
 import { moon } from './bodies'
 import { balloon, bird, debris, meteor, plane, satellite, station } from './hazards'
 import { coin, crate, fuel } from './pickups'
-import { STARTER, drawRocket, height, parts, plume, type Build } from './rocket'
+import { parts } from './rocket'
+import { STARTER, drawRocket, height, plume, reach, stack, type Build } from './build'
 
 export type Group = 'Rockets' | 'Parts' | 'Ground' | 'Hazards' | 'Pickups' | 'Bodies'
 
@@ -17,19 +18,20 @@ export type Art = {
 }
 
 const builds: { id: string, name: string, note: string, build: Build, burn: number }[] = [
-	{ id: 'junk', name: 'Junk', note: 'What the game starts with: barrel, holey can, bucket', build: { diameter: 7, stages: [{ engine: 'holey-can', tank: 'barrel' }], nose: 'bucket', fins: null }, burn: 0 },
-	{ id: 'backyard', name: 'Backyard best', note: 'Oil drum, bell nozzle, traffic cone, planks', build: { diameter: 6, stages: [{ engine: 'bell', tank: 'drum' }], nose: 'traffic-cone', fins: 'planks' }, burn: 1 },
+	{ id: 'junk', name: 'Junk', note: 'What the game starts with: barrel, holey can, bucket', build: stack(7, [['holey-can', 'barrel']], 'bucket', null), burn: 0 },
+	{ id: 'backyard', name: 'Backyard best', note: 'Oil drum, bell nozzle, traffic cone, planks', build: stack(6, [['bell', 'drum']], 'traffic-cone', 'planks'), burn: 1 },
+	{ id: 'two-barrels', name: 'Two barrels', note: 'Junk staged: a barrel on a barrel, fireworks strapped on', build: stack(7, [['holey-can', 'barrel'], ['holey-can', 'barrel']], 'traffic-cone', 'planks', 'fireworks'), burn: 0 },
 	{ id: 'starter', name: 'Starter', note: 'Kerosene first stage, hydrogen upper stage', build: STARTER, burn: 0 },
 	{ id: 'starter-lit', name: 'Starter, lit', note: 'The first stage burning', build: STARTER, burn: 1 },
-	{ id: 'solid', name: 'Sounding rocket', note: 'One solid stage: cheap, no throttle', build: { diameter: 5, stages: [{ engine: 'solid-nozzle', tank: 'solid' }], nose: 'cone', fins: 'fins' }, burn: 1 },
-	{ id: 'scram', name: 'Air-breather', note: 'Scramjet below, nuclear upper stage', build: { diameter: 6, stages: [{ engine: 'scramjet', tank: 'kerosene' }, { engine: 'nuclear-bell', tank: 'reactor' }], nose: 'fairing', fins: 'grid-fins' }, burn: 0 },
-	{ id: 'deep', name: 'Deep space', note: 'Three stages, ending on ion', build: { diameter: 6, stages: [{ engine: 'kerosene-bell', tank: 'kerosene' }, { engine: 'hydrolox-bell', tank: 'hydrolox' }, { engine: 'ion-grid', tank: 'xenon' }], nose: 'capsule', fins: 'fins' }, burn: 0 },
+	{ id: 'solid', name: 'Sounding rocket', note: 'One solid stage: cheap, no throttle', build: stack(5, [['solid-nozzle', 'solid']], 'cone', 'fins', 'srb'), burn: 1 },
+	{ id: 'scram', name: 'Air-breather', note: 'Scramjet below, nuclear upper stage', build: stack(6, [['scramjet', 'kerosene'], ['nuclear-bell', 'reactor']], 'fairing', 'grid-fins'), burn: 0 },
+	{ id: 'deep', name: 'Deep space', note: 'Three stages, ending on ion', build: stack(6, [['kerosene-bell', 'kerosene'], ['hydrolox-bell', 'hydrolox'], ['ion-grid', 'xenon']], 'capsule', 'fins'), burn: 0 },
 ]
 
 export const catalogue: Art[] = [
 	...builds.map(b => ({
 		id: `rocket-${b.id}`, name: b.name, group: 'Rockets' as const, note: b.note,
-		size: { w: b.build.diameter * 5, h: height(b.build) + (b.burn ? 22 : 0) },
+		size: { w: reach(b.build) * 2.2, h: height(b.build) + (b.burn ? 22 : 0) },
 		draw: (ctx: CanvasRenderingContext2D, t: number) => {
 			ctx.translate(0, b.burn ? -22 : 0)
 			drawRocket(ctx, b.build, t, b.burn)
@@ -66,5 +68,6 @@ export const catalogue: Art[] = [
 ]
 
 export { drawBeacon, blink, pad, pads, type Pad } from './pads'
-export { drawRocket, layout, part, STARTER, height, type Build, type Piece, type Slot } from './rocket'
+export { part, type Slot } from './rocket'
+export { drawRocket, layout, height, reach, remaining, STARTER, type Build, type Piece, type Stage } from './build'
 export { moon } from './bodies'
