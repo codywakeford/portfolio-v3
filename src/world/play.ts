@@ -4,6 +4,7 @@
 // frame. In world metres: x from the pad, y up from the ground.
 import type { Build } from './art'
 import type { Rgb } from './picture'
+import type { FlierId } from './levels/fliers'
 
 export type Dot = { x: number, y: number, size: number, color: Rgb, alpha: number }
 // a puff of launch smoke: r in whole metres, thick from 4 (solid) to 1 (nearly gone), hot while
@@ -20,6 +21,8 @@ export type FlightView = {
 	angle: number      // rad from straight up, clockwise
 	gimbal: number     // rad: the nozzle off its axis
 	gone: boolean      // in pieces: draw only the debris
+	blink: boolean     // hidden this frame: it blinks while nothing can hit it
+	fliers: { id: FlierId, x: number, y: number, dir: 1 | -1, frame: number, struck: boolean }[]
 	pickups: { x: number, y: number, kind: 'coin' | 'fuel', phase: number }[]  // phase: s its spin runs behind
 	dots: Dot[]        // exhaust, smoke, sparks, debris
 	puffs: Puff[]      // the launch's billows

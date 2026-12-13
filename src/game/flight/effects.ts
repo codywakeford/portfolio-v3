@@ -1,4 +1,5 @@
-// What a flight throws off, as dots: exhaust by what the engine burns, sparkles where a coin was caught, and the burst and debris of a crash. And the shake.
+// What a flight throws off, as dots: exhaust by what the engine burns, sparkles where a coin was caught,
+// the bits of whatever it hit, and the burst and debris of a crash. And the shake.
 import { Random } from '../../world/random'
 import type { Exhaust } from '../parts'
 import type { Dot } from '../../world/play'
@@ -55,6 +56,19 @@ export function Effects(opts: { seed: number }) {
 				const a = random.range(0.35, Math.PI - 0.35)
 				const v = random.range(6, 20)
 				add({ x: x + random.range(-2, 2), y: 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: random.range(0.6, 1.3), size: random.next() < 0.3 ? 2 : 1, from: from, to: to, alpha: 0.9, drag: 0.6, fall: 25 })
+			}
+		},
+		// something hit: a spray of what it was (feathers, rubber, paper) and sparks off the hull
+		struck(x: number, y: number, bits: Rgb) {
+			shake = Math.max(shake, 5)
+			for (let i = 0; i < 26; i++) {
+				const a = random.range(0, Math.PI * 2)
+				const v = random.range(3, 14)
+				add({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: random.range(0.5, 1.4), size: random.next() < 0.4 ? 2 : 1, from: bits, to: [bits[0] * 0.5, bits[1] * 0.5, bits[2] * 0.5], alpha: 1, drag: 2, fall: 6 })
+			}
+			for (let i = 0; i < 12; i++) {
+				const a = random.range(0, Math.PI * 2)
+				add({ x: x, y: y, vx: Math.cos(a) * 18, vy: Math.sin(a) * 18, life: 0.25, size: 1, from: [1, 0.95, 0.7], to: [1, 0.5, 0.2], alpha: 1, drag: 4, fall: 0 })
 			}
 		},
 		sparkle(x: number, y: number) {

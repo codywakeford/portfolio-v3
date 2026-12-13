@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef } from 'vue'
+import { useRouter } from 'vue-router'
+import type { Game } from '../game'
+import { shipOf } from './fly'
+import type { Art } from '../world/art'
 import { useHead } from '@unhead/vue'
 import Tile from './Tile.vue'
 import { Gallery } from './gallery'
@@ -32,6 +36,22 @@ const groups = computed(() => {
 	return [...by.entries()]
 })
 const painters = new Map(catalogue.map(art => [art.id, fitArt(art)]))
+
+// a rocket clicked goes on the pad, on the pad you have, and the page goes down to it
+const game = inject<Game>('game')
+if (!game) throw new Error('Assets: no game')
+const router = useRouter()
+const flyable = (art: Art) => art.build ? shipOf(art.build, game.state.ship.pad) : null
+async function fly(art: Art) {
+	const ship = flyable(art)
+	if (!ship || !game) return
+	if (game.phase.value !== 'pad') game.abandon()
+	game.test(ship)
+	await router.push('/')
+	await nextTick()
+	setTimeout(() => window.scrollTo(0, document.documentElement.scrollHeight), 150)
+}
+const note = (art: Art) => !art.build ? art.note : `${art.note ?? ''}${flyable(art) ? ' · click to fly it' : ' · art only: no parts yet'}`
 
 const loop = Loop({ tick: t => gallery.value?.draw(t) })
 
@@ -81,7 +101,9 @@ function km(m: number) {
 		<section v-for="[group, arts] in groups" :key="group" class="section">
 			<h2 class="eyebrow">{{ group }}</h2>
 			<div class="grid">
-				<Tile v-for="art in arts" :key="art.id" :name="art.name" :note="art.note" :paint="painters.get(art.id)!" />
+				<div v-for="art in arts" :key="art.id" :class="{ fly: flyable(art) }" @click="fly(art)">
+					<Tile :name="art.name" :note="note(art)" :paint="painters.get(art.id)!" />
+				</div>
 			</div>
 		</section>
 	</div>
@@ -89,6 +111,9 @@ function km(m: number) {
 
 <style scoped>
 .assets { padding-bottom: 40px; }
+.fly { cursor: pointer; }
+.grid > div { min-width: 0; }
+.fly:hover :deep(canvas) { border-color: var(--accent); }
 .header { margin-bottom: 32px; }
 .header .eyebrow { margin: 0 0 18px; }
 .title { margin: 0; font-size: 44px; line-height: 1.05; font-weight: 560; letter-spacing: -0.03em; }

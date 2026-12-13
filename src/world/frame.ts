@@ -1,10 +1,13 @@
 // One frame of the world behind the page: fit the canvas to the window, place the camera, draw the
-// scene as pixel art. The camera sits on the page's ground line, until a flight climbs above the
-// middle of the screen; then it follows the rocket, and shakes when it's told to.
+// scene as pixel art. The camera sits on the page's ground line, until a flight climbs past a little
+// under the middle of the screen; then it follows the rocket there, so more of the sky ahead is in
+// view, and shakes when it's told to.
 import { Camera } from './camera'
 import type { Renderer } from './render'
 import type { Scene } from './scene'
 import type { Play } from './play'
+
+const HOLD = 0.62   // how far down the screen a flying rocket is held
 
 export function Frame(opts: { renderer: Renderer, scene: Scene, play: Play, ground: () => number | null, still: boolean }) {
 	let view = { w: 0, h: 0 }
@@ -21,7 +24,7 @@ export function Frame(opts: { renderer: Renderer, scene: Scene, play: Play, grou
 			const ppm = opts.play.ppm()
 			const focus = opts.play.focus()
 			if (focus) {
-				ground = Math.max(ground, view.h * 0.5 + focus.y * ppm)
+				ground = Math.max(ground, view.h * HOLD + focus.y * ppm)
 				centre = view.w / 2 - focus.x * ppm
 				const shake = opts.still ? 0 : focus.shake
 				ground += (Math.random() - 0.5) * 2 * shake

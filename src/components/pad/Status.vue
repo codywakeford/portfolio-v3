@@ -17,7 +17,7 @@ const flying = computed(() => props.game.phase.value !== 'pad')
 <template>
 	<section class="panel glass">
 		<template v-if="flying">
-			<p class="label">Altitude</p>
+			<p class="label">{{ game.hud.zone }}</p>
 			<p class="coins">{{ format.height(game.hud.alt) }}</p>
 			<p class="best">{{ format.speed(game.hud.speed) }} · best <b>{{ format.height(Math.max(game.state.best, game.hud.apogee)) }}</b></p>
 		</template>
@@ -47,8 +47,8 @@ const flying = computed(() => props.game.phase.value !== 'pad')
 		</div>
 		<p v-if="flying" class="row caught"><span class="label">Caught</span><span>+{{ game.hud.sky }}</span></p>
 		<div class="gauge">
-			<p class="row"><span class="label">Hull</span><span>{{ f.health }}</span></p>
-			<div class="pips"><i v-for="n in f.health" :key="n" /></div>
+			<p class="row"><span class="label">Hull</span><span>{{ flying ? game.hud.hull : f.health }}</span></p>
+			<div class="pips"><i v-for="n in f.health" :key="n" :class="{ lost: flying && n > game.hud.hull }" /></div>
 		</div>
 		<component :is="Grant" v-if="Grant" :game="game" />
 	</section>
@@ -71,4 +71,5 @@ const flying = computed(() => props.game.phase.value !== 'pad')
 .caught span:last-child { color: #f0c860; }
 .pips { display: flex; gap: 3px; }
 .pips i { width: 14px; height: 6px; background: #d6604d; border-radius: 1px; }
+.pips i.lost { background: rgba(214, 96, 77, 0.18); }
 </style>

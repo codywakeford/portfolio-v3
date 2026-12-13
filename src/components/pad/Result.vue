@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import type { Game } from '../../game'
 import { format } from './format'
 
-// How the flight went, in the sky over the pad: the height, what it earned, and one button back.
+// How the flight went, in the sky over the pad: how it ended (and what by, if the sky brought it
+// down), the height, what it earned, and one button back.
 const props = defineProps<{ game: Game }>()
 const emit = defineEmits<{ back: [] }>()
 
@@ -13,7 +14,7 @@ const r = computed(() => props.game.result.value)
 
 <template>
 	<section v-if="r" class="result glass" @click.stop>
-		<p class="label" :class="r.kind">{{ TITLE[r.kind] }} <i>· {{ format.time(r.time) }}</i></p>
+		<p class="label" :class="r.kind">{{ r.by ? `Hit by ${r.by}` : TITLE[r.kind] }} <i>· {{ format.time(r.time) }}</i></p>
 		<p class="height">{{ format.height(r.apogee) }} <b v-if="r.best">New best</b></p>
 		<dl class="coins">
 			<dt>Height</dt><dd>+{{ r.height }}</dd>

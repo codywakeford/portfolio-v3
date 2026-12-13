@@ -1,7 +1,9 @@
 // Every piece of art, in one catalogue: what the dev pages show, and what the game looks up.
 import { blink, drawBeacon, pads } from './pads'
 import { moon } from './bodies'
-import { balloon, bird, debris, meteor, plane, satellite, station } from './hazards'
+import { FLIERS, debris, meteor, satellite, station } from './hazards'
+import { FLIERS as KINDS, type FlierId } from '../levels/fliers'
+import { earth } from '../levels/earth'
 import { coin, crate, fuel } from './pickups'
 import { parts } from './rocket'
 import { STARTER, drawRocket, height, plume, reach, stack, type Build } from './build'
@@ -15,11 +17,13 @@ export type Art = {
 	note?: string
 	size: { w: number, h: number }  // metres, standing on its base at x = 0
 	draw: (ctx: CanvasRenderingContext2D, t: number) => void
+	build?: Build                   // a rocket: what it's built of, so the dev pages can fly it
 }
 
 const builds: { id: string, name: string, note: string, build: Build, burn: number }[] = [
 	{ id: 'junk', name: 'Junk', note: 'What the game starts with: barrel, holey can, bucket', build: stack(7, [['holey-can', 'barrel']], 'bucket', null), burn: 0 },
 	{ id: 'backyard', name: 'Backyard best', note: 'Oil drum, bell nozzle, traffic cone, planks', build: stack(6, [['bell', 'drum']], 'traffic-cone', 'planks'), burn: 1 },
+	{ id: 'tube', name: 'Aluminium tube', note: 'Aluminium tube, composite solid, ogive, aluminium fins', build: stack(6, [['solid-nozzle', 'aluminium']], 'ogive', 'fins'), burn: 1 },
 	{ id: 'two-barrels', name: 'Two barrels', note: 'Junk staged: a barrel on a barrel, fireworks strapped on', build: stack(7, [['holey-can', 'barrel'], ['holey-can', 'barrel']], 'traffic-cone', 'planks', 'fireworks'), burn: 0 },
 	{ id: 'starter', name: 'Starter', note: 'Kerosene first stage, hydrogen upper stage', build: STARTER, burn: 0 },
 	{ id: 'starter-lit', name: 'Starter, lit', note: 'The first stage burning', build: STARTER, burn: 1 },
@@ -32,6 +36,7 @@ export const catalogue: Art[] = [
 	...builds.map(b => ({
 		id: `rocket-${b.id}`, name: b.name, group: 'Rockets' as const, note: b.note,
 		size: { w: reach(b.build) * 2.2, h: height(b.build) + (b.burn ? 22 : 0) },
+		build: b.build,
 		draw: (ctx: CanvasRenderingContext2D, t: number) => {
 			ctx.translate(0, b.burn ? -22 : 0)
 			drawRocket(ctx, b.build, t, b.burn)
@@ -54,9 +59,20 @@ export const catalogue: Art[] = [
 			}
 		},
 	})),
-	{ id: 'bird', name: 'Bird', group: 'Hazards', note: 'The page, troposphere', size: { w: 5, h: 3 }, draw: bird },
-	{ id: 'plane', name: 'Airliner', group: 'Hazards', note: 'Troposphere', size: { w: 50, h: 14 }, draw: plane },
-	{ id: 'balloon', name: 'Weather balloon', group: 'Hazards', note: 'Stratosphere', size: { w: 16, h: 22 }, draw: balloon },
+	...(Object.keys(KINDS) as FlierId[]).map(id => {
+		const k = KINDS[id]
+		const band = earth.zones.find(z => z.fliers.some(f => f.id === id))?.name ?? 'nowhere yet'
+		// the kite's line hangs below it
+		const h = id === 'kite' ? 30 : k.size.h + 2
+		return {
+			id: `flier-${id}`, name: k.name[0].toUpperCase() + k.name.slice(1), group: 'Hazards' as const,
+			note: `${band} · ${k.motion}, ${k.speed[1]} m/s`, size: { w: Math.max(k.size.w + 2, id === 'kite' ? 18 : 0), h: h },
+			draw: (ctx: CanvasRenderingContext2D, t: number) => {
+				ctx.translate(0, id === 'kite' ? -27.5 : -h / 2)
+				FLIERS[id](ctx, Math.floor(t * k.fps) % k.frames)
+			},
+		}
+	}),
 	{ id: 'meteor', name: 'Meteor', group: 'Hazards', note: 'Mesosphere', size: { w: 32, h: 30 }, draw: meteor },
 	{ id: 'satellite', name: 'Satellite', group: 'Hazards', note: 'Low orbit', size: { w: 30, h: 11 }, draw: satellite },
 	{ id: 'station', name: 'Space station', group: 'Hazards', note: 'Low orbit', size: { w: 64, h: 30 }, draw: station },

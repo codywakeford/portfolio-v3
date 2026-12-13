@@ -1,7 +1,7 @@
 // The game: progress, the hangar where the ship is researched and put together, and a flight once
 // it's launched. The server is the browser's storage: loaded once, written on change.
 import { reactive, ref, shallowRef, watch } from 'vue'
-import { art } from './ship'
+import { art, type Ship } from './ship'
 import { Hangar } from './hangar'
 import { current } from './flight/stack'
 import { KEY, SaveError, fresh, parse, type Save } from './save'
@@ -9,6 +9,10 @@ import { Run } from './flight/run'
 import type { Input } from './flight/physics'
 import type { Play } from '../world/play'
 import { pad } from '../world/art'
+import { levels, zone } from '../world/levels'
+
+// TEMP(2026-12-13): one level until the Moon's reached; then the level is the player's progress
+const LEVEL = levels[0]
 
 export type Phase = 'pad' | 'flight' | 'result'
 
@@ -21,6 +25,7 @@ export type Result = {
 	total: number    // what was banked: all of it, or half if it ended in pieces
 	best: boolean    // a new record
 	time: number
+	by: string | null  // what brought it down, if something in the sky did
 }
 
 // coins for height: generous low down, less a metre as the numbers grow
@@ -37,7 +42,7 @@ export function Game() {
 	const phase = ref<Phase>('pad')
 	const input = reactive<Input>({ up: false, down: false, left: false, right: false })
 	// the flight as the panels show it: the stage burning (from 0) and its fuel, as a share of its tank
-	const hud = reactive({ alt: 0, speed: 0, stage: 0, fuel: 1, boost: 0, throttle: 1, apogee: 0, sky: 0, dry: 0 })
+	const hud = reactive({ alt: 0, speed: 0, stage: 0, fuel: 1, boost: 0, throttle: 1, apogee: 0, sky: 0, dry: 0, hull: 0, zone: '' })
 	const result = ref<Result | null>(null)
 	const run = shallowRef<ReturnType<typeof Run> | null>(null)
 	let ended = 0
@@ -55,7 +60,7 @@ export function Game() {
 		const best = apogee > state.best
 		state.coins += total
 		if (best) state.best = apogee
-		result.value = { kind: end.kind, apogee: apogee, height: height, sky: sky, total: total, best: best, time: r.body().t }
+		result.value = { kind: end.kind, apogee: apogee, height: height, sky: sky, total: total, best: best, time: r.body().t, by: end.by ?? null }
 		phase.value = 'result'
 	}
 
@@ -75,6 +80,8 @@ export function Game() {
 		hud.apogee = b.apogee
 		hud.sky = r.taken()
 		hud.dry = b.dry
+		hud.hull = r.hull()
+		hud.zone = zone(LEVEL, hud.alt).name
 		const end = r.end()
 		if (phase.value === 'flight' && end) {
 			ended += dt
@@ -101,7 +108,7 @@ export function Game() {
 		hud: hud,
 		result: result,
 		play: play,
-		// light it: the ship as it stands, with coins up as far as it might reach. A ship that can't
+		// light it: the ship as it stands. A ship that can't
 		// fly says why on the launch button, which is never offered
 		launch() {
 			if (phase.value !== 'pad') throw new Error(`Game: launching from ${phase.value}`)
@@ -110,8 +117,7 @@ export function Game() {
 			hangar.clear()
 			flights++
 			ended = 0
-			const reach = Math.max(state.best, now.prediction.apogee) * 1.4 + 30
-			run.value = Run({ figures: now.figures, build: now.build, deck: pad(art(state.ship.pad)).deck, seed: flights * 977 + Math.floor(state.best), reach: reach })
+			run.value = Run({ figures: now.figures, build: now.build, deck: pad(art(state.ship.pad)).deck, seed: flights * 977 + Math.floor(state.best), level: LEVEL })
 			phase.value = 'flight'
 		},
 		// back to the pad, ready for Space
@@ -144,6 +150,15 @@ export function Game() {
 		// dev only: coins to try the research before earning them
 		grant(coins: number) {
 			state.coins += coins
+		},
+		// dev only: a ship put on the pad as it is, its parts (and the staging it needs) researched
+		test(ship: Ship) {
+			if (phase.value !== 'pad') throw new Error(`Game: testing a ship from ${phase.value}`)
+			const parts = [ship.nose, ship.pad, ship.fins, ship.boosters, ...ship.gadgets, ...ship.stages.flatMap(s => [s.tank, s.engine])]
+			const rigs = ['decoupler', 'third-stage'].slice(0, ship.stages.length - 1)
+			for (const id of [...parts, ...rigs]) if (id && !(id in state.owned)) state.owned[id] = 0
+			hangar.clear()
+			state.ship = structuredClone(ship)
 		},
 	}
 }

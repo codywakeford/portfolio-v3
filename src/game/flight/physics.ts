@@ -45,8 +45,8 @@ export type Craft = { figures: Figures, lengths: number[], seed: number }
 
 export type Input = { up: boolean, down: boolean, left: boolean, right: boolean }
 
-// how a flight ends, when it does
-export type End = { kind: 'spent' | 'crashed' | 'stuck', speed: number }
+// how a flight ends, when it does; one broken up in the air says what by
+export type End = { kind: 'spent' | 'crashed' | 'stuck', speed: number, by?: string }
 
 // what happened to the stack in a step
 export type Events = { staged: boolean, dropped: boolean }
