@@ -1,0 +1,95 @@
+/* The night palette and the type. Every colour and surface on the site comes from here. */
+:root {
+	--night: #05070b;
+	--ink: #eceef2;
+	--ink-soft: #a9b0bd;
+	--ink-mute: #687180;
+	--rule: rgba(255, 255, 255, 0.08);
+	--rule-strong: rgba(255, 255, 255, 0.14);
+	/* the accent is earth's blue, the colour of the sea seen from orbit */
+	--accent: #6aa9ff;
+	--accent-deep: #2f6fd6;
+	--accent-lo: rgba(106, 169, 255, 0.1);
+
+	/* glass is for what you touch: links light up as a pane of it, and the small-screen menu floats on it */
+	--glass: rgba(5, 7, 11, 0.62);
+	--glass-blur: blur(18px) saturate(140%);
+	--radius: 3px;
+
+	--sans: 'Geist Variable', system-ui, sans-serif;
+	--mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+	--shell: 1240px;
+	--nav: 208px;
+	--toc: 184px;
+	--gutter: 32px;
+
+	color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html {
+	background: var(--night);
+	color: var(--ink);
+	font: 400 16px/1.75 var(--sans);
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+	scroll-padding-top: 40px;
+}
+
+body { margin: 0; min-height: 100vh; }
+
+a { color: inherit; }
+
+::selection { background: rgba(106, 169, 255, 0.28); color: var(--ink); }
+
+:focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; }
+
+.glass {
+	background: var(--glass);
+	/* prefixed first: the minifier keeps only the last of the pair */
+	-webkit-backdrop-filter: var(--glass-blur);
+	backdrop-filter: var(--glass-blur);
+}
+
+/* A link's hover: a tight pane of glass, the same corners as every box */
+.hit {
+	border: 1px solid transparent;
+	border-radius: var(--radius);
+	transition: background-color 120ms, border-color 120ms, color 120ms;
+}
+.hit:hover {
+	background: rgba(255, 255, 255, 0.045);
+	border-color: var(--rule);
+	-webkit-backdrop-filter: var(--glass-blur);
+	backdrop-filter: var(--glass-blur);
+	color: var(--ink);
+}
+.hit.on, .hit.router-link-exact-active {
+	background: var(--accent-lo);
+	border-color: rgba(106, 169, 255, 0.18);
+	color: var(--accent);
+}
+
+/* Solid, for machines the blur is too dear for and people who ask for less transparency */
+html[data-glass='off'] .glass, html[data-glass='off'] .hit:hover { background: #090c12; -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce) {
+	.glass, .hit:hover { background: #090c12; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* the small mono label: 01 // WHAT IT IS */
+.eyebrow {
+	font: 500 11px/1.4 var(--mono);
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--ink-mute);
+}
+.eyebrow b { color: var(--accent); font-weight: 500; }
+.eyebrow i { font-style: normal; color: var(--accent); opacity: 0.6; }
+
+/* jumps to a heading glide, unless someone has asked for less motion */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+	html { scroll-behavior: auto; }
+}
