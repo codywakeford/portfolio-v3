@@ -2,16 +2,15 @@
 import { computed } from 'vue'
 import type { Game } from '../../game'
 import { part } from '../../game/parts'
-import { capacity } from '../../game/ship'
+import { rocket } from '../../game/rockets'
 import { format } from './format'
 import type { Figures } from '../../game/figures'
 import type { Prediction } from '../../game/predict'
 
 // The right panel's foot: what the ship adds up to and what it'll do, each stage's share of its Δv
-// as a bar, and the launch button, or why it can't launch. While a part is held over a socket, or
-// hovered, every figure shows what it would become. Its height never changes with what's hovered
-// (a row a stage the research allows, a fixed header), so the drawer above it never moves under
-// the pointer.
+// as a bar, and the launch button, or why it can't launch. While a rocket of the tree, or a part's
+// upgrade, is hovered, every figure shows what it would become. Its height never changes with what's hovered
+// (a fixed header), so nothing above it moves under the pointer.
 const props = defineProps<{ game: Game }>()
 const emit = defineEmits<{ launch: [] }>()
 const hangar = props.game.hangar
@@ -46,7 +45,7 @@ const legs = computed(() => {
 	const now = hangar.now.value.figures.legs
 	const next = hangar.preview.value?.figures.legs ?? null
 	const most = Math.max(1, ...now, ...(next ?? []))
-	const rows = Math.max(capacity(props.game.state.owned).stages, now.length, next?.length ?? 0)
+	const rows = Math.max(now.length, next?.length ?? 0)
 	return Array.from({ length: rows }, (_, i) => ({
 		now: (now[i] ?? 0) / most,
 		next: next ? (next[i] ?? 0) / most : null,
@@ -54,23 +53,17 @@ const legs = computed(() => {
 	}))
 })
 
+// what's under the pointer: a rocket of the tree, or a part of the pad rocket
 const inspected = computed(() => {
-	const id = hangar.ui.held?.id ?? hangar.ui.inspect?.id
-	return id ? part(id) : null
+	const look = hangar.ui.inspect
+	if (!look) return null
+	return look.kind === 'rocket' ? rocket(look.id) : part(look.id)
 })
 const refusal = computed(() => hangar.now.value.refusal)
 </script>
 
 <template>
-	<section v-if="flying" class="panel glass">
-		<p class="label">Flight</p>
-		<dl class="keys">
-			<dt><kbd>A</kbd><kbd>D</kbd></dt><dd>steer</dd>
-			<dt><kbd>W</kbd><kbd>S</kbd></dt><dd>{{ hangar.now.value.figures.throttle ? 'throttle' : 'solids can\'t throttle' }}</dd>
-			<dt><kbd>Esc</kbd></dt><dd>abandon</dd>
-		</dl>
-	</section>
-	<section v-else class="panel glass" @click.stop>
+	<section class="panel glass" @click.stop>
 		<div class="head">
 			<template v-if="inspected">
 				<p class="name">{{ inspected.name }}</p>
@@ -110,7 +103,7 @@ const refusal = computed(() => hangar.now.value.refusal)
 <style scoped>
 .panel { width: 272px; padding: 12px 14px; border-radius: var(--radius); }
 .label { margin: 0; font: 10.5px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-mute); }
-.head { height: 50px; overflow: hidden; }
+.head { height: 64px; overflow: hidden; }
 .name { margin: 0 0 2px; font-size: 14px; color: var(--ink); }
 .note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ink-soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .figures { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 10px 0 0; font: 11.5px var(--mono); }
@@ -147,8 +140,4 @@ dd { margin: 0; text-align: right; color: var(--ink); white-space: nowrap; }
 .launch:disabled { color: var(--ink-mute); background: none; border-color: var(--rule); cursor: not-allowed; }
 .launch.refused { height: 37px; font: 11px var(--mono); letter-spacing: 0; text-transform: none; color: #e8a04a; border-color: rgba(232, 160, 74, 0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
 kbd { margin-left: 4px; padding: 1px 5px; font: 10px var(--mono); letter-spacing: 0; text-transform: none; color: var(--ink-soft); border: 1px solid var(--rule-strong); border-radius: 2px; }
-.keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; margin: 12px 0 0; font: 11.5px var(--mono); align-items: center; }
-.keys dt { white-space: nowrap; }
-.keys dt kbd { margin: 0 3px 0 0; }
-.keys dd { margin: 0; color: var(--ink-soft); }
 </style>

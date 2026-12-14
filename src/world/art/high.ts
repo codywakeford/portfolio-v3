@@ -1,0 +1,119 @@
+// What's in the way from 12 km to the edge of space, drawn round its middle, facing right, as the
+// first 10 km's fliers are (hazards.ts): in the stratosphere a spy plane, a solar drone, an airship and
+// the research balloons; in the mesosphere what falls, meteors, someone's spent stage and burning junk.
+import { C } from './palette'
+import { ball, cylinder, flat, light, line, rgb, solid } from './paint'
+import type { Rgb } from '../levels'
+
+type Frame = (ctx: CanvasRenderingContext2D, frame: number) => void
+
+const RED: Rgb = [1, 0.2, 0.18]
+const GREEN: Rgb = [0.3, 1, 0.45]
+const WHITE: Rgb = [1, 1, 1]
+const FILM: Rgb = [0.86, 0.88, 0.94]
+const flash = (frame: number) => frame === 0 ? 1.2 : 0.15
+
+export const HIGH = {
+	spy(ctx, f) {
+		// long and black, a glider's wings on a jet
+		solid(ctx, [[-6, -0.2], [3.6, -0.45], [6, 0], [3.6, 0.4], [-5.5, 0.3], [-6.1, -1.5], [-5.4, -1.5]], [0.4, 0.42, 0.48])
+		flat(ctx, [[-1.4, -0.75], [1.2, -0.7], [1.2, -0.35], [-1.4, -0.35]], [0.5, 0.52, 0.58])
+		// the Moon along its back
+		line(ctx, [[-5.4, -0.25], [3.6, -0.47], [5.6, -0.1]], [0.78, 0.8, 0.86], 0.12)
+		line(ctx, [[-3, 0.05], [3, 0.05]], [0.3, 0.31, 0.35], 0.18)
+		flat(ctx, [[3.4, -0.45], [4.6, -0.3], [4.4, -0.1], [3.3, -0.2]], [0.3, 0.4, 0.55], 0.8)
+		light(ctx, -1.6, -0.6, 0.5, [1, 0.55, 0.3], 0.6 + (f % 2) * 0.4)
+		light(ctx, -6, -1.5, 0.5, RED, flash(f))
+	},
+	solar(ctx, f) {
+		// drawn at 20 m, flown at 14
+		ctx.scale(0.7, 1)
+		// all wing, seen from a little above: a strip of cells, pods hung under it, props turning
+		flat(ctx, [[-10, -0.3], [10, -0.3], [9.4, 0.4], [-9.4, 0.4]], [0.12, 0.14, 0.2])
+		for (let x = -9.4; x < 9; x += 1.4) flat(ctx, [[x, -0.2], [x + 1.15, -0.2], [x + 1.1, 0.3], [x + 0.05, 0.3]], C.panel, 0.75)
+		for (const x of [-6, 0, 6]) {
+			flat(ctx, [[x - 0.3, 0.4], [x + 0.3, 0.4], [x + 0.2, 1.3], [x - 0.2, 1.3]], [0.7, 0.72, 0.78])
+			const w = f % 2 ? 0.3 : 0.8
+			line(ctx, [[x + 0.45, 0.9 - w], [x + 0.45, 0.9 + w]], [0.75, 0.76, 0.8], 0.08, 0.8)
+		}
+		light(ctx, -10, 0, 0.5, RED, 0.9)
+		light(ctx, 10, 0, 0.5, GREEN, 0.9)
+	},
+	airship(ctx, f) {
+		ctx.scale(0.72, 0.76)
+		ctx.save()
+		ctx.beginPath()
+		ctx.ellipse(0, 0, 20, 4.6, 0, 0, Math.PI * 2)
+		ctx.clip()
+		const g = ctx.createLinearGradient(0, -4.6, 0, 4.6)
+		g.addColorStop(0, rgb([0.72, 0.74, 0.8], 1.1))
+		g.addColorStop(0.45, rgb([0.72, 0.74, 0.8], 0.7))
+		g.addColorStop(1, rgb([0.72, 0.74, 0.8], 0.22))
+		ctx.fillStyle = g
+		ctx.fillRect(-20, -4.6, 40, 9.2)
+		for (let x = -16; x < 18; x += 4) line(ctx, [[x, -4.6], [x, 4.6]], [0.4, 0.42, 0.48], 0.12)
+		ctx.restore()
+		for (const s of [-1, 1]) flat(ctx, [[-15, s * 2], [-20.5, s * 5], [-19.5, s * 1.2]], [0.5, 0.52, 0.58])
+		flat(ctx, [[-2.5, 4.3], [2.5, 4.3], [2, 5.6], [-2, 5.6]], [0.3, 0.31, 0.35])
+		for (let x = -1.8; x < 2; x += 0.9) flat(ctx, [[x, 4.6], [x + 0.5, 4.6], [x + 0.5, 5.1], [x, 5.1]], [1, 0.85, 0.55], 0.9)
+		light(ctx, 19.6, 0, 0.8, WHITE, flash(f))
+		light(ctx, -20, 5, 0.6, RED, 0.9)
+	},
+	research(ctx, f) {
+		// drawn at 19 m, flown at 14
+		ctx.scale(0.74, 0.72)
+		// a vast thin film, full and flattened up here, its gores catching the Moon; a long line down to
+		// a parachute and the instruments
+		ctx.save()
+		ctx.beginPath()
+		ctx.ellipse(0, 0, 10, 7.5, 0, 0, Math.PI * 2)
+		ctx.clip()
+		const g = ctx.createRadialGradient(-3, -3, 1, 0, 0, 11)
+		g.addColorStop(0, rgb(FILM, 1.1))
+		g.addColorStop(0.6, rgb(FILM, 0.6))
+		g.addColorStop(1, rgb(FILM, 0.25))
+		ctx.fillStyle = g
+		ctx.fillRect(-10, -7.5, 20, 15)
+		for (let x = -8; x <= 8; x += 2.6) line(ctx, [[x * 0.4, -7.5], [x, 0], [x * 0.5, 7.5]], [0.55, 0.58, 0.66], 0.1)
+		ctx.restore()
+		line(ctx, [[0, 7.4], [0, 15]], [0.8, 0.8, 0.85], 0.18)
+		flat(ctx, [[-1.3, 15.6], [0, 14.8], [1.3, 15.6]], [0.95, 0.45, 0.25], 0.9)
+		line(ctx, [[0, 15.4], [0, 17.2]], [0.8, 0.8, 0.85], 0.14)
+		flat(ctx, [[-0.8, 17.2], [0.8, 17.2], [0.8, 18.4], [-0.8, 18.4]], [0.85, 0.82, 0.7])
+		light(ctx, 0, 18.4, 0.4, RED, flash(f))
+	},
+	meteor(ctx, f) {
+		// falling down and forward, its trail back up the way it came
+		const g = ctx.createLinearGradient(0, 0, -9, -12)
+		g.addColorStop(0, rgb(C.core, 1.2))
+		g.addColorStop(0.2, rgb(C.meteor, 1, 0.85))
+		g.addColorStop(1, rgb(C.meteor, 0.5, 0))
+		ctx.fillStyle = g
+		ctx.beginPath()
+		ctx.moveTo(1, 0)
+		ctx.lineTo(-8.6, -13)
+		ctx.lineTo(-10.4, -11.4)
+		ctx.lineTo(-0.8, 1)
+		ctx.fill()
+		light(ctx, 0, 0, 2 + (f % 2) * 0.3, C.core, 1.3)
+		ball(ctx, 0, 0, 0.6, [0.45, 0.35, 0.3])
+	},
+	stage(ctx, f) {
+		// someone's spent stage, tumbling end over end
+		ctx.save()
+		ctx.rotate(f / 8 * Math.PI * 2)
+		cylinder(ctx, 0, 4.5, 2.4, 9, C.hull)
+		flat(ctx, [[-1.2, -2.6], [1.2, -2.6], [1.2, -2.1], [-1.2, -2.1]], [0.85, 0.3, 0.22])
+		flat(ctx, [[-0.8, 4.5], [0.8, 4.5], [1.1, 5.6], [-1.1, 5.6]], [0.3, 0.31, 0.35])
+		ctx.restore()
+	},
+	junk(ctx, f) {
+		// a shard of something burning up, its glow streaming behind
+		light(ctx, -1.6, -2.2, 2.4, C.meteor, 0.55)
+		ctx.save()
+		ctx.rotate(f / 6 * Math.PI * 2)
+		solid(ctx, [[-1.2, -0.3], [-0.5, -1.2], [0.9, -1], [1.3, 0.2], [0.3, 1.1], [-1, 0.8]], C.steel)
+		ctx.restore()
+		light(ctx, 0.3, 0.3, 0.9, C.core, 0.9)
+	},
+} satisfies Record<string, Frame>

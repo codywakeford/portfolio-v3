@@ -1,8 +1,11 @@
-// A part's icon: its rocket art drawn small and snapped to pixels (hard edges, no smoothing), so the
-// trees match the pixel-art world without a GPU. What isn't drawn on the rocket (gadgets, staging)
-// gets a symbol.
+// Icons drawn from the art, small and snapped to pixels (hard edges, no smoothing), so the panels match
+// the pixel-art world without a GPU: a part's (what isn't drawn on the rocket, gadgets and staging,
+// gets a symbol), and a whole rocket's for the advancement tree.
 import { part } from '../../game/parts'
-import { pad, part as artPart } from '../../world/art'
+import { build } from '../../game/ship'
+import { rocket } from '../../game/rockets'
+import { home } from '../../game/tree'
+import { drawRocket, height, pad, part as artPart, reach } from '../../world/art'
 import { C } from '../../world/art/palette'
 import { rgb } from '../../world/art/paint'
 
@@ -25,6 +28,28 @@ const SYMBOLS: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
 	// staging: stages stacked with a gap where they part
 	decoupler: ctx => stages(ctx, 2),
 	'third-stage': ctx => stages(ctx, 3),
+	// a dish, and the arc of what it hears
+	radar: ctx => {
+		ctx.strokeStyle = rgb(C.aluminium)
+		ctx.lineWidth = 1.6
+		ctx.beginPath()
+		ctx.arc(-1, -3, 5, Math.PI * 0.75, Math.PI * 1.75)
+		ctx.stroke()
+		ctx.fillStyle = rgb(C.aluminium)
+		ctx.fillRect(-1.6, -3.6, 1.6, 4.6)
+		ctx.strokeStyle = rgb(C.accent)
+		ctx.lineWidth = 1.2
+		ctx.beginPath()
+		ctx.arc(-1, -3, 8.5, Math.PI * 1.55, Math.PI * 1.95)
+		ctx.stroke()
+	},
+	// a plate with its rivets
+	armour: ctx => {
+		ctx.fillStyle = rgb(C.aluminium)
+		ctx.fillRect(-4.6, -10, 9.2, 9.6)
+		ctx.fillStyle = rgb(C.cap)
+		for (const [x, y] of [[-3.4, -8.8], [2.2, -8.8], [-3.4, -2.6], [2.2, -2.6]]) ctx.fillRect(x, y, 1.2, 1.2)
+	},
 	shield: ctx => {
 		ctx.strokeStyle = rgb(C.accent)
 		ctx.lineWidth = 1.6
@@ -78,5 +103,45 @@ export function icon(id: string): string {
 	out.putImageData(image, 0, 0)
 	const url = small.toDataURL()
 	kept.set(id, url)
+	return url
+}
+
+// a rocket of the tree, whole, standing in a tall icon; a planned one has no art yet, so it's a
+// silhouette of its parent
+export const TALL = { w: 22, h: 40 }
+
+export function rocketIcon(id: string): string {
+	const key = `rocket:${id}`
+	const found = kept.get(key)
+	if (found) return found
+	let r = rocket(id)
+	while (!r.ship) {
+		const under = home(r.id)
+		if (!under) throw new Error(`icon: "${id}" has no rocket to draw`)
+		r = under
+	}
+	if (!r.ship) throw new Error(`icon: "${id}" has no rocket to draw`)
+	const art = build(r.ship)
+	const big = document.createElement('canvas')
+	big.width = TALL.w * SUPER
+	big.height = TALL.h * SUPER
+	const ctx = big.getContext('2d')
+	if (!ctx) throw new Error('icon: no 2D context')
+	const s = Math.min((TALL.w - 2) / (reach(art) * 2), (TALL.h - 2) / height(art)) * SUPER
+	ctx.translate(big.width / 2, big.height - SUPER)
+	ctx.scale(s, s)
+	drawRocket(ctx, art, 0)
+	const small = document.createElement('canvas')
+	small.width = TALL.w
+	small.height = TALL.h
+	const out = small.getContext('2d')
+	if (!out) throw new Error('icon: no 2D context')
+	out.drawImage(big, 0, 0, TALL.w, TALL.h)
+	const image = out.getImageData(0, 0, TALL.w, TALL.h)
+	const px = image.data
+	for (let i = 0; i < px.length; i += 4) px[i + 3] = px[i + 3] > 110 ? 255 : 0
+	out.putImageData(image, 0, 0)
+	const url = small.toDataURL()
+	kept.set(key, url)
 	return url
 }

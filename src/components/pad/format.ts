@@ -7,5 +7,5 @@ export const format = {
 	time: (s: number) => s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`,
 	ratio: (r: number) => r.toFixed(2),
 	turn: (d: number) => `${Math.round(d)}°/s`,
-	coins: (c: number) => c.toLocaleString(),
+	coins: (c: number) => `$${c.toLocaleString()}`,
 }

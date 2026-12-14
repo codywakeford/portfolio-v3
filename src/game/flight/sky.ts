@@ -1,16 +1,21 @@
 // What flies in the sky round a flight: things placed ahead of the rocket as it climbs, by the band
-// they're in (the level's zones), aimed so some cross its path and most don't, each moving as its
+// they're in (the level's zones), aimed so some cross its path and the rest keep out of it, each moving as its
 // kind does, and gone once they're far behind. Which ones touch the rocket's length is asked here;
-// what a hit does is the run's.
+// what a hit does is the run's. All of it is in the squeezed sky (world/squeeze): the bands are
+// real heights, their density is per 100 m of the screen.
 import { Random, noise } from '../../world/random'
-import { FLIERS, LARGER, type FlierId } from '../../world/levels/fliers'
+import { FLIERS, LARGER, type FlierId, type Motion } from '../../world/levels/fliers'
 import { zone, type Level } from '../../world/levels'
+import { squeeze } from '../../world/squeeze'
 
 const START = 110       // m up where the sky begins: the tower stands clear
 const AHEAD = 3         // s of climb ahead things are placed, so they're there before they're seen
 const SEEN = 160        // m ahead, at least: the screen above the rocket
 const FAR = 700         // m away a thing is forgotten
 const KITE = 24         // m of line under a kite as drawn (before LARGER), which hits too
+const SPREAD = 105      // m either side of the rocket's path the rest are placed: inside the screen at its usual zoom
+const COAST = 0.25      // of a band's aim while the rocket coasts: it can turn but not move aside
+const LANE = 14         // m kept clear beside the path, past an unaimed thing's half-width
 const FAIR = 0.7        // of its drawn size a thing's hit box is: a near miss looks like a miss
 
 export type Flier = {
@@ -26,6 +31,22 @@ export type Flier = {
 	struck: boolean    // it's been hit, and flies on clear
 }
 
+// how each motion sets off, by which way it faces and its speed; the rest stay put and move round home
+const STILL = () => ({ x: 0, y: 0 })
+const ACROSS = (dir: 1 | -1, speed: number) => ({ x: dir * speed, y: 0 })
+const VELOCITY: Record<Motion, (dir: 1 | -1, speed: number) => { x: number, y: number }> = {
+	glide: ACROSS,
+	flit: ACROSS,
+	cross: ACROSS,
+	rise: (_, speed) => ({ x: 0, y: speed }),
+	fall: (dir, speed) => ({ x: dir * speed * 0.6, y: -speed * 0.8 }),
+	hang: STILL,
+	hover: STILL,
+	circle: STILL,
+}
+
+type Rocket = { x: number, y: number, vx: number, vy: number, alt: number, burning: boolean }
+
 export function Sky(opts: { level: Level, seed: number }) {
 	const random = Random(opts.seed * 13 + 5)
 	const list: Flier[] = []
@@ -33,8 +54,9 @@ export function Sky(opts: { level: Level, seed: number }) {
 
 	return {
 		list: () => list as readonly Flier[],
-		// rocket: its middle, velocity and its foot's height, all from the ground
-		step(dt: number, rocket: { x: number, y: number, vx: number, vy: number, alt: number }) {
+		// rocket: its middle, velocity and its foot's height, all from the ground, and whether its engines
+		// burn (without them it can't dodge)
+		step(dt: number, rocket: Rocket) {
 			const reach = rocket.alt + Math.max(SEEN, rocket.vy * AHEAD)
 			while (rocket.vy > 0 && next < reach) next += place(next, rocket)
 			for (const f of list) move(f, dt)
@@ -68,16 +90,21 @@ export function Sky(opts: { level: Level, seed: number }) {
 	}
 
 	// things at height y, of a kind the band there holds; how far up the next goes
-	function place(y: number, rocket: { x: number, y: number, vx: number, vy: number, alt: number }): number {
-		const band = zone(opts.level, y)
+	function place(y: number, rocket: Rocket): number {
+		const real = squeeze.real(y)
+		const band = zone(opts.level, real)
 		const upper = opts.level.zones[opts.level.zones.indexOf(band) + 1]?.from ?? Infinity
-		if (!band.density) return Math.max(100, upper - y)
+		if (!band.density) return Math.max(100, squeeze.view(upper) - y)
 		const id = pick(band.fliers)
 		const k = FLIERS[id]
 		// when the rocket would get there, and where it would be
 		const meet = Math.min(8, (y - rocket.alt) / Math.max(rocket.vy, 15))
 		const path = rocket.x + rocket.vx * meet
-		const at = path + (random.next() < band.aimed ? random.range(-10, 10) : random.range(-110, 110))
+		// aimed ones come at the rocket's path; the rest keep out of it by their own half-width and a
+		// margin, so they fill the screen but only meet a rocket that steers into them
+		const clear = k.size.w * LARGER / 2 + LANE
+		const side = random.next() < 0.5 ? -1 : 1
+		const at = path + (random.next() < band.aimed * (rocket.burning ? 1 : COAST) ? random.range(-10, 10) : side * random.range(clear, Math.max(clear + 20, SPREAD)))
 		const dir: 1 | -1 = random.next() < 0.5 ? 1 : -1
 		const speed = random.range(k.speed[0], k.speed[1])
 		for (let i = 0; i < k.flock; i++) {
@@ -85,16 +112,15 @@ export function Sky(opts: { level: Level, seed: number }) {
 			const back = Math.ceil(i / 2) * (i % 2 ? 1 : -1)
 			const fx = at - dir * Math.abs(back) * k.size.w * LARGER * 1.3
 			const fy = y + back * k.size.h * LARGER * 1.6 + (k.motion === 'glide' ? random.range(-2, 2) : 0)
-			const crossing = k.motion === 'cross' || k.motion === 'glide' || k.motion === 'flit'
-			const x = crossing ? fx - dir * speed * meet : fx
-			// things that rise start lower, to be at y when the rocket is
-			const start = k.motion === 'rise' ? fy - speed * meet : fy
+			// it starts where it'll have come from when the rocket gets there: things that cross start to
+			// one side, things that rise lower, things that fall higher and behind
+			const v = VELOCITY[k.motion](dir, speed)
 			list.push({
-				id: id, x: x, y: start, vx: crossing ? dir * speed : 0, vy: k.motion === 'rise' ? speed : 0,
+				id: id, x: fx - v.x * meet, y: fy - v.y * meet, vx: v.x, vy: v.y,
 				dir: dir, t: 0, phase: i * 0.13, home: { x: fx, y: fy }, struck: false,
 			})
 		}
-		const through = (y - band.from) / Math.max(1, Math.min(upper, 12_000) - band.from)
+		const through = (real - band.from) / Math.max(1, (Number.isFinite(upper) ? upper : band.from * 2) - band.from)
 		return 100 / (band.density * (1 + 0.6 * through)) * random.range(0.6, 1.4)
 	}
 
@@ -149,6 +175,10 @@ export function Sky(opts: { level: Level, seed: number }) {
 			}
 			case 'cross':
 				f.x += f.vx * dt
+				break
+			case 'fall':
+				f.x += f.vx * dt
+				f.y += f.vy * dt
 				break
 		}
 	}

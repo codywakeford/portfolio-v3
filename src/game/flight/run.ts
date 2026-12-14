@@ -1,7 +1,9 @@
 // One flight, from ignition until it ends: the rocket's body stepped at a fixed rate, the pickups in
 // the sky and what it catches, what flies in the way and what hitting it costs, the exhaust and the
 // wreck as dots, what it sheds falling away, and the camera's shake. Once the last tank's dry and the
-// second's up it ends, but the rocket coasts on under the result.
+// second's up it ends, but the rocket coasts on under the result. The body flies in real metres; what
+// it meets, and where it's drawn, is the squeezed sky (world/squeeze): the run keeps where the rocket
+// is in it, moving as the body does, squeezed by the height it's at.
 import { altitude, launch, length, step, type Body, type Craft, type End, type Input } from './physics'
 import { Effects, type Nozzle } from './effects'
 import { Pickups } from './pickups'
@@ -10,6 +12,7 @@ import { Drops } from './drops'
 import { Sky } from './sky'
 import { FLIERS } from '../../world/levels/fliers'
 import type { Level } from '../../world/levels'
+import { squeeze } from '../../world/squeeze'
 import { current } from './stack'
 import { height, layout, remaining, type Build } from '../../world/art'
 import type { Figures } from '../figures'
@@ -45,6 +48,11 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 	let carry = 0
 	let hull = f.health
 	let grace = 0
+	// the rocket's middle in the squeezed sky; and how far staging has moved it, which isn't squeezed:
+	// the art isn't
+	let seen = { x: 0, y: body.y + opts.deck }
+	let shift = { x: 0, y: 0 }
+	let along = 0
 	effects.ignite()
 	billows.ignite()
 
@@ -66,16 +74,18 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 					if (!(end && next.end?.kind === 'crashed')) body = next.body
 					if (next.events.staged) shed(was, true)
 					else if (next.events.dropped) shed(was, false)
+					follow(was)
 					if (!end && next.end) {
 						end = next.end
 						if (end.kind === 'crashed') effects.burst(foot().x, foot().y, length(body, craft))
 					}
 					if (!end) collect(DT)
 				}
-				sky.step(DT, { x: body.x, y: body.y + opts.deck, vx: body.vx, vy: body.vy, alt: altitude(body, craft) + opts.deck })
+				const v = speed()
+				const nozzles = end ? [] : lit()
+				sky.step(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y, alt: foot().y, burning: nozzles.length > 0 })
 				grace = Math.max(0, grace - DT)
 				if (!end && body.left && grace === 0) dodge()
-				const nozzles = end ? [] : lit()
 				billows.step(DT, nozzles.length ? foot() : null)
 				effects.step(DT, nozzles)
 				drops.step(DT)
@@ -84,8 +94,8 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		view(): FlightView {
 			return {
 				build: remaining(opts.build, body.tanks.stage, body.tanks.strapped),
-				x: body.x,
-				y: body.y + opts.deck,
+				x: seen.x,
+				y: seen.y,
 				angle: body.angle,
 				gimbal: body.gimbal,
 				gone: end?.kind === 'crashed',
@@ -99,8 +109,26 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 			}
 		},
 		focus(): Focus {
-			return { x: body.x, y: body.y + opts.deck, shake: effects.shake() }
+			return { x: seen.x, y: seen.y, shake: effects.shake() }
 		},
+	}
+
+	// where the rocket is in the squeezed sky after a step: moved as the body moved, squeezed by its
+	// height, but a stage dropping moves it by what it moves it, so the drawn rocket stays whole
+	function follow(was: Body) {
+		const rate = squeeze.rate(body.y + opts.deck)
+		if (body.tanks.stage !== was.tanks.stage) {
+			const drop = (lengths[was.tanks.stage] - lengths[body.tanks.stage]) / 2
+			shift = { x: shift.x + Math.sin(body.angle) * drop, y: shift.y + Math.cos(body.angle) * drop }
+		}
+		along += body.vx * rate * DT
+		seen = { x: along + shift.x, y: squeeze.view(body.y + opts.deck - shift.y) + shift.y }
+	}
+
+	// the rocket's velocity as it's drawn
+	function speed() {
+		const rate = squeeze.rate(body.y + opts.deck)
+		return { x: body.vx * rate, y: body.vy * rate }
 	}
 
 	// along the rocket's axis, and across it to the right
@@ -108,18 +136,20 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		return { ax: Math.sin(b.angle), ay: Math.cos(b.angle), rx: Math.cos(b.angle), ry: -Math.sin(b.angle) }
 	}
 
-	// the rocket's foot, where the nozzle is: half its length back from the middle along its axis
+	// the rocket's foot, where the nozzle is: half its length back from the middle along its axis, as
+	// drawn. Before follow(), seen is still where the body was a step ago
 	function foot(b = body) {
 		const { ax, ay } = axes(b)
 		const half = length(b, craft) / 2
-		return { x: b.x - ax * half, y: b.y + opts.deck - ay * half }
+		return { x: seen.x - ax * half, y: seen.y - ay * half }
 	}
 
 	// what's burning: the stage's engine, and the boosters' while they're on and have fuel
 	function lit(): Nozzle[] {
 		const out: Nozzle[] = []
 		const at = foot()
-		const base = { angle: body.angle + body.gimbal, vx: body.vx, vy: body.vy }
+		const v = speed()
+		const base = { angle: body.angle + body.gimbal, vx: v.x, vy: v.y }
 		const stage = current(f, body.tanks)
 		if (stage && body.tanks.fuel > 0) out.push({ ...at, ...base, power: stage.throttle ? body.throttle : 1, exhaust: stage.exhaust })
 		if (booster && f.boosters && body.tanks.strapped && body.tanks.boost > 0) {
@@ -138,7 +168,8 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 			const i = b.tanks.stage
 			const piece: Build = { stages: [opts.build.stages[i]], boosters: b.tanks.strapped ? opts.build.boosters : null, nose: null, fins: i === 0 ? opts.build.fins : null }
 			const half = (lengths[i] - (lengths[i + 1] ?? 0)) / 2
-			drops.add(piece, at.x + ax * half, at.y + ay * half - opts.deck, b.angle, b.vx, b.vy, 0)
+			const v = speed()
+			drops.add(piece, at.x + ax * half, at.y + ay * half - opts.deck, b.angle, v.x, v.y, 0)
 			return
 		}
 		if (!booster || !opts.build.boosters) return
@@ -146,7 +177,8 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		const half = height(one) / 2
 		for (const side of [-1, 1]) {
 			const off = side * Math.abs(booster.x)
-			drops.add(one, at.x + rx * off + ax * half, at.y + ry * off + ay * half - opts.deck, b.angle, b.vx, b.vy, side)
+			const v = speed()
+			drops.add(one, at.x + rx * off + ax * half, at.y + ry * off + ay * half - opts.deck, b.angle, v.x, v.y, side)
 		}
 	}
 
@@ -155,7 +187,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		const a = foot()
 		const { ax, ay } = axes(body)
 		const tall = length(body, craft)
-		pickups.around(body.x, body.y + opts.deck)
+		pickups.around(seen.x, seen.y)
 		for (const p of pickups.live()) {
 			const along = Math.min(tall, Math.max(0, (p.x - a.x) * ax + (p.y - a.y) * ay))
 			const px = a.x + ax * along
@@ -185,20 +217,23 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		const hit = sky.touching(points, girth)
 		if (!hit) return
 		const k = FLIERS[hit.id]
-		const middle = { x: body.x, y: body.y + opts.deck }
+		const middle = seen
+		// a knock is felt as the drawn rocket's: up high a metre drawn is many real ones
+		const rate = squeeze.rate(body.y + opts.deck)
 		const d = Math.hypot(middle.x - hit.x, middle.y - hit.y) || 1
 		const away = { x: (middle.x - hit.x) / d, y: (middle.y - hit.y) / d }
 		effects.struck((middle.x + hit.x) / 2, (middle.y + hit.y) / 2, k.bits)
 		sky.strike(hit, { x: -away.x * k.knock * 0.5, y: -away.y * k.knock * 0.5 })
 		// shoved away from it, and set turning: which way depends on which side it came from
 		const side = Math.sign(away.x * ay - away.y * ax) || 1
-		body = { ...body, vx: body.vx + away.x * k.knock, vy: body.vy + away.y * k.knock, spin: body.spin + side * SPIN * Math.min(1, k.knock / 15) }
+		body = { ...body, vx: body.vx + away.x * k.knock / rate, vy: body.vy + away.y * k.knock / rate, spin: body.spin + side * SPIN * Math.min(1, k.knock / 15) }
 		hull -= 1
 		grace = GRACE
 		if (hull > 0) return
 		end = { kind: 'crashed', speed: Math.hypot(body.vx, body.vy), by: k.name }
 		effects.burst(middle.x, middle.y - length(body, craft) / 2, length(body, craft))
-		drops.add(remaining(opts.build, body.tanks.stage, body.tanks.strapped), body.x, body.y, body.angle, body.vx, body.vy, 1)
+		const v = speed()
+		drops.add(remaining(opts.build, body.tanks.stage, body.tanks.strapped), seen.x, seen.y - opts.deck, body.angle, v.x, v.y, 1)
 	}
 
 	// a fuel can tops up the stage that's burning, or the last one if it's dry

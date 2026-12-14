@@ -1,49 +1,70 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Game } from '../../game'
-import { height, pad } from '../../world/art'
+import { height, pad, reach } from '../../world/art'
 import { art } from '../../game/ship'
-import { icon } from './icon'
-import { Hold } from './hold'
 import Status from './Status.vue'
 import Stats from './Stats.vue'
-import Drawer from './Drawer.vue'
-import Rocket from './Rocket.vue'
 import Tree from './Tree.vue'
 import Result from './Result.vue'
+import Hud from './Hud.vue'
 import type { Input } from '../../game/flight/physics'
 
 // The hangar at the foot of the page: on the left what you have, what the rocket adds up to and the
-// launch; on the right the drawer of parts; and the rocket itself, its sockets taking parts dragged
-// or clicked onto them, and a clicked part's research tree growing into the sky above it.
+// launch; and the rocket itself, which opens the research tree in the sky above it when it's clicked:
+// every upgrade and every rocket is bought there. In flight all of that gives way to the
+// game's HUD.
 const props = defineProps<{ depth: number }>()
 const game = inject<Game>('game')
 if (!game) throw new Error('Pad: no game provided')
 
 const el = ref<HTMLElement | null>(null)
-const size = ref({ w: 0, h: 0, vw: 0 })
+const side = ref<HTMLElement | null>(null)
+const size = ref({ w: 0, h: 0, vw: 0, vh: 0, side: 0 })
+// side: where the panels on the left end, which the tree keeps clear of
 const measure = () => {
 	if (!el.value) return
-	size.value = { w: el.value.clientWidth, h: el.value.clientHeight, vw: window.innerWidth }
+	const panels = side.value?.getBoundingClientRect().right ?? 0
+	size.value = { w: el.value.clientWidth, h: el.value.clientHeight, vw: window.innerWidth, vh: window.innerHeight, side: panels - el.value.getBoundingClientRect().left }
 }
 // where the rocket stands, in this element's pixels: the world centres it on the window
 const hangar = game.hangar
-const hold = Hold({ hangar: hangar })
 const ppm = computed(() => hangar.ppm.value)
-const deck = computed(() => pad(art(game.state.ship.pad)).deck)
+const deck = computed(() => pad(art(hangar.now.value.ship.pad)).deck)
 const foot = computed(() => ({ x: size.value.vw / 2, y: size.value.h - props.depth - deck.value * ppm.value }))
 const top = computed(() => foot.value.y - height(hangar.now.value.build) * ppm.value)
-// the tree grows from above the new-stage socket, which stands 6.5 m over the nose
-const crown = computed(() => top.value - 7 * ppm.value)
+// the tree's root sits over the nose, and over the pad's tower and beacon if it has one, so the tree
+// never covers the pad
+const LIFT = 78  // px between the root's middle and the highest of them
+const crown = computed(() => {
+	const beacon = pad(art(hangar.now.value.ship.pad)).beacon
+	const ground = foot.value.y + deck.value * ppm.value
+	return Math.min(top.value, beacon ? ground + beacon.y * ppm.value : top.value) - LIFT
+})
+const MARGIN = 24  // px the tree keeps from the panels and the window's edge
+// the rocket, as something to click
+const body = computed(() => {
+	const w = reach(hangar.now.value.build) * ppm.value
+	return { left: foot.value.x - w, top: top.value, width: w * 2, height: foot.value.y - top.value }
+})
 
-// Esc puts down what's held, then closes the tree; a click on the open sky closes it too
+// Esc, or a click on the open sky, closes the tree
 const close = () => {
-	if (hangar.ui.held) hold.cancel()
-	else hangar.ui.open = null
+	hangar.ui.open = false
 }
-const sky = () => {
-	if (!hangar.ui.held) hangar.ui.open = null
+// on a short screen the page pans up to show the whole tree, and back down to the pad when it closes;
+// panned, the page's words are veiled so the tree doesn't sit on them
+const panned = ref(false)
+const pan = (px: number) => {
+	if (px <= 0) return
+	panned.value = true
+	window.scrollBy({ top: -px, behavior: 'smooth' })
 }
+watch(() => hangar.ui.open, open => {
+	if (open || !panned.value) return
+	panned.value = false
+	window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })
+})
 
 // Space launches once the pad has the bottom of the screen; the page jumps the rest of the way
 const near = () => el.value !== null && el.value.getBoundingClientRect().top < window.innerHeight * 0.45
@@ -117,20 +138,24 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<div ref="el" class="pad" :class="{ holding: hangar.ui.held }" @click="sky">
+	<div ref="el" class="pad" @click="close">
 		<template v-if="size.h && game.phase.value === 'pad'">
-			<Tree :game="game" :top="crown" :ground="foot.y" :x="foot.x" :from="{ x: foot.x, y: crown + 8 }" />
-			<Rocket :game="game" :hold="hold" :foot="foot" :ppm="ppm" :deck="deck" />
+			<button
+				class="rocket" type="button" :class="{ open: hangar.ui.open }" aria-label="The advancement tree"
+				:style="{ left: `${body.left}px`, top: `${body.top}px`, width: `${body.width}px`, height: `${body.height}px` }"
+				@click.stop="hangar.toggle()"
+			/>
+			<div v-if="hangar.ui.open && panned" class="veil" />
+			<Tree v-if="hangar.ui.open" :game="game" :x="foot.x" :y="crown" :roof="size.h - size.vh" :left="size.side + MARGIN" :right="size.vw - MARGIN" @short="pan" />
 		</template>
+		<Hud v-if="game.phase.value !== 'pad'" :game="game" @end="game.abandon()" />
 		<Result :game="game" @back="back" />
-		<div class="dock">
-			<div class="side">
+		<div v-if="game.phase.value === 'pad'" class="dock">
+			<div ref="side" class="side">
 				<Status :game="game" @click.stop />
 				<Stats :game="game" @launch="launch" />
 			</div>
-			<Drawer v-if="size.h && game.phase.value === 'pad'" :game="game" :hold="hold" />
 		</div>
-		<img v-if="hangar.ui.held && hold.at.value" class="held" :src="icon(hangar.ui.held.id)" alt="" :style="{ left: `${hold.at.value.x}px`, top: `${hold.at.value.y}px` }">
 	</div>
 	<p class="narrow eyebrow">The launch pad needs a keyboard and a wider screen.</p>
 </template>
@@ -153,8 +178,8 @@ onBeforeUnmount(() => {
 .dock > * { pointer-events: auto; }
 .side { display: grid; gap: 8px; pointer-events: none; }
 .side > * { pointer-events: auto; }
-.holding { cursor: grabbing; }
-.held { position: fixed; width: 40px; height: 40px; margin: -20px 0 0 -20px; image-rendering: pixelated; pointer-events: none; opacity: 0.85; z-index: 10; }
+.veil { position: fixed; inset: 0; background: rgba(3, 5, 10, 0.9); pointer-events: none; }
+.rocket { position: absolute; padding: 0; background: none; border: 0; cursor: pointer; }
 .narrow { display: none; }
 
 @media (max-width: 900px) {

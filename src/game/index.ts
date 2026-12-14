@@ -1,4 +1,4 @@
-// The game: progress, the hangar where the ship is researched and put together, and a flight once
+// The game: progress, the hangar where rockets are bought and upgraded, and a flight once
 // it's launched. The server is the browser's storage: loaded once, written on change.
 import { reactive, ref, shallowRef, watch } from 'vue'
 import { art, type Ship } from './ship'
@@ -10,6 +10,10 @@ import type { Input } from './flight/physics'
 import type { Play } from '../world/play'
 import { pad } from '../world/art'
 import { levels, zone } from '../world/levels'
+import { isRocket, needs } from './rockets'
+import { brought } from './fit'
+import { TREE } from './tree'
+import { LEVELS, part } from './parts'
 
 // TEMP(2026-12-13): one level until the Moon's reached; then the level is the player's progress
 const LEVEL = levels[0]
@@ -117,7 +121,7 @@ export function Game() {
 			hangar.clear()
 			flights++
 			ended = 0
-			run.value = Run({ figures: now.figures, build: now.build, deck: pad(art(state.ship.pad)).deck, seed: flights * 977 + Math.floor(state.best), level: LEVEL })
+			run.value = Run({ figures: now.figures, build: now.build, deck: pad(art(now.ship.pad)).deck, seed: flights * 977 + Math.floor(state.best), level: LEVEL })
 			phase.value = 'flight'
 		},
 		// back to the pad, ready for Space
@@ -147,18 +151,34 @@ export function Game() {
 			}
 			watch(state, () => storage.setItem(KEY, JSON.stringify(state)), { deep: true })
 		},
-		// dev only: coins to try the research before earning them
+		// dev only: coins to try the tree before earning them
 		grant(coins: number) {
 			state.coins += coins
 		},
-		// dev only: a ship put on the pad as it is, its parts (and the staging it needs) researched
+		// dev only: everything the choices made so far allow, each part at the top of its levels and the
+		// first rocket of any choice still open, over and over until nothing more opens
+		everything() {
+			for (let more = true; more;) {
+				more = false
+				for (const n of TREE) {
+					const o = hangar.offer(n.id)
+					if (o.kind !== 'buy' && o.kind !== 'upgrade') continue
+					more = true
+					if (!isRocket(n.id)) {
+						state.owned[n.id] = part(n.id).step ? LEVELS : 0
+						continue
+					}
+					for (const p of brought(n.id)) if (!(p in state.owned)) state.owned[p] = 0
+					state.rockets.push(n.id)
+				}
+			}
+		},
+		// dev only: a ship put on the pad as it is, its parts (and the staging it needs) owned
 		test(ship: Ship) {
 			if (phase.value !== 'pad') throw new Error(`Game: testing a ship from ${phase.value}`)
-			const parts = [ship.nose, ship.pad, ship.fins, ship.boosters, ...ship.gadgets, ...ship.stages.flatMap(s => [s.tank, s.engine])]
-			const rigs = ['decoupler', 'third-stage'].slice(0, ship.stages.length - 1)
-			for (const id of [...parts, ...rigs]) if (id && !(id in state.owned)) state.owned[id] = 0
+			for (const id of needs(ship)) if (!(id in state.owned)) state.owned[id] = 0
 			hangar.clear()
-			state.ship = structuredClone(ship)
+			hangar.trial.value = structuredClone(ship)
 		},
 	}
 }

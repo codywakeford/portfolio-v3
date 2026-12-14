@@ -1,16 +1,20 @@
 // The sky: its tint and the haze over the horizon (a shader), the stars the air lets through (dots),
-// the Moon (a sprite), and far above, the airglow line where space begins.
+// the Moon (a sprite), and far above, the airglow line where space begins. The camera is in the
+// squeezed sky (world/squeeze); the air's colour, the airglow and the stars go by the real height, so
+// the stars slide by faster as the rocket really climbs faster.
 import { Random } from '../random'
 import { moon } from '../art'
 import { sky as skyAt, type Level } from '../levels'
 import type { Camera } from '../camera'
 import type { Picture, Rgb } from '../picture'
 import { shoreline } from './lake'
+import { squeeze } from '../squeeze'
 
 type Star = { x: number, y: number, b: number, hue: Rgb, twinkle: number, phase: number }
 
 const MOON = 30
 const HAZE = 520
+const DRIFT = 0.04    // px the stars slide for each pixel the real sky would
 
 export function Sky(opts: { level: Level }) {
 	const random = Random(opts.level.seed)
@@ -27,11 +31,11 @@ export function Sky(opts: { level: Level }) {
 	return {
 		draw(p: Picture, cam: Camera, t: number) {
 			const { w, h } = cam.view
-			const alt = Math.max(0, (cam.top() + cam.bottom()) / 2)
+			const alt = squeeze.real(Math.max(0, (cam.top() + cam.bottom()) / 2))
 			const air = skyAt(opts.level, alt)
-			const glow = opts.level.airglow === null ? null : cam.y(opts.level.airglow)
+			const glow = opts.level.airglow === null ? null : cam.y(squeeze.view(opts.level.airglow))
 			const strip = Math.max(h * 1.6, 1400)
-			const slide = cam.top() * cam.ppm * 0.04
+			const slide = squeeze.real(cam.top()) * cam.ppm * DRIFT
 			const moonAt: [number, number] = [w * 0.955, h * 0.2 + slide * 0.3]
 			const shore = shoreline(cam)
 			p.sky({

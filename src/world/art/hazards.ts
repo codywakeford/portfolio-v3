@@ -1,10 +1,12 @@
-// What's in the way on the way up, lowest first. The fliers of the first 10 km (FLIERS) are drawn
+// What's in the way on the way up, lowest first. The fliers of the first 10 km (FLIERS, with those
+// above from high.ts) are drawn
 // round their middle, facing right, one frame of their animation at a time; it's night, so each is
 // a dark shape picked out by the Moon and its own lights.
 import { C } from './palette'
 import { ball, cylinder, flat, light, line, rgb, solid } from './paint'
 import type { FlierId } from '../levels/fliers'
 import type { Rgb } from '../levels'
+import { HIGH } from './high'
 
 type Frame = (ctx: CanvasRenderingContext2D, frame: number) => void
 
@@ -23,6 +25,7 @@ const beat = (frame: number, frames: number) => Math.sin(frame / frames * Math.P
 const flash = (frame: number) => frame === 0 ? 1.2 : 0.15
 
 export const FLIERS: Record<FlierId, Frame> = {
+	...HIGH,
 	gull(ctx, f) {
 		const up = beat(f, 6) * 0.7
 		line(ctx, [[-1.5, -up], [-0.6, -0.2 - up * 0.3], [0, 0], [0.6, -0.2 - up * 0.3], [1.5, -up]], GULL, 0.32, 1.2)
@@ -121,6 +124,8 @@ export const FLIERS: Record<FlierId, Frame> = {
 		light(ctx, 0.2, 0.7, 0.5, RED, flash(f))
 	},
 	airliner(ctx, f) {
+		// drawn at 44 m, flown at 30: big, but not a wall
+		ctx.scale(0.68, 0.68)
 		ctx.save()
 		ctx.translate(1, 4)
 		solid(ctx, [[-20, -3], [16, -3], [20, -4.5], [16, -6], [-18, -6], [-22, -11], [-24, -11], [-22, -4.5]], C.hull)
@@ -134,21 +139,6 @@ export const FLIERS: Record<FlierId, Frame> = {
 }
 
 
-
-export function meteor(ctx: CanvasRenderingContext2D, t: number) {
-	const g = ctx.createLinearGradient(0, 0, 26, -26)
-	g.addColorStop(0, rgb(C.core, 1.2))
-	g.addColorStop(0.2, rgb(C.meteor, 1, 0.8))
-	g.addColorStop(1, rgb(C.meteor, 0.5, 0))
-	ctx.fillStyle = g
-	ctx.beginPath()
-	ctx.moveTo(-1.5, 1)
-	ctx.lineTo(26, -27)
-	ctx.lineTo(28, -24)
-	ctx.lineTo(1, 1.5)
-	ctx.fill()
-	light(ctx, 0, 0, 3.5 + Math.sin(t * 20) * 0.4, C.core, 1.2)
-}
 
 export function satellite(ctx: CanvasRenderingContext2D, t: number) {
 	cylinder(ctx, 0, -2, 4, 5, C.hazard)

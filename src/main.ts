@@ -10,6 +10,8 @@ import { routes } from './content'
 const dev = import.meta.env.DEV ? [{ path: '/dev/assets', component: () => import('./dev/Assets.vue') }] : []
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
+import '@fontsource/silkscreen/latin-400.css'
+import '@fontsource/silkscreen/latin-700.css'
 import './styles/theme.css'
 import './styles/prose.css'
 

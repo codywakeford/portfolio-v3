@@ -1,138 +1,173 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { Game, Offer } from '../../game'
-import { LEVELS, tree, type Part } from '../../game/parts'
-import { icon } from './icon'
+import { computed, watch } from 'vue'
+import type { Game } from '../../game'
+import type { Offer } from '../../game/hangar'
+import { LEVELS, part } from '../../game/parts'
+import { LINEAGES, isRocket, lineage, rocket } from '../../game/rockets'
+import { TREE, home, rivals } from '../../game/tree'
+import { icon, rocketIcon } from './icon'
 import { format } from './format'
+import { TALL, WIDE, crown } from './crown'
 
-// A kind's research tree, opened by clicking a part of the rocket and grown up into the sky over it:
-// roots lowest, joined to the nose, each part's successors above it. Hover a part to see what it
-// would change; click to research it or upgrade it. Researched parts wait in the drawer.
-// top: the rocket's nose; ground: its foot. A tall rocket leaves no sky above it: the tree grows
-// up beside it instead
-const props = defineProps<{ game: Game, top: number, ground: number, x: number, from: { x: number, y: number } }>()
+// The research tree in the sky over the pad and its tower: the junk rocket at its foot, over the
+// nose, and its research growing up from it, branch by branch, each part with its levels as pips. Deep
+// down a branch the next rocket is found, its own research over it, in its lineage's colour and named
+// over its top; a diamond under a rocket marks a choice. Hover a node for what it is and what it would
+// change (the stats panel); click to buy it, a level up, or to fly a rocket that's yours.
+// x, y: where the root sits, over the rocket's nose and clear of the tower; roof: the top of the
+// screen, as the pad stands at the foot of the page; left, right: the room it has across, clear of
+// the panels
+const props = defineProps<{ game: Game, x: number, y: number, roof: number, left: number, right: number }>()
+// short: px of the tree, at its smallest, above the top of the screen
+const emit = defineEmits<{ short: [px: number] }>()
 
-const COLUMN = 112
-const ROW = 108
-const TIGHTEST = 92  // px a row: closer and the names overlap
-
-type Placed = { part: Part, x: number, y: number, parent: Placed | null }
-
-const placed = computed<Placed[]>(() => {
-	const slot = props.game.hangar.ui.open
-	if (!slot) return []
-	const parts = tree(slot)
-	const children = (id: string | null) => parts.filter(p => p.parent === id)
-	const width = (p: Part): number => Math.max(1, children(p.id).reduce((w, c) => w + width(c), 0))
-	const roots = children(null)
-	const total = roots.reduce((w, r) => w + width(r), 0)
-	const deepest = (p: Part): number => 1 + Math.max(0, ...children(p.id).map(deepest))
-	const rows = Math.max(...roots.map(deepest))
-	// rows shrink to fit the sky above the rocket
-	const above = (props.top - 70) / rows
-	const beside = above < TIGHTEST
-	const row = beside ? Math.min(ROW, Math.max(TIGHTEST, (props.ground - 110) / rows)) : Math.min(ROW, above)
-	const base = beside ? props.ground - 40 : props.top - 56
-	const centre = beside ? props.x - (total / 2 + 1) * COLUMN : props.x
-	const out: Placed[] = []
-	// each part centred over the columns its successors take
-	const place = (p: Part, from: number, depth: number, parent: Placed | null) => {
-		const here: Placed = { part: p, x: centre + (from + width(p) / 2 - total / 2) * COLUMN, y: base - depth * row, parent: parent }
-		out.push(here)
-		let at = from
-		for (const c of children(p.id)) {
-			place(c, at, depth + 1, here)
-			at += width(c)
-		}
-	}
-	let at = 0
-	for (const r of roots) {
-		place(r, at, 0, null)
-		at += width(r)
-	}
-	return out
-})
+const DIM: Offer['kind'][] = ['closed', 'locked', 'planned']
+const PAST = 56   // px over a lineage's top node its name sits
+const ROOF = 24   // px kept clear over the tree's highest name
+const LEAST = 0.75  // the smallest the tree is drawn
+const UNDER = 8   // px under a node its branches part
 
 const hangar = props.game.hangar
-const label = (o: Offer, p: Part) => ({
-	locked: 'Locked',
-	buy: o.kind === 'buy' ? `${format.coins(o.cost)} coins` : '',
-	upgrade: o.kind === 'upgrade' ? `Upgrade · ${format.coins(o.cost)}` : '',
-	max: p.step ? 'Fully upgraded' : 'Researched',
-}[o.kind])
+const spots = computed(() => crown(TREE.map(n => ({ id: n.id, parent: n.parent, side: n.side, rocket: isRocket(n.id) })), { x: props.x, y: props.y }))
+const at = (id: string | null) => {
+	const found = spots.value.find(s => s.id === id)
+	if (!found) throw new Error(`Tree: no spot for "${String(id)}"`)
+	return found
+}
+const lineageOf = (id: string) => isRocket(id) ? rocket(id).lineage : home(id)?.lineage ?? 'trunk'
+const color = (id: string) => lineage(lineageOf(id)).color
 
-const usable = (o: Offer) => (o.kind === 'buy' || o.kind === 'upgrade') && o.afford
+// the whole tree, scaled down about its root when the sky over the tower is too short or too narrow
+// for it, but never past LEAST; what's still too tall is the pad's to scroll into view. It moves
+// across off the rocket only as far as it must to clear the panels, and the window's edge after that
+const tall = computed(() => props.y - Math.min(...spots.value.map(s => s.y)) + PAST + ROOF)
+const across = computed(() => {
+	const half = (s: { rocket: boolean }) => WIDE[s.rocket ? 'rocket' : 'part'] / 2
+	return { min: Math.min(...spots.value.map(s => s.x - half(s))), max: Math.max(...spots.value.map(s => s.x + half(s))) }
+})
+const fit = computed(() => Math.max(LEAST, Math.min(1, (props.y - props.roof) / tall.value, (props.right - props.left) / (across.value.max - across.value.min))))
+const shift = computed(() => {
+	const scaled = (x: number) => props.x + (x - props.x) * fit.value
+	const need = props.left - scaled(across.value.min)   // over 0: it must move right by that
+	const room = props.right - scaled(across.value.max)  // under 0: it must move left by that
+	return need > 0 ? need : Math.max(Math.min(0, room), need)
+})
+watch(() => Math.max(0, tall.value * fit.value - (props.y - props.roof)), px => emit('short', px), { immediate: true })
 
-function take(p: Part) {
-	if (!usable(hangar.offer(p.id))) return
-	hangar.take(p.id)
+// each line, from a node up to one over it: a branch climbs from under its node, runs along and rises
+// into it; a side node is joined straight across
+const links = computed(() => spots.value.flatMap(s => {
+	if (!s.parent) return []
+	const from = at(s.parent)
+	const bend = s.y + TALL[s.rocket ? 'rocket' : 'part'] / 2 + UNDER
+	const points = s.side ? [from, s] : [from, { x: from.x, y: bend }, { x: s.x, y: bend }, s]
+	return [{ id: s.id, side: s.side, points: points.map(p => `${p.x},${p.y}`).join(' ') }]
+}))
+// a rocket that's one of a choice: a diamond on the line under it
+const choices = computed(() => spots.value
+	.filter(s => s.rocket && rivals(s.id).length > 0)
+	.map(s => ({ id: s.id, x: s.x, y: s.y + TALL.rocket / 2 + UNDER })))
+
+// each lineage's name over the top of its part of the tree, dimmed when it's closed
+const arms = computed(() => LINEAGES.filter(l => l.id !== 'trunk').map(l => {
+	const mine = spots.value.filter(s => lineageOf(s.id) === l.id)
+	const high = Math.min(...mine.map(s => s.y))
+	const top = mine.filter(s => s.y === high)
+	return {
+		id: l.id, name: l.name, color: l.color,
+		x: top.reduce((sum, s) => sum + s.x, 0) / top.length, y: high - PAST,
+		closed: mine.every(s => hangar.offer(s.id).kind === 'closed'),
+	}
+}))
+
+const SAY: Record<Offer['kind'], (o: Offer) => string> = {
+	flying: () => 'Flying',
+	owned: () => 'Yours',
+	upgrade: o => o.kind === 'upgrade' ? format.coins(o.cost) : '',
+	max: () => 'Max',
+	buy: o => o.kind === 'buy' ? format.coins(o.cost) : '',
+	locked: () => 'Locked',
+	closed: () => 'Closed',
+	planned: () => 'Coming',
+}
+const say = (o: Offer) => SAY[o.kind](o)
+const usable = (o: Offer) => o.kind === 'owned' || ((o.kind === 'buy' || o.kind === 'upgrade') && o.afford)
+const priced = (o: Offer) => o.kind === 'buy' || o.kind === 'upgrade'
+const level = (id: string) => props.game.state.owned[id] ?? -1
+
+function click(id: string) {
+	if (usable(hangar.offer(id))) hangar.take(id)
+}
+const enter = (id: string) => {
+	hangar.ui.inspect = { kind: isRocket(id) ? 'rocket' : 'part', id: id }
 }
 </script>
 
 <template>
-	<div v-if="placed.length" class="tree">
+	<div class="tree" :style="{ transform: `translateX(${shift}px) scale(${fit})`, transformOrigin: `${x}px ${y}px` }">
 		<svg class="lines" aria-hidden="true">
-			<line
-				v-for="n in placed" :key="n.part.id"
-				:x1="n.x" :y1="n.y + 30" :x2="n.parent ? n.parent.x : from.x" :y2="n.parent ? n.parent.y - 40 : from.y"
-				:class="{ dim: hangar.offer(n.part.id).kind === 'locked' }"
+			<polyline
+				v-for="l in links" :key="l.id"
+				:points="l.points" fill="none"
+				:stroke="color(l.id)" :class="[hangar.offer(l.id).kind, { side: l.side }]"
+			/>
+			<rect
+				v-for="c in choices" :key="c.id" class="choice" width="10" height="10"
+				:x="c.x - 5" :y="c.y - 5" :transform="`rotate(45 ${c.x} ${c.y})`"
 			/>
 		</svg>
+		<p v-for="a in arms" :key="a.id" class="arm" :class="{ closed: a.closed }" :style="{ left: `${a.x}px`, top: `${a.y}px`, color: a.color }">{{ a.name }}</p>
 		<button
-			v-for="n in placed" :key="n.part.id" type="button" class="node"
-			:class="[hangar.offer(n.part.id).kind, { owned: n.part.id in game.state.owned, poor: !usable(hangar.offer(n.part.id)) }]"
-			:style="{ left: `${n.x}px`, top: `${n.y}px` }"
-			@mouseenter="hangar.ui.inspect = { id: n.part.id, tree: true }" @mouseleave="hangar.ui.inspect = null" @click.stop="take(n.part)"
+			v-for="s in spots" :key="s.id" type="button" class="node"
+			:class="[hangar.offer(s.id).kind, s.rocket ? 'rocket' : 'part', { usable: usable(hangar.offer(s.id)), dim: DIM.includes(hangar.offer(s.id).kind) }]"
+			:style="{ left: `${s.x}px`, top: `${s.y}px`, '--line': color(s.id) }"
+			@mouseenter="enter(s.id)" @mouseleave="hangar.ui.inspect = null" @click.stop="click(s.id)"
 		>
-			<span class="frame"><img :src="icon(n.part.id)" alt=""></span>
-			<span v-if="n.part.step" class="pips"><i v-for="l in LEVELS" :key="l" :class="{ on: (game.state.owned[n.part.id] ?? -1) >= l }" /></span>
-			<span class="name">{{ n.part.name }}</span>
-			<span class="offer">{{ label(hangar.offer(n.part.id), n.part) }}</span>
+			<span class="frame"><img :src="s.rocket ? rocketIcon(s.id) : icon(s.id)" alt=""></span>
+			<span v-if="!s.rocket && part(s.id).step" class="pips"><i v-for="l in LEVELS" :key="l" :class="{ on: level(s.id) >= l }" /></span>
+			<i class="say" :class="{ price: priced(hangar.offer(s.id)) }">{{ say(hangar.offer(s.id)) }}</i>
 		</button>
 	</div>
 </template>
 
 <style scoped>
-.tree { position: absolute; inset: 0; pointer-events: none; }
+.tree { position: absolute; inset: 0; pointer-events: none; font-family: var(--pixel); }
 .lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-line { stroke: var(--accent); stroke-width: 2; opacity: 0.7; }
-line.dim { stroke: var(--ink-mute); stroke-dasharray: 3 4; opacity: 0.5; }
-.node {
-	position: absolute;
-	transform: translate(-50%, -50%);
-	width: 104px;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 3px;
-	padding: 0;
-	background: none;
-	border: 0;
-	color: var(--ink);
-	pointer-events: auto;
-	cursor: pointer;
-}
+polyline { stroke-width: 3; opacity: 0.85; }
+polyline.locked, polyline.planned { stroke-dasharray: 4 5; opacity: 0.45; }
+polyline.closed { stroke: var(--ink-mute); stroke-dasharray: 2 6; opacity: 0.3; }
+polyline.side { stroke-width: 2; }
+.choice { fill: #0b0f18; stroke: var(--ink); stroke-width: 2; }
+.arm { position: absolute; transform: translate(-50%, -50%); margin: 0; font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; text-shadow: 2px 2px 0 #000; white-space: nowrap; pointer-events: none; }
+.arm.closed { opacity: 0.35; }
+.node { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 5px; padding: 0; background: none; border: 0; color: var(--ink); font-family: var(--pixel); pointer-events: auto; cursor: default; }
+.node.usable { cursor: pointer; }
 .frame {
-	width: 60px;
-	height: 60px;
 	display: grid;
 	place-items: center;
-	background: rgba(8, 11, 18, 0.88);
-	border: 1px solid var(--rule);
+	background: rgba(8, 11, 18, 0.9);
+	border: 2px solid var(--rule-strong);
 	border-radius: var(--radius);
+	box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
 	transition: border-color 0.12s, background 0.12s;
 }
-.frame img { width: 52px; height: 52px; image-rendering: pixelated; }
-.node:hover .frame { border-color: var(--accent); background: rgba(20, 34, 58, 0.92); }
-.owned .frame { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-.locked .frame { opacity: 0.35; }
-.locked img { filter: brightness(0); }
+.rocket .frame { width: 62px; height: 94px; }
+.rocket .frame img { width: 44px; height: 80px; image-rendering: pixelated; }
+.part .frame { width: 46px; height: 46px; }
+.part .frame img { width: 36px; height: 36px; image-rendering: pixelated; }
+.usable:hover .frame, .owned .frame, .upgrade .frame, .max .frame { border-color: var(--line); }
+.usable:hover .frame { background: rgba(20, 30, 50, 0.95); }
+.flying .frame, .max .frame { background: color-mix(in srgb, var(--line) 18%, #080b12); }
+.flying .frame { box-shadow: 0 0 0 2px var(--line), 3px 3px 0 rgba(0, 0, 0, 0.5); }
+.dim .frame { opacity: 0.6; }
+.dim img { filter: brightness(0) invert(0.4); }
 .pips { display: flex; gap: 2px; }
-.pips i { width: 9px; height: 3px; background: rgba(255, 255, 255, 0.12); }
-.pips i.on { background: var(--accent); }
-.name { font-size: 11.5px; line-height: 1.2; text-align: center; white-space: nowrap; }
-.offer { font: 10.5px var(--mono); color: var(--accent); white-space: nowrap; }
-.poor .offer { color: var(--ink-mute); }
-.locked .name { color: var(--ink-mute); }
-.node.poor { cursor: default; }
+.pips i { width: 10px; height: 4px; background: rgba(255, 255, 255, 0.14); }
+.pips i.on { background: var(--line); }
+.say { font-style: normal; font-size: 11px; color: var(--ink-soft); white-space: nowrap; text-shadow: 2px 2px 0 #000; padding: 0 4px; background: #05080e; }
+.part .say { font-size: 9px; }
+.say.price { color: var(--coin); }
+.node:not(.usable) .say.price { color: color-mix(in srgb, var(--coin) 45%, #555); }
+.flying .say, .owned .say, .max .say { color: var(--line); }
+.dim .say { opacity: 0.6; }
 </style>

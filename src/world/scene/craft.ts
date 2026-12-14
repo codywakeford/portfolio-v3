@@ -7,6 +7,7 @@ import { coin, fuel } from '../art/pickups'
 import type { Camera } from '../camera'
 import type { Picture, Rgb } from '../picture'
 import { puffed } from './clouds'
+import { squeeze } from '../squeeze'
 import { FLIERS as ART } from '../art/hazards'
 import { FLIERS, LARGER } from '../levels/fliers'
 import type { FlightView } from '../play'
@@ -16,20 +17,15 @@ const CAN = 1.3
 const SPIN = 2.094      // s: the coin art's turn
 const FRAMES = 8
 const BEST = [0.42, 0.66, 1] as [number, number, number]
-const EDGE = 14         // px in from the screen's edge a warning sits
 
 export function Craft() {
 	return {
 		// the record as a dotted line across the sky, wherever it is on screen
 		best(p: Picture, cam: Camera, best: number, deck: number) {
 			if (best <= 0) return
-			const y = cam.y(best + deck)
+			const y = cam.y(squeeze.view(best + deck))
 			if (y < 0 || y > cam.view.h) return
 			for (let x = 0; x < cam.view.w; x += 10) p.dot(x, y, 1, BEST, 0.5)
-		},
-		// over everything, and never in the water
-		warnings(p: Picture, cam: Camera, view: FlightView, t: number) {
-			warn(p, cam, view, t)
 		},
 		draw(p: Picture, cam: Camera, view: FlightView, t: number) {
 			const m = cam.ppm
@@ -88,9 +84,9 @@ function turned(p: Picture, cam: Camera, build: Build, x: number, y: number, ang
 function flier(p: Picture, cam: Camera, f: FlightView['fliers'][number]) {
 	const m = cam.ppm * LARGER
 	const k = FLIERS[f.id]
-	// room round its box for wings, lights and a kite's line
-	const w = (k.size.w + 4 + (f.id === 'kite' ? 18 : 0)) * m
-	const h = (k.size.h + 4 + (f.id === 'kite' ? 50 : 0)) * m
+	// with the room round its box it's drawn in: wings, lights, a kite's line, a meteor's trail
+	const w = (k.size.w + k.room.w) * m
+	const h = (k.size.h + k.room.h) * m
 	p.sprite(`flier:${f.id}:${f.frame}:${f.dir}:${m}`, { w: w, h: h, x: w / 2, y: h / 2 }, ctx => {
 		ctx.scale(m * f.dir, m)
 		ART[f.id](ctx, f.frame)
@@ -100,27 +96,6 @@ function flier(p: Picture, cam: Camera, f: FlightView['fliers'][number]) {
 // what's off screen and on its way: a mark at the edge it'll come in from, in its light's colour,
 // blinking quicker the faster its kind flies, from as far as the rocket's radar reaches. Above the
 // rocket only: what's below is behind it
-function warn(p: Picture, cam: Camera, view: FlightView, t: number) {
-	const { w, h } = cam.view
-	for (const f of view.fliers) {
-		if (f.struck || f.y < view.y) continue
-		const x = cam.x(f.x)
-		const y = cam.y(f.y)
-		if (x > 0 && x < w && y > 0 && y < h) continue
-		if (x < -w * view.radar || x > w * (1 + view.radar) || y < -h * view.radar) continue
-		const k = FLIERS[f.id]
-		if (Math.sin(t * (4 + k.speed[1] / 12)) < 0) continue
-		const ex = Math.min(w - EDGE, Math.max(EDGE, x))
-		const ey = Math.min(h - EDGE, Math.max(EDGE, y))
-		// a chevron pointing at it
-		const a = Math.atan2(y - ey, x - ex)
-		const s = p.pixel()
-		for (const [u, v] of [[0, 0], [-1, -1], [-2, -2], [-1, 1], [-2, 2]]) {
-			p.dot(ex + (u * Math.cos(a) - v * Math.sin(a)) * s * 2, ey + (u * Math.sin(a) + v * Math.cos(a)) * s * 2, 2, k.light, 0.9)
-		}
-	}
-}
-
 const SMOKE_LIT: Rgb = [0.86, 0.88, 0.95]
 const SMOKE_MID: Rgb = [0.56, 0.59, 0.7]
 const SMOKE_SHADE: Rgb = [0.3, 0.32, 0.42]

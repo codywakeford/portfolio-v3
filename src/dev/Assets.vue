@@ -41,7 +41,7 @@ const painters = new Map(catalogue.map(art => [art.id, fitArt(art)]))
 const game = inject<Game>('game')
 if (!game) throw new Error('Assets: no game')
 const router = useRouter()
-const flyable = (art: Art) => art.build ? shipOf(art.build, game.state.ship.pad) : null
+const flyable = (art: Art) => art.build ? shipOf(art.build, game.hangar.now.value.ship.pad) : null
 async function fly(art: Art) {
 	const ship = flyable(art)
 	if (!ship || !game) return

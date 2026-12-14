@@ -2,6 +2,7 @@
 // clouds on the horizon and up the sky, the best line, the far shore and the spit, the launch site,
 // the flight, and while it flies, the clouds in front of it and warnings of what's coming. The site
 // and the flight are reflected in the lake.
+import { warnings } from './warnings'
 import { Sky } from './sky'
 import { Land } from './land'
 import { Clouds } from './clouds'
@@ -37,7 +38,7 @@ export function Scene(opts: { level: Level, play: Play }) {
 			p.mirror(null)
 			// clouds in front only while something's flying: over the page they'd cover the words
 			if (flight) clouds.sky(p, cam, true)
-			if (flight) craft.warnings(p, cam, flight, t)
+			if (flight) warnings(p, cam, flight, t)
 		},
 	}
 }

@@ -1,49 +1,44 @@
-// The hangar at the pad: research (a kind's tree open in the sky, what's unlocked, what it costs) and
-// building (the drawer's parts, a part held, the socket it's over, and the ship as it would be if it
-// were let go there). Holding works the same whether the part was dragged or clicked.
-import { computed, reactive } from 'vue'
-import { LEVELS, part, upgradeCost, type Slot } from './parts'
-import { accepts, build, holds, natural, place, refusal, remove, removable, sockets, takes, type Ship } from './ship'
+// The hangar at the pad: the research tree (open in the sky over the rocket: what each node would
+// cost, which are closed by the rockets you chose), the rocket on the pad as its research fits it, and
+// what's being looked at in the tree, so the panels can show what it would change.
+import { computed, reactive, ref } from 'vue'
+import { LEVELS, part, upgradeCost } from './parts'
+import { build, refusal, type Ship } from './ship'
 import { figures, type Owned } from './figures'
 import { predict } from './predict'
+import { isRocket, rocket } from './rockets'
+import { closer, done, node } from './tree'
+import { brought, fit } from './fit'
 import { height, remaining } from '../world/art'
 import { PPM } from '../world/camera'
 import type { Mark } from '../world/play'
 
-// what clicking a part in a tree would do
+// what clicking a node of the tree would do
 export type Offer =
-	| { kind: 'locked', needs: string }
+	| { kind: 'flying' }                                     // the rocket on the pad
+	| { kind: 'owned' }                                      // a rocket of yours: fly it instead
+	| { kind: 'upgrade', level: number, cost: number, afford: boolean }  // a part of yours, a level up
+	| { kind: 'max' }                                        // a part of yours, as good as it gets
 	| { kind: 'buy', cost: number, afford: boolean }
-	| { kind: 'upgrade', cost: number, afford: boolean }
-	| { kind: 'max' }
+	| { kind: 'locked', needs: string }                      // what's under it isn't yours, or isn't at the top yet
+	| { kind: 'closed', by: string }                         // another rocket was chosen under it
+	| { kind: 'planned' }                                    // a rocket not built yet
+
+export type Inspect = { kind: 'rocket', id: string } | { kind: 'part', id: string }
+
+export type HangarState = { coins: number, owned: Owned, rockets: string[], rocket: string }
 
 // the tallest a rocket is drawn on the pad, in pixels: past it the whole world is drawn smaller
 const FIT = 330
 
-export function Hangar(opts: { state: { coins: number, owned: Owned, ship: Ship } }) {
+export function Hangar(opts: { state: HangarState }) {
 	const state = opts.state
 	const ui = reactive({
-		open: null as Slot | null,                         // the kind whose research tree is in the sky
-		kind: null as Slot | null,                         // the drawer's kind; null: all of them
-		search: '',                                        // the drawer's search
-		hover: null as string | null,                      // a socket under the pointer
-		inspect: null as { id: string, tree: boolean } | null,  // a part under the pointer: in a tree, or the drawer
-		held: null as { id: string, from: string | null } | null,  // a part picked up: from the drawer, or a socket
-		over: null as string | null,                       // the socket the held part would go in
-		fresh: [] as string[],                             // researched, and not yet seen in the drawer
+		open: false,                      // the tree is in the sky
+		inspect: null as Inspect | null,  // under the pointer
 	})
-
-	// the ship if the held part were let go where it is: in the socket it's over (swapping with what's
-	// there if that fits where it came from), or, lifted off the ship and over nothing, gone
-	const letGo = (ship: Ship, held: { id: string, from: string | null }, over: string | null): Ship => {
-		if (over === null) return held.from && removable(held.from) ? remove(ship, held.from) : ship
-		if (over === held.from) return ship
-		const old = holds(ship, over)
-		const next = place(ship, over, held.id)
-		if (!held.from) return next
-		if (old && accepts(held.from, old)) return place(next, held.from, old)
-		return removable(held.from) ? remove(next, held.from) : ship
-	}
+	// dev only: a ship put on the pad as it is, until a rocket is chosen
+	const trial = ref<Ship | null>(null)
 
 	const assess = (ship: Ship, owned: Owned) => {
 		const f = figures(ship, owned)
@@ -51,96 +46,117 @@ export function Hangar(opts: { state: { coins: number, owned: Owned, ship: Ship 
 		const lengths = art.stages.map((_, i) => height(remaining(art, i, false)))
 		return { ship: ship, build: art, figures: f, prediction: predict(f, lengths), refusal: refusal(ship, f.twr) }
 	}
+	const fitted = (owned: Owned) => trial.value ?? fit(state.rocket, owned)
 
-	const now = computed(() => assess(state.ship, state.owned))
-	// what's being looked at instead: the ship with the held part let go, or a part under the pointer
-	// in its natural socket (upgraded, if it's a tree's and owned)
+	const now = computed(() => assess(fitted(state.owned), state.owned))
+	// what's being looked at instead: a rocket as it would fly, or the pad rocket with a part bought or
+	// a level up
 	const preview = computed(() => {
-		if (ui.held) {
-			const ship = letGo(state.ship, ui.held, ui.over)
-			return ship === state.ship ? null : assess(ship, state.owned)
+		const look = ui.inspect
+		if (!look) return null
+		const o = offer(look.id)
+		if (look.kind === 'rocket') {
+			const frame = rocket(look.id).ship
+			if (!frame || o.kind === 'flying') return null
+			const owned = { ...Object.fromEntries(brought(look.id).map(id => [id, 0])), ...state.owned }
+			return assess(fit(look.id, owned), owned)
 		}
-		if (!ui.inspect) return null
-		const id = ui.inspect.id
-		const level = state.owned[id]
-		if (ui.inspect.tree && level !== undefined) {
-			const o = offer(id)
-			return o.kind === 'upgrade' ? assess(state.ship, { ...state.owned, [id]: level + 1 }) : null
+		if (o.kind === 'buy') {
+			const owned = { ...state.owned, [look.id]: 0 }
+			return assess(fitted(owned), owned)
 		}
-		const owned = level === undefined ? { ...state.owned, [id]: 0 } : state.owned
-		const socket = natural(state.ship, owned, id)
-		return socket ? assess(place(state.ship, socket, id), owned) : null
+		if (o.kind === 'upgrade') return assess(fitted(state.owned), { ...state.owned, [look.id]: o.level + 1 })
+		return null
 	})
 
+	// what a node is called
+	const name = (id: string) => isRocket(id) ? rocket(id).name : part(id).name
+
 	function offer(id: string): Offer {
-		const p = part(id)
-		const level = state.owned[id]
-		if (level === undefined) {
-			if (p.parent && state.owned[p.parent] === undefined) return { kind: 'locked', needs: part(p.parent).name }
-			return { kind: 'buy', cost: p.cost, afford: state.coins >= p.cost }
+		const parent = node(id).parent
+		if (isRocket(id)) {
+			if (state.rocket === id) return { kind: 'flying' }
+			if (state.rockets.includes(id)) return { kind: 'owned' }
 		}
-		if (!p.step || level >= LEVELS) return { kind: 'max' }
-		const cost = upgradeCost(p, level)
-		return { kind: 'upgrade', cost: cost, afford: state.coins >= cost }
+		// closed first: a branch given up says so, whatever else is true of it
+		const taken = closer(id, state.rockets)
+		if (taken) return { kind: 'closed', by: taken.name }
+		if (isRocket(id) && !rocket(id).ship) return { kind: 'planned' }
+		const level = state.owned[id]
+		if (!isRocket(id) && level !== undefined) {
+			const p = part(id)
+			if (!p.step || level >= LEVELS) return { kind: 'max' }
+			const cost = upgradeCost(p, level)
+			return { kind: 'upgrade', level: level, cost: cost, afford: state.coins >= cost }
+		}
+		if (parent && !done(parent, state.owned, state.rockets)) return { kind: 'locked', needs: name(parent) }
+		const cost = isRocket(id) ? rocket(id).cost : part(id).cost
+		return { kind: 'buy', cost: cost, afford: state.coins >= cost }
+	}
+
+	// put a rocket you own on the pad
+	function fly(id: string) {
+		if (!state.rockets.includes(id)) throw new Error(`Hangar: flying "${id}", which isn't yours`)
+		state.rocket = id
+		trial.value = null
+		ui.inspect = null
 	}
 
 	return {
 		ui: ui,
+		trial: trial,
 		now: now,
 		preview: preview,
 		offer: offer,
-		sockets: computed(() => sockets(state.ship, state.owned)),
+		name: name,
 		// pixels a metre on the pad: a tall rocket is drawn smaller, in half-pixel steps so sprites are
 		// baked at only a few scales. From the ship as it stands, so a preview never zooms under the pointer
 		ppm: computed(() => Math.min(PPM, Math.floor(FIT / Math.max(1, height(now.value.build)) * 2) / 2)),
-		// does the held part go in this socket
-		accepting: (socket: string) => ui.held !== null && socket !== ui.held.from && accepts(socket, ui.held.id),
-		// how the world traces a piece: the one held over or hovered; the open tree's kind
-		mark(socket: string): Mark {
-			const over = ui.over === socket || (ui.over === 'stage' && socket.startsWith(`s${state.ship.stages.length}.`))
-			if (over || ui.hover === socket) return 'hover'
-			if (ui.open && socket !== 'stage' && takes(socket).includes(ui.open)) return 'open'
-			return null
+		// how the world traces a piece of the pad rocket: the one whose part is under the pointer
+		mark: (socket: string): Mark => {
+			const look = ui.inspect
+			return look?.kind === 'part' && sockets(now.value.ship, look.id).includes(socket) ? 'hover' : null
 		},
-		// a part's research tree in the sky, or closed if it's already open
-		show(slot: Slot) {
-			ui.open = ui.open === slot ? null : slot
+		toggle() {
+			ui.open = !ui.open
 			ui.inspect = null
 		},
-		pick(id: string, from: string | null) {
-			if (!(id in state.owned)) throw new Error(`Hangar: picking up "${id}", which isn't researched`)
-			ui.held = { id: id, from: from }
-			ui.over = null
-			ui.fresh = ui.fresh.filter(f => f !== id)
-		},
-		// let the held part go where it is
-		drop() {
-			if (!ui.held) return
-			state.ship = letGo(state.ship, ui.held, ui.over)
-			ui.held = null
-			ui.over = null
-		},
-		cancel() {
-			ui.held = null
-			ui.over = null
-		},
-		// research a part, or upgrade it; the UI only offers what can be taken
+		// a node clicked in the tree: a part bought or a level up; a rocket bought and put on the pad, or
+		// put on the pad if it's yours. The tree only offers what can be taken
 		take(id: string) {
 			const o = offer(id)
-			if ((o.kind !== 'buy' && o.kind !== 'upgrade') || !o.afford) throw new Error(`Hangar: ${id} can't be taken (${o.kind})`)
+			if (o.kind === 'owned') return fly(id)
+			if ((o.kind !== 'buy' && o.kind !== 'upgrade') || !o.afford) throw new Error(`Hangar: "${id}" can't be taken (${o.kind})`)
 			state.coins -= o.cost
-			state.owned[id] = o.kind === 'buy' ? 0 : (state.owned[id] ?? 0) + 1
-			if (o.kind === 'buy' && part(id).slot !== 'rig') ui.fresh.push(id)
+			if (o.kind === 'upgrade') {
+				state.owned[id] = o.level + 1
+				return
+			}
+			if (!isRocket(id)) {
+				state.owned[id] = 0
+				return
+			}
+			for (const p of brought(id)) if (!(p in state.owned)) state.owned[p] = 0
+			state.rockets.push(id)
+			fly(id)
 		},
 		// the hangar's state forgotten, for a launch
 		clear() {
-			ui.open = null
-			ui.hover = null
+			ui.open = false
 			ui.inspect = null
-			ui.held = null
-			ui.over = null
 		},
 	}
+}
+
+// the pieces of a ship a part is fitted as
+function sockets(ship: Ship, id: string): string[] {
+	const at = [
+		...ship.stages.flatMap((s, i) => [s.tank === id ? `s${i}.tank` : null, s.engine === id ? `s${i}.engine` : null]),
+		ship.nose === id ? 'nose' : null,
+		ship.fins === id ? 'fins' : null,
+		ship.boosters === id ? 'boosters' : null,
+	]
+	return at.filter((s): s is string => s !== null)
 }
 
 export type Hangar = ReturnType<typeof Hangar>

@@ -18,6 +18,9 @@
 
 	--sans: 'Geist Variable', system-ui, sans-serif;
 	--mono: 'Geist Mono Variable', ui-monospace, monospace;
+	/* the game's own type, in flight: a pixel face, and coins always in their gold */
+	--pixel: 'Silkscreen', ui-monospace, monospace;
+	--coin: #f5c84a;
 
 	--shell: 1240px;
 	--nav: 208px;

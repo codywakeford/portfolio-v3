@@ -24,7 +24,7 @@ export type FlightView = {
 	blink: boolean     // hidden this frame: it blinks while nothing can hit it
 	radar: number      // screens ahead what's coming is warned of
 	fliers: { id: FlierId, x: number, y: number, dir: 1 | -1, frame: number, struck: boolean }[]
-	pickups: { x: number, y: number, kind: 'coin' | 'fuel', phase: number }[]  // phase: s its spin runs behind
+	pickups: { x: number, y: number, kind: 'coin' | 'fuel', phase: number, key: string }[]  // phase: s its spin runs behind
 	dots: Dot[]        // exhaust, smoke, sparks, debris
 	puffs: Puff[]      // the launch's billows
 	drops: Drop[]      // what it's shed, falling

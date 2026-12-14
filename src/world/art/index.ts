@@ -1,7 +1,7 @@
 // Every piece of art, in one catalogue: what the dev pages show, and what the game looks up.
 import { blink, drawBeacon, pads } from './pads'
 import { moon } from './bodies'
-import { FLIERS, debris, meteor, satellite, station } from './hazards'
+import { FLIERS, debris, satellite, station } from './hazards'
 import { FLIERS as KINDS, type FlierId } from '../levels/fliers'
 import { earth } from '../levels/earth'
 import { coin, crate, fuel } from './pickups'
@@ -66,18 +66,17 @@ export const catalogue: Art[] = [
 	...(Object.keys(KINDS) as FlierId[]).map(id => {
 		const k = KINDS[id]
 		const band = earth.zones.find(z => z.fliers.some(f => f.id === id))?.name ?? 'nowhere yet'
-		// the kite's line hangs below it
-		const h = id === 'kite' ? 30 : k.size.h + 2
+		// the kite's line hangs below it; the rest are shown in the room round them they're drawn in
+		const h = id === 'kite' ? 30 : k.size.h + k.room.h
 		return {
 			id: `flier-${id}`, name: k.name[0].toUpperCase() + k.name.slice(1), group: 'Hazards' as const,
-			note: `${band} · ${k.motion}, ${k.speed[1]} m/s`, size: { w: Math.max(k.size.w + 2, id === 'kite' ? 18 : 0), h: h },
+			note: `${band} · ${k.motion}, ${k.speed[1]} m/s`, size: { w: id === 'kite' ? 18 : k.size.w + k.room.w, h: h },
 			draw: (ctx: CanvasRenderingContext2D, t: number) => {
 				ctx.translate(0, id === 'kite' ? -27.5 : -h / 2)
 				FLIERS[id](ctx, Math.floor(t * k.fps) % k.frames)
 			},
 		}
 	}),
-	{ id: 'meteor', name: 'Meteor', group: 'Hazards', note: 'Mesosphere', size: { w: 32, h: 30 }, draw: meteor },
 	{ id: 'satellite', name: 'Satellite', group: 'Hazards', note: 'Low orbit', size: { w: 30, h: 11 }, draw: satellite },
 	{ id: 'station', name: 'Space station', group: 'Hazards', note: 'Low orbit', size: { w: 64, h: 30 }, draw: station },
 	{ id: 'debris', name: 'Debris', group: 'Hazards', note: 'Low and high orbit', size: { w: 10, h: 10 }, draw: (ctx, t) => { ctx.translate(0, -4); debris(ctx, t) } },

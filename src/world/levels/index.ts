@@ -6,7 +6,8 @@ import type { FlierId } from './fliers'
 export type Rgb = [number, number, number]
 
 // a band of the way up: what it's called, where it starts, and what flies in it, by weight, and how
-// thickly: things per 100 m climbed, at the band's foot (it thickens as it goes), and the share of
+// thickly: things per 100 m of the screen climbed (the sky is drawn squeezed), at the band's foot (it
+// thickens as it goes), and the share of
 // them that come close to the rocket's path (the rest pass anywhere on screen)
 export type Zone = { id: string, name: string, from: number, density: number, aimed: number, fliers: { id: FlierId, weight: number }[] }
 
