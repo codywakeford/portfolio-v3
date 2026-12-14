@@ -1,22 +1,22 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { Game } from '../../game'
-import type { Offer } from '../../game/hangar'
+import type { Offer, Which } from '../../game/hangar'
 import { isRocket, lineage, rocket } from '../../game/rockets'
-import { TREE, home, node, rivals } from '../../game/tree'
+import { ROOTS, TREE, home, hub as hubOf, node, rivals } from '../../game/tree'
 import { fan, type Spot } from './fan'
 import TreeNode from './TreeNode.vue'
 
-// The research tree in the sky over the pad: the research of the rocket on the pad, fanned out over
-// it, that rocket its hub, and the rockets it finds on the rim. One rocket's research at a time: the
+// A tree in the sky over the pad: the research of the rocket on the pad, fanned out over it, that
+// rocket its hub, and the rockets it finds on the rim; or the pad's own tree, the pad its hub. One rocket's research at a time: the
 // rocket it was found by stands under the pad, a click from going back to it and its research.
 // Hover a node and its line back to the rocket lights up, its name comes up over it, and the stats
 // panel shows what it would change; click to buy it or a level up, or to fly a rocket that's yours.
-// x, y: the hub, the middle of the pad rocket; hub: px around it kept clear; foot: where the pad
+// which: the rocket's tree or the pad's; x, y: the hub, the middle of the pad rocket; hub: px around it kept clear; foot: where the pad
 // rocket stands; roof: the top of the screen, as the pad stands at the foot of the page; width: the
 // window's; avoid: the panels' boxes
 export type Box = { left: number, top: number, right: number, bottom: number }
-const props = defineProps<{ game: Game, x: number, y: number, hub: number, foot: number, roof: number, width: number, avoid: Box[] }>()
+const props = defineProps<{ game: Game, which: Which, x: number, y: number, hub: number, foot: number, roof: number, width: number, avoid: Box[] }>()
 // short: px of the tree, at its smallest, above the top of the screen
 const emit = defineEmits<{ short: [px: number] }>()
 
@@ -24,15 +24,16 @@ const LEAST = 0.75   // the smallest the tree is drawn
 const ROOF = 24      // px kept clear over the rim
 const MARGIN = 16    // px kept from the window's edges and the panels
 const HALF = { part: { w: 40, h: 50 }, rocket: { w: 42, h: 74 } }  // px from a node's middle to its box's edges, words included
+const PACK = { part: { w: 34, h: 42 }, rocket: { w: 36, h: 62 } }   // and what the fan packs them by: frames and words, no margin
 // the fan stops this far short of the horizon on either side: as little as clears the panels
 const LOWS = Array.from({ length: 30 }, (_, i) => (6 + i * 2) * Math.PI / 180)
 const GATHER = 0.3   // how close to straight up the lines leave the hub: they part on their way out
 const UNDER = 58     // px under the pad rocket's foot the rocket before it stands
 
 const hangar = props.game.hangar
-const root = computed(() => props.game.state.rocket)
+const root = computed(() => props.which === 'pad' ? ROOTS.pad : props.game.state.rocket)
 const nodes = computed(() => TREE
-	.filter(n => home(n.id)?.id === root.value)
+	.filter(n => n.id !== root.value && hubOf(n.id) === root.value)
 	.map(n => ({ id: n.id, parent: n.parent, side: n.side, rocket: isRocket(n.id) })))
 const half = (s: { rocket: boolean }) => HALF[s.rocket ? 'rocket' : 'part']
 
@@ -57,7 +58,7 @@ function hits(spots: Spot[], fit: number) {
 const layout = computed(() => {
 	let last = { spots: [] as Spot[], fit: 1 }
 	for (const low of LOWS) {
-		const spots = fan(nodes.value, root.value, { x: props.x, y: props.y }, props.hub, low)
+		const spots = fan(nodes.value, root.value, { x: props.x, y: props.y }, props.hub, low, n => PACK[n.rocket ? 'rocket' : 'part'])
 		last = { spots: spots, fit: fitOf(spots) }
 		if (!hits(spots, last.fit)) break
 	}
@@ -115,7 +116,7 @@ const choices = computed(() => spots.value
 	.map(s => ({ id: s.id, x: s.x - out(s.angle).x * (half(s).h - 4), y: s.y - out(s.angle).y * (half(s).h - 4) })))
 
 // the rocket whose research found this one, under the pad: back to it
-const back = computed(() => home(root.value)?.id ?? null)
+const back = computed(() => props.which === 'rocket' ? home(root.value)?.id ?? null : null)
 // over the hovered node: its name, or that it's still to be found
 const label = computed(() => {
 	const id = hovered.value

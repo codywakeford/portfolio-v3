@@ -84,7 +84,7 @@ export function step(b: Body, c: Craft, input: Input, dt: number): { body: Body,
 		const gust = 1 + (noise(b.t * laws.gusts, c.seed + 7) - 0.5) * 0.6
 		target += way * f.lean * over * gust
 	}
-	const grip = 1.5 + f.turn / 15
+	const grip = (1.5 + f.turn / 15) * f.response
 	// on the pad's rail it can't turn: it leaves pointing straight up
 	const railed = !b.left || alt < f.rail
 	const spin = railed ? 0 : b.spin + (target - b.spin) * grip * dt

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import type { Game } from '../../game'
 import { format } from './format'
+import Glyph from './Glyph.vue'
 
 // The game's HUD while a rocket flies: the height and the band at the top, coins in gold at the top
 // right with each catch popping into them, the way out under them; at the bottom left the fuel (and
@@ -53,7 +54,7 @@ watch(() => hud.sky, (now, was) => {
 				<div class="box column" :class="{ dry: hud.dry > 0 }">
 					<i v-for="n in SEGMENTS" :key="n" :style="{ background: SEGMENTS - n < lit(hud.fuel) ? shade(SEGMENTS - n) : undefined }" />
 				</div>
-				<svg class="icon" viewBox="0 0 8 9" shape-rendering="crispEdges"><path fill="#d6453b" d="M1 2h6v7H1z" /><path fill="#8c2a24" d="M2 0h3v2H2zM1 8h6v1H1z" /><path fill="#f2d16b" d="M6 0h1v2H6z" /><path fill="#2a0e0c" d="M2 3h1v1h1v1h1v1h1v1h-1v-1h-1v-1h-1v-1h-1zM5 3h1v1h-1v1h-1v-1h1z" /></svg>
+				<Glyph of="fuel" class="icon" />
 			</div>
 			<div v-if="f.boosters && hud.boost > 0" class="gauge">
 				<div class="box column thin">
@@ -65,7 +66,7 @@ watch(() => hud.sky, (now, was) => {
 				<div class="box column pips">
 					<i v-for="n in f.health" :key="n" :class="{ lost: f.health - n + 1 > hud.hull }" />
 				</div>
-				<svg class="icon" viewBox="0 0 8 9" shape-rendering="crispEdges"><path fill="#9fd8ff" d="M0 0h8v5h-1v2h-2v1h-2v-1h-2v-2h-1z" /><path fill="#3d8fd6" d="M1 1h6v4h-1v1h-1v1h-2v-1h-1v-1h-1z" /><path fill="#eaf6ff" d="M3 2h2v1h1v1h-1v1h-2v-1h-1v-1h1z" /></svg>
+				<Glyph of="hull" class="icon" />
 			</div>
 		</div>
 

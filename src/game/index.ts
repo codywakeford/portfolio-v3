@@ -62,7 +62,7 @@ export function Game() {
 		const apogee = r.body().apogee
 		const height = end.kind === 'stuck' ? 0 : pay(apogee)
 		const sky = r.taken()
-		const total = Math.round((height + sky) * (end.kind === 'crashed' ? 0.5 : 1))
+		const total = Math.round((height + sky) * (end.kind === 'crashed' ? 0.5 + r.figures().cover : 1))
 		const best = apogee > state.best
 		state.coins += total
 		if (best) state.best = apogee

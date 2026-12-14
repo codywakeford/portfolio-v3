@@ -1,5 +1,5 @@
 // A rocket as its parts: stages from the bottom up (a tank and an engine each), a pair of boosters,
-// fins, a nose, gadgets and the pad. A rocket's is its frame as its research fits it (fit.ts). Its
+// fins, a nose, the fuel its engines burn, gadgets (and what's built round the pad) and the pad. A rocket's is its frame as its research fits it (fit.ts). Its
 // places are named as the art's pieces are ('s0.tank', 's1.engine', 'nose', 'fins', 'boosters').
 import { part } from './parts'
 import { part as artPart, type Build } from '../world/art'
@@ -11,7 +11,8 @@ export type Ship = {
 	stages: ShipStage[]       // the bottom one first
 	boosters: string | null
 	fins: string | null
-	gadgets: string[]
+	fuel: string | null       // null: the sugar the junk rocket starts on
+	gadgets: string[]         // extras, and what's built round the pad
 	pad: string
 }
 

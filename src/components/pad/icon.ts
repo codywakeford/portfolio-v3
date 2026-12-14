@@ -6,66 +6,11 @@ import { build } from '../../game/ship'
 import { rocket } from '../../game/rockets'
 import { home } from '../../game/tree'
 import { drawRocket, height, pad, part as artPart, reach } from '../../world/art'
-import { C } from '../../world/art/palette'
-import { rgb } from '../../world/art/paint'
+import { SYMBOLS } from './symbols'
 
 export const SIZE = 26  // art pixels across
 const SUPER = 4
 const kept = new Map<string, string>()
-
-const SYMBOLS: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
-
-	magnet: ctx => {
-		ctx.strokeStyle = rgb(C.cap)
-		ctx.lineWidth = 2.4
-		ctx.beginPath()
-		ctx.arc(0, -5, 3.4, 0, Math.PI)
-		ctx.stroke()
-		ctx.fillStyle = rgb(C.aluminium)
-		ctx.fillRect(-4.6, -9.4, 2.4, 2.6)
-		ctx.fillRect(2.2, -9.4, 2.4, 2.6)
-	},
-	// staging: stages stacked with a gap where they part
-	decoupler: ctx => stages(ctx, 2),
-	'third-stage': ctx => stages(ctx, 3),
-	// a dish, and the arc of what it hears
-	radar: ctx => {
-		ctx.strokeStyle = rgb(C.aluminium)
-		ctx.lineWidth = 1.6
-		ctx.beginPath()
-		ctx.arc(-1, -3, 5, Math.PI * 0.75, Math.PI * 1.75)
-		ctx.stroke()
-		ctx.fillStyle = rgb(C.aluminium)
-		ctx.fillRect(-1.6, -3.6, 1.6, 4.6)
-		ctx.strokeStyle = rgb(C.accent)
-		ctx.lineWidth = 1.2
-		ctx.beginPath()
-		ctx.arc(-1, -3, 8.5, Math.PI * 1.55, Math.PI * 1.95)
-		ctx.stroke()
-	},
-	// a plate with its rivets
-	armour: ctx => {
-		ctx.fillStyle = rgb(C.aluminium)
-		ctx.fillRect(-4.6, -10, 9.2, 9.6)
-		ctx.fillStyle = rgb(C.cap)
-		for (const [x, y] of [[-3.4, -8.8], [2.2, -8.8], [-3.4, -2.6], [2.2, -2.6]]) ctx.fillRect(x, y, 1.2, 1.2)
-	},
-	shield: ctx => {
-		ctx.strokeStyle = rgb(C.accent)
-		ctx.lineWidth = 1.6
-		ctx.beginPath()
-		ctx.arc(0, -5, 4.2, 0, Math.PI * 2)
-		ctx.stroke()
-	},
-}
-
-function stages(ctx: CanvasRenderingContext2D, n: number) {
-	const h = 10 / n
-	for (let i = 0; i < n; i++) {
-		ctx.fillStyle = rgb(i === n - 1 ? C.accent : C.aluminium)
-		ctx.fillRect(-2.2, -(i + 1) * h + 0.5, 4.4, h - 1.1)
-	}
-}
 
 // a data URL, drawn once a part
 export function icon(id: string): string {

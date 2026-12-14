@@ -1,8 +1,8 @@
 // The ship a rocket flies with what's been researched: its frame, each piece swapped for the furthest
 // part of that slot owned in the rocket's own research, so buying a nose puts it on. Stages come from
 // the furthest rigging (each new one a copy of the top stage), and a researched tank or engine goes in
-// every stage. The pad and the gadgets are the player's, whatever they fly: the furthest pad owned
-// anywhere, and every gadget.
+// every stage. The pad, the fuel and the gadgets are the player's, whatever they fly: the furthest pad
+// and fuel owned anywhere, every gadget and everything built round the pad.
 import { PARTS, part, type Slot } from './parts'
 import { needs, rocket } from './rockets'
 import { TREE, depth, home } from './tree'
@@ -27,7 +27,8 @@ export function fit(id: string, owned: Owned): Ship {
 		stages: stages,
 		boosters: furthest('booster', mine) ?? frame.boosters,
 		fins: furthest('fins', mine) ?? frame.fins,
-		gadgets: PARTS.filter(p => p.slot === 'extra' && p.id in owned).map(p => p.id),
+		fuel: furthest('fuel', all) ?? frame.fuel,
+		gadgets: PARTS.filter(p => (p.slot === 'extra' || p.slot === 'site') && p.id in owned).map(p => p.id),
 		pad: furthest('pad', all) ?? frame.pad,
 	}
 }

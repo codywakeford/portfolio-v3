@@ -2,7 +2,7 @@
 // cost, which are closed by the rockets you chose), the rocket on the pad as its research fits it, and
 // what's being looked at in the tree, so the panels can show what it would change.
 import { computed, reactive, ref } from 'vue'
-import { LEVELS, part, upgradeCost } from './parts'
+import { LEVELS, at, part, upgradeCost } from './parts'
 import { build, refusal, type Ship } from './ship'
 import { figures, type Owned } from './figures'
 import { predict } from './predict'
@@ -27,6 +27,9 @@ export type Offer =
 
 export type Inspect = { kind: 'rocket', id: string } | { kind: 'part', id: string }
 
+// the two trees: the rocket's research, opened by clicking it, and the pad's, by clicking the pad
+export type Which = 'rocket' | 'pad'
+
 export type HangarState = { coins: number, owned: Owned, rockets: string[], rocket: string }
 
 // the tallest a rocket is drawn on the pad, in pixels: past it the whole world is drawn smaller
@@ -37,9 +40,9 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 	const state = opts.state
 	const tune = opts.tune
 	const ui = reactive({
-		open: false,                      // the tree is in the sky
+		open: null as Which | null,       // the tree in the sky
 		inspect: null as Inspect | null,  // under the pointer
-		pointing: false,                  // the pointer's on the rocket or its tower: all of it is traced
+		pointing: null as Which | null,   // the rocket or the pad under the pointer: all of it is traced
 	})
 	// dev only: a ship put on the pad as it is, until a rocket is chosen
 	const trial = ref<Ship | null>(null)
@@ -86,17 +89,24 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 		// closed first: a branch given up says so, whatever else is true of it
 		const taken = closer(id, state.rockets)
 		if (taken) return { kind: 'closed', by: taken.name }
-		if (isRocket(id) && !rocket(id).ship) return { kind: 'planned' }
+		if (isRocket(id) ? !rocket(id).ship : part(id).planned) return { kind: 'planned' }
 		const level = state.owned[id]
 		if (!isRocket(id) && level !== undefined) {
 			const p = part(id)
 			if (!p.step || level >= LEVELS) return { kind: 'max' }
-			const cost = upgradeCost(p, level)
+			const cost = price(upgradeCost(p, level))
 			return { kind: 'upgrade', level: level, cost: cost, afford: state.coins >= cost }
 		}
 		if (parent && !done(parent, state.owned, state.rockets)) return { kind: 'locked', needs: name(parent) }
-		const cost = isRocket(id) ? rocket(id).cost : part(id).cost
+		if (isRocket(id) && !(rocket(id).pad in state.owned)) return { kind: 'locked', needs: name(rocket(id).pad) }
+		const cost = price(isRocket(id) ? rocket(id).cost : part(id).cost)
 		return { kind: 'buy', cost: cost, afford: state.coins >= cost }
+	}
+
+	// what something costs, less the workshop's share
+	function price(cost: number) {
+		const level = state.owned.workshop
+		return level === undefined ? cost : Math.round(cost * (1 - (at(part('workshop'), level).discount ?? 0)))
 	}
 
 	// put a rocket you own on the pad
@@ -119,12 +129,12 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 		ppm: computed(() => Math.min(PPM, Math.floor(FIT / Math.max(1, height(now.value.build)) * 2) / 2)),
 		// how the world traces a piece of the pad rocket: the one whose part is under the pointer
 		mark: (socket: string): Mark => {
-			if (ui.pointing) return 'hover'
+			if (ui.pointing) return (socket === 'pad') === (ui.pointing === 'pad') ? 'hover' : null
 			const look = ui.inspect
 			return look?.kind === 'part' && sockets(now.value.ship, look.id).includes(socket) ? 'hover' : null
 		},
-		toggle() {
-			ui.open = !ui.open
+		toggle(which: Which) {
+			ui.open = ui.open === which ? null : which
 			ui.inspect = null
 		},
 		// a node clicked in the tree: a part bought or a level up; a rocket bought and put on the pad, or
@@ -148,9 +158,9 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 		},
 		// the hangar's state forgotten, for a launch
 		clear() {
-			ui.open = false
+			ui.open = null
 			ui.inspect = null
-			ui.pointing = false
+			ui.pointing = null
 		},
 	}
 }

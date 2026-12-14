@@ -22,7 +22,12 @@ export type Figures = {
 	magnet: number          // m
 	radar: number           // screens ahead things are warned of
 	stable: boolean         // finned: fins hold its line in the air, and cost less to fly
-	lean: number            // rad/s it topples to one side at its strongest
+	lean: number            // rad/s it topples to one side at its strongest, less what a gyro holds off
+	response: number        // × how quickly the nose answers: the computer
+	coins: number           // × what each coin in the sky pays
+	cover: number           // the share of a crash's lost pay given back
+	can: number             // × what a fuel can gives
+	scoop: number           // m fuel cans are pulled in from
 	rail: number            // m the pad's rail holds it straight
 	throttle: boolean       // some stage throttles
 	mass: number            // kg on the pad
@@ -44,6 +49,8 @@ export function figures(ship: Ship, owned: Owned, opts: { laws: Laws, feel: Feel
 	const nose = s(ship.nose)
 	const fins = ship.fins ? s(ship.fins) : null
 	const gadgets = ship.gadgets.map(s)
+	const fuel = ship.fuel ? s(ship.fuel) : null
+	const sum = (stat: 'fill' | 'coins' | 'cover' | 'can') => gadgets.reduce((a, g) => a + (g[stat] ?? 0), 0)
 	const pad = s(ship.pad)
 	const tanks = ship.stages.map(st => st.tank ? s(st.tank) : null)
 	const stages: Burn[] = ship.stages.map((st, i) => {
@@ -51,10 +58,10 @@ export function figures(ship: Ship, owned: Owned, opts: { laws: Laws, feel: Feel
 		const engine = st.engine ? s(st.engine) : null
 		return {
 			dry: ((tank?.mass ?? 0) + (engine?.mass ?? 0) + (i === 0 ? fins?.mass ?? 0 : 0)) * k.mass,
-			fuel: tank?.fuel ?? 0,
-			thrust: (engine?.thrust ?? 0) * k.thrust,
-			isp: engine?.isp ?? 0,
-			throttle: engine?.throttle ?? false,
+			fuel: (tank?.fuel ?? 0) * (1 + sum('fill')),
+			thrust: (engine?.thrust ?? 0) * (fuel?.burn ?? 1) * k.thrust,
+			isp: (engine?.isp ?? 0) * (fuel?.reach ?? 1),
+			throttle: (engine?.throttle ?? false) || (fuel?.throttle ?? false),
 			exhaust: engine?.exhaust ?? 'smoke',
 		}
 	})
@@ -73,7 +80,12 @@ export function figures(ship: Ship, owned: Owned, opts: { laws: Laws, feel: Feel
 		magnet: Math.max(0, ...gadgets.map(g => g.magnet ?? 0)),
 		radar: Math.max(WARN, ...gadgets.map(g => g.radar ?? 0)),
 		stable: fins !== null,
-		lean: (fins ? opts.laws.steady : opts.laws.lean) * k.lean * Math.PI / 180,
+		lean: (fins ? opts.laws.steady : opts.laws.lean) * k.lean * Math.PI / 180 * (1 - Math.min(1, Math.max(0, ...gadgets.map(g => g.steady ?? 0)))),
+		response: Math.max(1, ...gadgets.map(g => g.response ?? 1)),
+		coins: 1 + sum('coins'),
+		cover: Math.min(0.5, sum('cover')),
+		can: 1 + sum('can'),
+		scoop: Math.max(0, ...gadgets.map(g => g.scoop ?? 0)),
 		rail: pad.rail ?? 0,
 		throttle: stages.some(st => st.throttle),
 	}

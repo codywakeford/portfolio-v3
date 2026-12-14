@@ -49,27 +49,26 @@ const hub = computed(() => ({
 	y: (top.value + foot.value.y) / 2,
 	r: Math.max((foot.value.y - top.value) / 2, reach(hangar.now.value.build) * ppm.value) + CLEAR,
 }))
-// the rocket, and the pad's tower if it has one, as something to click
-const TOWER = 4   // m either side of the tower's beacon its lattice reaches
+// the rocket, as something to click for its research
 const body = computed(() => {
 	const w = reach(hangar.now.value.build) * ppm.value
-	const site = pad(art(hangar.now.value.ship.pad))
-	const ground = foot.value.y + site.deck * ppm.value
-	const tower = site.beacon
-		? { left: foot.value.x + (site.beacon.x - TOWER) * ppm.value, right: foot.value.x + (site.beacon.x + TOWER) * ppm.value, top: ground + site.beacon.y * ppm.value }
-		: null
-	const left = Math.min(foot.value.x - w, tower?.left ?? Infinity)
-	const right = Math.max(foot.value.x + w, tower?.right ?? -Infinity)
-	const high = Math.min(top.value, tower?.top ?? Infinity)
-	return { left: left, top: high, width: right - left, height: ground - high }
+	return { left: foot.value.x - w, top: top.value, width: w * 2, height: foot.value.y - top.value }
+})
+// and the pad, its tower and all, for the pad's tree: under the rocket, which is clicked first
+const site = computed(() => {
+	const here = pad(art(hangar.now.value.ship.pad))
+	const ground = foot.value.y + here.deck * ppm.value
+	const w = here.size.w * ppm.value
+	const h = here.size.h * ppm.value
+	return { left: foot.value.x - w / 2, top: ground - h, width: w, height: h }
 })
 
 // Esc, or a click on the open sky, closes the tree
 const close = () => {
-	hangar.ui.open = false
+	hangar.ui.open = null
 }
 // on a short screen the page pans up to show the whole tree, and back down to the pad when it closes;
-// panned, the page's words are veiled so the tree doesn't sit on them
+// panned, the page's words are veiled, lightly, so the tree reads over them without the scene going dark
 const panned = ref(false)
 const pan = (px: number) => {
 	if (px <= 0) return
@@ -158,12 +157,17 @@ onBeforeUnmount(() => {
 	<div ref="el" class="pad" @click="close">
 		<template v-if="size.h && game.phase.value === 'pad'">
 			<button
-				class="rocket" type="button" :class="{ open: hangar.ui.open }" aria-label="The advancement tree"
+				class="site" type="button" aria-label="The launch pad's tree"
+				:style="{ left: `${site.left}px`, top: `${site.top}px`, width: `${site.width}px`, height: `${site.height}px` }"
+				@click.stop="hangar.toggle('pad')" @mouseenter="hangar.ui.pointing = 'pad'" @mouseleave="hangar.ui.pointing = null"
+			/>
+			<button
+				class="rocket" type="button" aria-label="The rocket's research"
 				:style="{ left: `${body.left}px`, top: `${body.top}px`, width: `${body.width}px`, height: `${body.height}px` }"
-				@click.stop="hangar.toggle()" @mouseenter="hangar.ui.pointing = true" @mouseleave="hangar.ui.pointing = false"
+				@click.stop="hangar.toggle('rocket')" @mouseenter="hangar.ui.pointing = 'rocket'" @mouseleave="hangar.ui.pointing = null"
 			/>
 			<div v-if="hangar.ui.open && panned" class="veil" />
-			<Tree v-if="hangar.ui.open" :game="game" :x="hub.x" :y="hub.y" :hub="hub.r" :foot="foot.y" :roof="size.h - size.vh" :width="size.vw" :avoid="panels" @short="pan" />
+			<Tree v-if="hangar.ui.open" :key="hangar.ui.open" :game="game" :which="hangar.ui.open" :x="hub.x" :y="hub.y" :hub="hub.r" :foot="foot.y" :roof="size.h - size.vh" :width="size.vw" :avoid="panels" @short="pan" />
 		</template>
 		<Hud v-if="game.phase.value !== 'pad'" :game="game" @end="game.abandon()" />
 		<component :is="Tune" v-if="Tune" :game="game" />
@@ -198,8 +202,8 @@ onBeforeUnmount(() => {
 .dock > * { pointer-events: auto; }
 .side { display: grid; gap: 8px; pointer-events: none; }
 .side > * { pointer-events: auto; }
-.veil { position: fixed; inset: 0; background: rgba(3, 5, 10, 0.9); pointer-events: none; }
-.rocket { position: absolute; padding: 0; background: none; border: 0; cursor: pointer; }
+.veil { position: fixed; inset: 0; background: rgba(3, 5, 10, 0.25); pointer-events: none; }
+.rocket, .site { position: absolute; padding: 0; background: none; border: 0; cursor: pointer; }
 .narrow { display: none; }
 
 @media (max-width: 900px) {

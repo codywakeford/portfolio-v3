@@ -16,6 +16,7 @@ export function shipOf(build: Build, pad: string): Ship | null {
 		stages: stages.map(s => ({ tank: s.tank ?? null, engine: s.engine ?? null })),
 		boosters: boosters ?? null,
 		fins: fins ?? null,
+		fuel: null,
 		gadgets: [],
 		pad: pad,
 	}

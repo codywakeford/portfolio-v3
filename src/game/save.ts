@@ -6,10 +6,10 @@ import { PARTS, LEVELS } from './parts'
 import type { Owned } from './figures'
 import { isRocket, rocket } from './rockets'
 import { brought } from './fit'
-import { TREE, closer, home, node } from './tree'
+import { ROOTS, TREE, closer, home, node } from './tree'
 
 export const KEY = 'launch.save'
-const VERSION = 5
+const VERSION = 6
 
 // version 1 (sprints 5–6) to 2 (sprint 7): the junk tier was redrawn, so its parts were renamed;
 // the parachute went when flights stopped coming down (null); and the pad became a slot
@@ -17,12 +17,13 @@ const RENAMED: Record<string, string | null> = {
 	cardboard: 'barrel', pvc: 'drum', candy: 'holey-can', powder: 'bell', cap: 'bucket', plywood: 'planks', parachute: null,
 }
 
-export type Save = { version: 5, coins: number, best: number, owned: Owned, rockets: string[], rocket: string }
+export type Save = { version: 6, coins: number, best: number, owned: Owned, rockets: string[], rocket: string }
 
 const FIRST = 'junk'
 
+// the junk rocket, its parts, and the dirt pad the pad's tree grows from
 export function fresh(): Save {
-	return { version: VERSION, coins: 0, best: 0, owned: Object.fromEntries(brought(FIRST).map(p => [p, 0])), rockets: [FIRST], rocket: FIRST }
+	return { version: VERSION, coins: 0, best: 0, owned: Object.fromEntries([...brought(FIRST), ROOTS.pad].map(p => [p, 0])), rockets: [FIRST], rocket: FIRST }
 }
 
 export class SaveError extends Error {}
@@ -41,6 +42,7 @@ export function parse(text: string): Save {
 	if (d.version === 1) d = toTwo(d)
 	if (d.version === 2) d = toThree(d)
 	if (d.version === 3 || d.version === 4) d = toFive(d)
+	if (d.version === 5) d = toSix(d)
 	if (d.version !== VERSION) throw new SaveError(`version ${String(d.version)}, expected ${VERSION}`)
 	const count = (v: unknown, name: string) => {
 		if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new SaveError(`${name} isn't a count`)
@@ -53,6 +55,7 @@ export function parse(text: string): Save {
 		if (typeof level !== 'number' || level < 0 || level > LEVELS || !Number.isInteger(level)) throw new SaveError(`"${id}" is at level ${String(level)}`)
 		owned[id] = level
 	}
+	if (!(ROOTS.pad in owned)) throw new SaveError(`owns no "${ROOTS.pad}", the pad's tree's root`)
 	if (!Array.isArray(d.rockets) || !d.rockets.includes(FIRST)) throw new SaveError('the rockets are wrong')
 	const rockets: string[] = []
 	for (const id of d.rockets) {
@@ -113,19 +116,38 @@ function toFive(d: Record<string, unknown>): Record<string, unknown> {
 		for (const p of brought(n.id)) if (!(p in owned)) owned[p] = 0
 		rockets.push(n.id)
 	}
-	// every part under one it owns is owned, at the top of its levels, as buying it would have needed
+	const filled = fill(owned, [])
+	const flies = typeof d.rocket === 'string' && rockets.includes(d.rocket) ? d.rocket : FIRST
+	const lost = had.filter(id => typeof id === 'string' && !rockets.includes(id))
+	console.info(`Save: moved from version ${String(d.version)} to 5 (the research tree: ${rockets.length} rocket${rockets.length === 1 ? '' : 's'}, flying ${flies}, ${filled} part${filled === 1 ? '' : 's'} filled in under ones owned${lost.length ? `; gone from the tree: ${lost.join(', ')}` : ''})`)
+	const { ship: _, ...rest } = d
+	return { ...rest, version: 5, owned: owned, rockets: rockets, rocket: flies }
+}
+
+// a version 5 save in version 6's shape: the backyard grown to ten branches, and the pad a tree of its
+// own. What it owns is kept; the dirt pad is owned; and whatever now stands over parts it doesn't own,
+// a rocket moved up a branch (the Dart is found by fins now) or a part moved to another, has them filled
+// in at the top of their levels, as buying it would have needed
+function toSix(d: Record<string, unknown>): Record<string, unknown> {
+	const owned: Record<string, unknown> = typeof d.owned === 'object' && d.owned !== null ? { ...d.owned } : {}
+	if (!(ROOTS.pad in owned)) owned[ROOTS.pad] = 0
+	const rockets = Array.isArray(d.rockets) ? d.rockets.filter((id): id is string => typeof id === 'string' && isRocket(id)) : []
+	const filled = fill(owned, rockets)
+	console.info(`Save: moved from version 5 to 6 (ten branches and the pad's tree: ${filled} part${filled === 1 ? '' : 's'} filled in under ones owned)`)
+	return { ...d, version: 6, owned: owned }
+}
+
+// every part under one owned, or under an owned rocket, is owned at the top of its levels; how many
+// were filled in
+function fill(owned: Record<string, unknown>, rockets: string[]): number {
 	let filled = 0
 	for (const n of [...TREE].reverse()) {
-		if (isRocket(n.id) || !(n.id in owned)) continue
+		if (isRocket(n.id) ? !rockets.includes(n.id) : !(n.id in owned)) continue
 		for (let p = n.parent; p && !isRocket(p); p = node(p).parent) {
 			if (p in owned) continue
 			owned[p] = LEVELS
 			filled++
 		}
 	}
-	const flies = typeof d.rocket === 'string' && rockets.includes(d.rocket) ? d.rocket : FIRST
-	const lost = had.filter(id => typeof id === 'string' && !rockets.includes(id))
-	console.info(`Save: moved from version ${String(d.version)} to 5 (the research tree: ${rockets.length} rocket${rockets.length === 1 ? '' : 's'}, flying ${flies}, ${filled} part${filled === 1 ? '' : 's'} filled in under ones owned${lost.length ? `; gone from the tree: ${lost.join(', ')}` : ''})`)
-	const { ship: _, ...rest } = d
-	return { ...rest, version: 5, owned: owned, rockets: rockets, rocket: flies }
+	return filled
 }

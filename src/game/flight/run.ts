@@ -62,6 +62,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 
 	return {
 		body: () => body,
+		figures: () => f,
 		altitude: () => altitude(body, craft),
 		end: () => end,
 		taken: () => taken,
@@ -187,7 +188,8 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		}
 	}
 
-	// a pickup is caught near the rocket's whole length; a magnet draws coins in from its reach
+	// a pickup is caught near the rocket's whole length; a magnet draws coins in from its reach, and a
+	// scoop fuel cans
 	function collect(dt: number) {
 		const a = foot()
 		const { ax, ay } = axes(body)
@@ -201,10 +203,10 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 			if (d < REACH) {
 				pickups.take(p)
 				effects.sparkle(p.x, p.y)
-				if (p.kind === 'coin') taken += SKY_COIN
+				if (p.kind === 'coin') taken += Math.round(SKY_COIN * f.coins)
 				else refuel()
 			}
-			else if (p.kind === 'coin' && d < REACH + f.magnet) {
+			else if (d < REACH + (p.kind === 'coin' ? f.magnet : f.scoop)) {
 				const k = Math.min(1, PULL * dt / d)
 				p.x += (px - p.x) * k
 				p.y += (py - p.y) * k
@@ -245,7 +247,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 	function refuel() {
 		const stage = current(f, body.tanks)
 		if (!stage) return
-		body = { ...body, tanks: { ...body.tanks, fuel: Math.min(stage.fuel, body.tanks.fuel + stage.fuel * CAN) }, dry: 0 }
+		body = { ...body, tanks: { ...body.tanks, fuel: Math.min(stage.fuel, body.tanks.fuel + stage.fuel * CAN * f.can) }, dry: 0 }
 	}
 }
 
