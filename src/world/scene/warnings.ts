@@ -22,6 +22,8 @@ const BANG = [[0, -3], [0, -2], [0, -1], [0, 1]]
 type Sign = { x: number, y: number, color: Rgb, icon: 'danger' | 'coin' | 'fuel', reach: number }
 
 export function warnings(p: Picture, cam: Camera, view: FlightView, t: number) {
+	// with no radar on board nothing's warned of: what's coming arrives unannounced
+	if (view.radar <= 0) return
 	for (const s of signs(view, t)) arrow(p, cam, s)
 }
 

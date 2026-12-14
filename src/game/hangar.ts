@@ -8,7 +8,7 @@ import { build, refusal, type Ship } from './ship'
 import { figures, type Owned } from './figures'
 import { predict } from './predict'
 import { isRocket, rocket } from './rockets'
-import { closer, done, node } from './tree'
+import { closer, done, home, needs } from './tree'
 import { aboard, brought, choice, fit, type Fitted } from './fit'
 import { height, remaining } from '../world/art'
 import { PPM } from '../world/camera'
@@ -84,7 +84,6 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 	const name = (id: string) => isRocket(id) ? rocket(id).name : part(id).name
 
 	function offer(id: string): Offer {
-		const parent = node(id).parent
 		if (isRocket(id)) {
 			if (state.rocket === id) return { kind: 'flying' }
 			if (state.rockets.includes(id)) return { kind: 'owned' }
@@ -101,7 +100,8 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 			const cost = price(upgradeCost(p, level))
 			return { kind: 'upgrade', level: level, cost: cost, afford: state.coins >= cost, on: on }
 		}
-		if (parent && !done(parent, state.owned, state.rockets)) return { kind: 'locked', needs: name(parent) }
+		const missing = needs(id).find(n => !done(n, state.owned, state.rockets))
+		if (missing) return { kind: 'locked', needs: name(missing) }
 		if (isRocket(id) && !(rocket(id).pad in state.owned)) return { kind: 'locked', needs: name(rocket(id).pad) }
 		const cost = price(isRocket(id) ? rocket(id).cost : part(id).cost)
 		return { kind: 'buy', cost: cost, afford: state.coins >= cost }
@@ -113,9 +113,9 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 		return level === undefined ? cost : Math.round(cost * (1 - (at(part('workshop'), level).discount ?? 0)))
 	}
 
-	// what's fitted with a part of yours put on or taken off: picked for its choice (the pad rocket's own,
-	// or every rocket's), or switched on or off. Taken off, a choice is left with nothing picked: the
-	// frame's own
+	// what's fitted with a part of yours put on or taken off: picked for its choice (the rocket's own whose
+	// research it is, which needn't be the one on the pad, or every rocket's), or switched on or off.
+	// Taken off, a choice is left with nothing picked: the frame's own
 	function wearing(id: string, on: boolean): Fitted {
 		const f = state.fitted
 		const c = choice(part(id))
@@ -123,7 +123,9 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 		if (c.whose === 'switch') return { ...f, off: on ? f.off.filter(x => x !== id) : [...f.off.filter(x => x !== id), id] }
 		const pick = on ? id : null
 		if (c.whose === 'all') return { ...f, all: { ...f.all, [c.key]: pick } }
-		return { ...f, rockets: { ...f.rockets, [state.rocket]: { ...f.rockets[state.rocket], [c.key]: pick } } }
+		const whose = home(id)
+		if (!whose) throw new Error(`Hangar: "${id}" is a rocket's own piece, but in no rocket's research`)
+		return { ...f, rockets: { ...f.rockets, [whose.id]: { ...f.rockets[whose.id], [c.key]: pick } } }
 	}
 
 	// put a rocket you own on the pad

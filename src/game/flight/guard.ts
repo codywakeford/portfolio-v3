@@ -1,6 +1,6 @@
 // The rocket's defence in flight, the one fitted (fit.ts): what a knock costs it, and what it does
-// about what's in the sky. A deflector makes a knock that meets the nose head-on glance off for
-// nothing; a shield bubble takes knocks for it while it's up, then charges back; a turret fires at the
+// about what's in the sky. A front shield (the deflector) makes a knock that meets the nose head-on
+// glance off for nothing, always, and nothing from the side; a shield bubble takes knocks for it while it's up, then charges back; a turret fires at the
 // pointer while the button's held, knocking clear what it hits. Everything here is in the squeezed sky
 // the fliers are in (run.ts), so a shot meets them where they're drawn.
 import { FLIERS } from '../../world/levels/fliers'
@@ -14,6 +14,8 @@ const LIFE = 1.1        // s a shot flies before it's spent
 const SHOT_R = 1.6      // m: how near a flier a shot hits it
 const SHOT_PUSH = 30    // m/s a shot knocks what it hits along its way
 const RING = 48         // dots round the bubble
+const ARC = 1.15        // the front shield drawn this far out from the bubble's ring, so it sits over the nose
+const FLARE = 0.35      // s the front shield flares after something glances off it
 const BUBBLE = [0.55, 0.85, 1] as const
 const TRACER = [1, 0.9, 0.55] as const
 const TAIL = 4          // dots behind a shot's head
@@ -30,6 +32,7 @@ export function Guard(opts: { figures: Figures, sky: Sky, effects: ReturnType<ty
 	let ammo = f.turret?.ammo ?? 0
 	let cooldown = 0
 	let shots: { x: number, y: number, vx: number, vy: number, age: number }[] = []
+	let flare = 0
 
 	return {
 		// a step of the flight: the bubble charges, the turret fires if it's held and has shots, and the
@@ -43,6 +46,7 @@ export function Guard(opts: { figures: Figures, sky: Sky, effects: ReturnType<ty
 				}
 			}
 			cooldown = Math.max(0, cooldown - dt)
+			flare = Math.max(0, flare - dt)
 			if (f.turret && live && aim.firing && aim.at && ammo > 0 && cooldown === 0) fire(from, aim.at, f.turret.rate)
 			for (const s of shots) {
 				s.age += dt
@@ -67,12 +71,26 @@ export function Guard(opts: { figures: Figures, sky: Sky, effects: ReturnType<ty
 				return 'bubble'
 			}
 			const meets = Math.acos(Math.max(-1, Math.min(1, axis.x * toward.x + axis.y * toward.y)))
-			if (f.deflect > 0 && meets <= f.deflect) return 'glance'
+			if (f.deflect > 0 && meets <= f.deflect) {
+				flare = FLARE
+				return 'glance'
+			}
 			return 'hull'
 		},
-		// the bubble round the rocket's middle while it's up (fainter the fewer charges), and the shots
-		dots(at: { x: number, y: number }, r: number): Dot[] {
+		// the bubble round the rocket's middle while it's up (fainter the fewer charges), the front shield
+		// as an arc over the nose as wide as it holds (flaring as something glances off), and the shots.
+		// axis: the way the nose points
+		dots(at: { x: number, y: number }, r: number, axis: { x: number, y: number }): Dot[] {
 			const out: Dot[] = []
+			if (f.deflect > 0) {
+				const nose = Math.atan2(axis.y, axis.x)
+				const steps = Math.max(4, Math.round(RING * f.deflect / Math.PI))
+				const bright = 0.4 + 0.6 * flare / FLARE
+				for (let i = 0; i <= steps; i++) {
+					const a = nose - f.deflect + i / steps * f.deflect * 2
+					out.push({ x: at.x + Math.cos(a) * r * ARC, y: at.y + Math.sin(a) * r * ARC, size: flare > 0 ? 2 : 1, color: [...BUBBLE], alpha: bright })
+				}
+			}
 			if (f.bubble && charges > 0) {
 				const alpha = 0.25 + 0.4 * charges / f.bubble.charges
 				for (let i = 0; i < RING; i++) {

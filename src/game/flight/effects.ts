@@ -1,21 +1,16 @@
 // What a flight throws off, as dots: exhaust by what the engine burns, sparkles where a coin was caught,
 // the bits of whatever it hit, and the burst and debris of a crash. And the shake.
 import { Random } from '../../world/random'
-import type { Exhaust } from '../parts'
+import { EXHAUST } from '../exhaust'
+import type { Nozzle } from './plume'
 import type { Dot } from '../../world/play'
 import type { Rgb } from '../../world/picture'
 
 type Particle = { x: number, y: number, vx: number, vy: number, age: number, life: number, size: number, from: Rgb, to: Rgb, alpha: number, drag: number, fall: number }
 
-// each exhaust: its colours from hot to cold, how long a puff lasts, how fast it leaves, how many a second
-const EXHAUST: Record<Exhaust, { hot: Rgb, cold: Rgb, life: number, speed: number, rate: number, alpha: number }> = {
-	smoke: { hot: [1, 0.66, 0.3], cold: [0.32, 0.31, 0.32], life: 1.4, speed: 14, rate: 160, alpha: 0.85 },
-	flame: { hot: [1, 0.85, 0.5], cold: [0.85, 0.35, 0.12], life: 0.55, speed: 30, rate: 220, alpha: 0.95 },
-	clear: { hot: [0.85, 0.92, 1], cold: [0.4, 0.5, 0.95], life: 0.4, speed: 40, rate: 200, alpha: 0.7 },
-}
+// a spark, of an exhaust that throws them: bright, lasting longer, slowing less and falling
+const SPARK: { from: Rgb, to: Rgb, life: number, drag: number, fall: number } = { from: [1, 0.95, 0.6], to: [1, 0.45, 0.1], life: 1.6, drag: 1.2, fall: 6 }
 const ROOM = 4000
-
-export type Nozzle = { x: number, y: number, angle: number, vx: number, vy: number, power: number, exhaust: Exhaust }
 
 export function Effects(opts: { seed: number }) {
 	const random = Random(opts.seed)
@@ -89,11 +84,13 @@ export function Effects(opts: { seed: number }) {
 					owed[i] -= 1
 					const v = look.speed * random.range(0.7, 1.2)
 					const spread = random.range(-0.25, 0.25)
-					add({
+					const at = {
 						x: nozzle.x + random.range(-0.6, 0.6), y: nozzle.y,
 						vx: nozzle.vx * 0.3 + (dx + dy * spread) * v, vy: nozzle.vy * 0.3 + (dy - dx * spread) * v,
-						life: look.life * random.range(0.6, 1.2), size: random.next() < 0.25 ? 2 : 1, from: look.hot, to: look.cold, alpha: look.alpha, drag: 2.5, fall: 0,
-					})
+					}
+					const life = look.life * random.range(0.6, 1.2)
+					if (random.next() < look.sparks) add({ ...at, life: life * SPARK.life, size: 1, from: SPARK.from, to: SPARK.to, alpha: 1, drag: SPARK.drag, fall: SPARK.fall })
+					else add({ ...at, life: life, size: random.next() < 0.25 ? 2 : 1, from: look.hot, to: look.cold, alpha: look.alpha, drag: 2.5, fall: 0 })
 				}
 			})
 			for (const p of list) {

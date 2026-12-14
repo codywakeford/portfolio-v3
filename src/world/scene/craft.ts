@@ -1,12 +1,12 @@
 // The flight over the land: the best-height line, coins, what flies in the way (and, for what's still
 // off screen, a blinking mark at the edge it'll come in from), the rocket turned to its heading (baked
 // a sprite per step of heading that moves its nose one art pixel: finer can't show, and it stays
-// pixel art), and every dot it throws off.
+// pixel art), its flames, every dot and puff it throws off, and the light of what burns.
 import { drawRocket, height, reach, type Build } from '../art'
 import { coin, fuel } from '../art/pickups'
 import type { Camera } from '../camera'
 import type { Picture, Rgb } from '../picture'
-import { puffed } from './clouds'
+import { flame, puff } from './fire'
 import { squeeze } from '../squeeze'
 import { FLIERS as ART } from '../art/hazards'
 import { FLIERS, LARGER } from '../levels/fliers'
@@ -49,14 +49,17 @@ export function Craft() {
 			for (const f of view.fliers) flier(p, cam, f)
 
 			for (const d of view.drops) turned(p, cam, d.build, d.x, d.y, d.angle)
+			// the flames from under the nozzles, so the bells sit over them
+			for (const f of view.flames) flame(p, cam, f, t)
 			if (!view.gone && !view.blink) turned(p, cam, view.build, view.x, view.y, view.angle, view.roll)
 
 			for (const d of view.dots) p.dot(cam.x(d.x), cam.y(d.y), d.size, d.color, d.alpha)
-			// the billows over the rocket's foot
+			// the billows over the rocket's foot, a blast's fire and smoke
 			for (const b of view.puffs) {
 				const r = b.r * m
-				p.sprite(`puff:${b.r}:${b.thick}:${b.hot}:${m}`, { w: r * 2 + 4, h: r * 2 + 4, x: r + 2, y: r + 2 }, ctx => puff(ctx, r, b.thick, b.hot), cam.x(b.x), cam.y(b.y))
+				p.sprite(`puff:${b.r}:${b.thick}:${b.heat}:${b.smoke}:${b.fire}:${m}`, { w: r * 2 + 4, h: r * 2 + 4, x: r + 2, y: r + 2, soft: true }, ctx => puff(ctx, r, b), cam.x(b.x), cam.y(b.y))
 			}
+			for (const f of view.flashes) p.glow(cam.x(f.x), cam.y(f.y), f.r * m, f.color, f.alpha)
 		},
 	}
 }
@@ -93,19 +96,4 @@ function flier(p: Picture, cam: Camera, f: FlightView['fliers'][number]) {
 		ctx.scale(m * f.dir, m)
 		ART[f.id](ctx, f.frame)
 	}, cam.x(f.x), cam.y(f.y))
-}
-
-// what's off screen and on its way: a mark at the edge it'll come in from, in its light's colour,
-// blinking quicker the faster its kind flies, from as far as the rocket's radar reaches. Above the
-// rocket only: what's below is behind it
-const SMOKE_LIT: Rgb = [0.86, 0.88, 0.95]
-const SMOKE_MID: Rgb = [0.56, 0.59, 0.7]
-const SMOKE_SHADE: Rgb = [0.3, 0.32, 0.42]
-const SMOKE_HOT: Rgb = [1, 0.62, 0.28]
-
-// a puff of smoke, r pixels round, layered like the clouds; while the flame's on it its underside
-// glows. Thinner puffs are drawn fainter, which the bake turns into a dither
-function puff(ctx: CanvasRenderingContext2D, r: number, thick: number, hot: boolean) {
-	ctx.globalAlpha = thick / 4
-	puffed(ctx, [{ x: 0, y: 0, r: r }], hot ? SMOKE_HOT : SMOKE_SHADE, SMOKE_MID, SMOKE_LIT)
 }

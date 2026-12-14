@@ -155,7 +155,7 @@ export function Game() {
 			pointer.down = false
 			flights++
 			ended = 0
-			run.value = Run({ figures: now.figures, build: now.build, deck: pad(art(now.ship.pad)).deck, seed: flights * 977 + Math.floor(state.best), level: LEVEL, tune: tune.now })
+			run.value = Run({ figures: now.figures, build: now.build, deck: pad(art(now.ship.pad)).deck, thrown: pad(art(now.ship.pad)).thrown, seed: flights * 977 + Math.floor(state.best), level: LEVEL, tune: tune.now })
 			phase.value = 'flight'
 		},
 		// back to the pad, ready for Space

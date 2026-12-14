@@ -2,6 +2,7 @@
 // stands there, at x = 0), draws everything of it that stands still, and has a beacon if it's tall
 // enough to need one; the beacon blinks, so it's drawn apart.
 import { C } from './palette'
+import type { Rgb } from '../picture'
 import { ball, cylinder, flat, light, line, rgb } from './paint'
 
 export type Pad = {
@@ -9,17 +10,18 @@ export type Pad = {
 	deck: number                         // m: the rocket's foot stands this high
 	size: { w: number, h: number }       // m: what to fit when it's shown alone, centred on x = 0
 	beacon: { x: number, y: number } | null
+	thrown: Rgb                          // what a launch throws up off it: dust, or the steam off its water
 	draw: (ctx: CanvasRenderingContext2D) => void
 }
 
 const TOWER = { x: -14, h: 72 }
 
 export const pads: Pad[] = [
-	{ id: 'dirt', deck: 1, size: { w: 34, h: 8 }, beacon: null, draw: dirt },
-	{ id: 'timber', deck: 3, size: { w: 30, h: 12 }, beacon: null, draw: timber },
-	{ id: 'concrete', deck: 5, size: { w: 90, h: 24 }, beacon: null, draw: ctx => concrete(ctx) },
+	{ id: 'dirt', deck: 1, size: { w: 34, h: 8 }, beacon: null, thrown: [0.56, 0.46, 0.38], draw: dirt },
+	{ id: 'timber', deck: 3, size: { w: 30, h: 12 }, beacon: null, thrown: [0.62, 0.56, 0.5], draw: timber },
+	{ id: 'concrete', deck: 5, size: { w: 90, h: 24 }, beacon: null, thrown: [0.9, 0.9, 0.94], draw: ctx => concrete(ctx) },
 	{
-		id: 'tower', deck: 5, size: { w: 90, h: 88 }, beacon: { x: TOWER.x, y: -(5 + TOWER.h + 9) },
+		id: 'tower', deck: 5, size: { w: 90, h: 88 }, beacon: { x: TOWER.x, y: -(5 + TOWER.h + 9) }, thrown: [0.94, 0.94, 0.97],
 		draw: ctx => {
 			concrete(ctx)
 			tower(ctx, TOWER.x, -5)

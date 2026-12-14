@@ -110,6 +110,11 @@ const links = computed(() => spots.value.map(s => {
 		: at(s.parent)
 	return { id: s.id, d: curve(from, s), kind: hangar.offer(s.id).kind, seen: seen(s.id), lit: lit.value.has(s.id) }
 }))
+// what else a node needs, beyond what it grows from: a second line in, from that node, lit with it;
+// once the node's known at all, so the fog isn't crossed by lines to what can't be seen yet
+const joins = computed(() => spots.value.filter(s => seen(s.id) !== 'fog').flatMap(s => node(s.id).also
+	.filter(a => spots.value.some(o => o.id === a))
+	.map(a => ({ key: `${a}>${s.id}`, id: s.id, d: curve(at(a), s), kind: hangar.offer(s.id).kind, seen: seen(s.id), lit: hovered.value === s.id }))))
 // a rocket that's one of a choice: a diamond on the line just under it
 const choices = computed(() => spots.value
 	.filter(s => s.rocket && rivals(s.id).length > 0)
@@ -145,6 +150,10 @@ function leave() {
 					v-for="l in links" :key="l.id" :d="l.d" fill="none"
 					:stroke="color(l.id)" :class="[l.kind, l.seen, { lit: l.lit }]"
 				/>
+				<path
+					v-for="j in joins" :key="j.key" :d="j.d" fill="none"
+					:stroke="color(j.id)" :class="['join', j.kind, j.seen, { lit: j.lit }]"
+				/>
 				<rect
 					v-for="c in choices" :key="c.id" class="choice" width="9" height="9"
 					:x="c.x - 4.5" :y="c.y - 4.5" :transform="`rotate(45 ${c.x} ${c.y})`"
@@ -174,6 +183,7 @@ path { stroke-width: 1.5; opacity: 0.38; transition: opacity 0.12s, stroke-width
 path.dim { stroke-dasharray: 3 5; opacity: 0.22; }
 path.fog { stroke-dasharray: 2 6; opacity: 0.12; }
 path.closed { stroke: var(--ink-mute); }
+path.join { stroke-dasharray: 6 3; }
 path.lit { stroke-width: 2.5; opacity: 1; stroke-dasharray: none; }
 .choice { fill: #0b0f18; stroke: var(--ink-soft); stroke-width: 1.5; }
 .fan { position: absolute; inset: 0; }

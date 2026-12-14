@@ -1,13 +1,16 @@
 // One flight, from ignition until it ends: the rocket's body stepped at a fixed rate, the pickups in
 // the sky and what it catches, what flies in the way and what hitting it costs (less what its defence
-// spares it, guard.ts), the exhaust and the
-// wreck as dots, what it sheds falling away, and the camera's shake. Once the last tank's dry and the
+// spares it, guard.ts), the flames and what they throw up, the wreck (blast.ts), what it sheds falling
+// away, and the camera's shake. Once the last tank's dry and the
 // second's up it ends, but the rocket coasts on under the result. The body flies in real metres; what
 // it meets, and where it's drawn, is the squeezed sky (world/squeeze): the run keeps where the rocket
 // is in it, moving as the body does, squeezed by the height it's at.
 import type { Tuning } from '../tune'
 import { altitude, launch, length, step, type Body, type Craft, type End, type Input } from './physics'
-import { Effects, type Nozzle } from './effects'
+import { Effects } from './effects'
+import { Plume, type Nozzle } from './plume'
+import { Blast } from './blast'
+import type { Rgb } from '../../world/picture'
 import { Pickups } from './pickups'
 import { Billows } from './billows'
 import { Drops } from './drops'
@@ -34,15 +37,16 @@ export const SKY_COIN = 2
 
 const STILL: Input = { up: false, down: false, left: false, right: false }
 
-// deck: m the pad stands the rocket up
+// deck: m the pad stands the rocket up; thrown: what a launch throws up off it, dust or steam
 // tune: the laws it flies under and how busy the sky is, read live so a dev change is felt mid-flight
-export function Run(opts: { figures: Figures, build: Build, deck: number, seed: number, level: Level, tune: Tuning }) {
+export function Run(opts: { figures: Figures, build: Build, deck: number, thrown: Rgb, seed: number, level: Level, tune: Tuning }) {
 	const f = opts.figures
 	const lengths = opts.build.stages.map((_, i) => height(remaining(opts.build, i, false)))
 	// where the boosters sit: either side of the axis, their feet level with the rocket's
 	const booster = layout(opts.build).find(p => p.slot === 'booster') ?? null
 	const effects = Effects({ seed: opts.seed })
-	const billows = Billows({ seed: opts.seed, deck: opts.deck })
+	const billows = Billows({ seed: opts.seed, deck: opts.deck, thrown: opts.thrown })
+	const blast = Blast({ seed: opts.seed })
 	const drops = Drops({ seed: opts.seed, landed: (x, water) => effects.splash(x, water) })
 	const pickups = Pickups({ seed: opts.seed, deck: opts.deck, busy: opts.tune.sky })
 	const sky = Sky({ level: opts.level, seed: opts.seed, busy: opts.tune.sky })
@@ -66,8 +70,11 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 	// how far dashing has moved it, in the drawn sky: the body never moves for it
 	let dashed = { x: 0, y: 0 }
 	let along = 0
+	// what was burning at the last step
+	let burning: Nozzle[] = []
 	effects.ignite()
-	billows.ignite()
+	const first = lit()[0]
+	if (first) billows.ignite(Plume.source(first))
 
 	return {
 		body: () => body,
@@ -76,7 +83,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		end: () => end,
 		taken: () => taken,
 		hull: () => hull,
-		settled: () => end !== null && effects.calm(),
+		settled: () => end !== null && effects.calm() && blast.calm(),
 		guard: () => guard.state(),
 		jets: () => dash.state(),
 		// Q or E: a dash to that side, if the jets have one and it's still flying
@@ -100,19 +107,24 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 					follow(was)
 					if (!end && next.end) {
 						end = next.end
-						if (end.kind === 'crashed') effects.burst(foot().x, foot().y, length(body, craft))
+						if (end.kind === 'crashed') {
+							effects.burst(foot().x, foot().y, length(body, craft))
+							blast.flash(foot().x, foot().y, length(body, craft))
+						}
 					}
 					if (!end) collect(DT)
 				}
 				const v = speed()
 				const nozzles = end ? [] : lit()
+				burning = nozzles
 				sky.step(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y, alt: foot().y, burning: nozzles.length > 0 }, sight)
 				guard.step(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y }, aim, !end)
 				grace = Math.max(0, grace - DT)
 				if (!end && body.left && grace === 0 && !dash.safe()) dodge()
-				billows.step(DT, nozzles.length ? foot() : null)
+				billows.step(DT, nozzles.length ? Plume.source(nozzles[0]) : null)
 				effects.step(DT, nozzles)
-				drops.step(DT)
+				blast.step(DT)
+				for (const p of drops.step(DT)) blast.trail(p.x, p.y + opts.deck)
 			}
 		},
 		view(): FlightView {
@@ -128,13 +140,15 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 				radar: f.radar,
 				fliers: sky.list().map(s => ({ id: s.id, x: s.x, y: s.y, dir: s.dir, frame: Math.floor((s.t + s.phase) * FLIERS[s.id].fps) % FLIERS[s.id].frames, struck: s.struck })),
 				pickups: pickups.live(),
-				dots: [...effects.dots(), ...(end?.kind === 'crashed' ? [] : guard.dots(seen, length(body, craft) / 2 + 1.5))],
-				puffs: billows.puffs(),
+				dots: [...effects.dots(), ...blast.dots(), ...(end?.kind === 'crashed' ? [] : guard.dots(seen, length(body, craft) / 2 + 1.5, { x: axes(body).ax, y: axes(body).ay }))],
+				puffs: [...billows.puffs(), ...blast.puffs()],
+				flames: Plume.flames(burning),
+				flashes: [...Plume.flashes(burning, opts.deck), ...blast.flashes()],
 				drops: drops.view().map(d => ({ ...d, y: d.y + opts.deck })),
 			}
 		},
 		focus(): Focus {
-			return { x: seen.x, y: seen.y, shake: effects.shake() }
+			return { x: seen.x, y: seen.y, shake: Math.max(effects.shake(), blast.shake()) }
 		},
 	}
 
@@ -176,16 +190,17 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		const v = speed()
 		const base = { angle: body.angle + body.gimbal, vx: v.x, vy: v.y }
 		const stage = current(f, body.tanks)
-		if (stage && body.tanks.fuel > 0) out.push({ ...at, ...base, power: stage.throttle ? body.throttle : 1, exhaust: stage.exhaust })
+		const d = opts.build.stages[body.tanks.stage]?.d ?? 0
+		if (stage && body.tanks.fuel > 0) out.push({ ...at, ...base, d: d, engines: stage.engines, thrust: stage.thrust, power: stage.throttle ? body.throttle : 1, exhaust: stage.exhaust })
 		// a dash puffs gas from the side it pushes away from
 		const puff = dash.puffing()
 		if (puff) {
 			const { rx, ry } = axes(body)
-			out.push({ x: seen.x - rx * puff * girth, y: seen.y - ry * puff * girth, vx: v.x, vy: v.y, angle: body.angle + puff * Math.PI / 2, power: 1, exhaust: 'clear' })
+			out.push({ x: seen.x - rx * puff * girth, y: seen.y - ry * puff * girth, vx: v.x, vy: v.y, angle: body.angle + puff * Math.PI / 2, d: 1, engines: 1, thrust: 0, power: 1, exhaust: 'gas' })
 		}
 		if (booster && f.boosters && body.tanks.strapped && body.tanks.boost > 0) {
 			const { rx, ry } = axes(body)
-			for (const side of [-1, 1]) out.push({ x: at.x + rx * side * Math.abs(booster.x), y: at.y + ry * side * Math.abs(booster.x), ...base, angle: body.angle, power: 1, exhaust: f.boosters.exhaust })
+			for (const side of [-1, 1]) out.push({ x: at.x + rx * side * Math.abs(booster.x), y: at.y + ry * side * Math.abs(booster.x), ...base, angle: body.angle, d: booster.w, engines: 1, thrust: f.boosters.thrust / 2, power: 1, exhaust: f.boosters.exhaust })
 		}
 		return out
 	}
@@ -274,9 +289,8 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		grace = GRACE
 		if (hull > 0) return
 		end = { kind: 'crashed', speed: Math.hypot(body.vx, body.vy), by: k.name }
-		effects.burst(middle.x, middle.y - length(body, craft) / 2, length(body, craft))
-		const v = speed()
-		drops.add(remaining(opts.build, body.tanks.stage, body.tanks.strapped), seen.x, seen.y - opts.deck, body.angle, v.x, v.y, 1)
+		const flung = blast.go({ x: seen.x, y: seen.y, angle: body.angle }, speed(), length(body, craft), remaining(opts.build, body.tanks.stage, body.tanks.strapped))
+		for (const f of flung) drops.fling(f.build, { ...f.at, y: f.at.y - opts.deck }, f.v)
 	}
 
 	// a fuel can tops up the stage that's burning, or the last one if it's dry

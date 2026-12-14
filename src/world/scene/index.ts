@@ -11,14 +11,15 @@ import { Site } from './site'
 import { waterline } from './lake'
 import { pad } from '../art'
 import type { Level } from '../levels'
+import type { Theme } from '../themes'
 import type { Camera } from '../camera'
 import type { Picture } from '../picture'
 import type { Play } from '../play'
 
-export function Scene(opts: { level: Level, play: Play }) {
-	const sky = Sky({ level: opts.level })
-	const land = Land({ level: opts.level })
-	const clouds = Clouds({ seed: opts.level.seed })
+export function Scene(opts: { level: Level, theme: Theme, play: Play }) {
+	const sky = Sky({ level: opts.level, theme: opts.theme })
+	const land = Land({ level: opts.level, theme: opts.theme })
+	const clouds = Clouds({ seed: opts.level.seed, theme: opts.theme })
 	const site = Site({ play: opts.play })
 	const craft = Craft()
 	return {
@@ -26,8 +27,8 @@ export function Scene(opts: { level: Level, play: Play }) {
 		land: land,
 		draw(p: Picture, cam: Camera, t: number) {
 			sky.draw(p, cam, t)
-			land.back(p, cam, t)
 			clouds.banks(p, cam)
+			land.back(p, cam, t)
 			clouds.sky(p, cam, false)
 			craft.best(p, cam, opts.play.best(), pad(opts.play.pad()).deck)
 			land.front(p, cam, t)
@@ -36,6 +37,7 @@ export function Scene(opts: { level: Level, play: Play }) {
 			const flight = opts.play.flight()
 			if (flight) craft.draw(p, cam, flight, t)
 			p.mirror(null)
+			land.fore(p, cam, t)
 			// clouds in front only while something's flying: over the page they'd cover the words
 			if (flight) clouds.sky(p, cam, true)
 			if (flight) warnings(p, cam, flight, t)

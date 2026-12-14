@@ -5,9 +5,10 @@ import type { Atlas } from './atlas'
 import type { Program } from './gl'
 import { texture } from './gl'
 
-// the art to bake, in CSS pixels: its size, and where its anchor sits from the top left; and a ring
-// traced round it, if it's hovered or chosen (its key must say so)
-export type Box = { w: number, h: number, x: number, y: number, ring?: [number, number, number] }
+// the art to bake, in CSS pixels: its size, and where its anchor sits from the top left; a ring traced
+// round it, if it's hovered or chosen (its key must say so); and soft, for what has no hard edge
+// (cloud, mist, smoke): no darker rim
+export type Box = { w: number, h: number, x: number, y: number, ring?: [number, number, number], soft?: boolean }
 export type Draw = (ctx: CanvasRenderingContext2D) => void
 
 export type Sprite = {
@@ -18,7 +19,7 @@ export type Sprite = {
 	ay: number
 }
 
-export type Bake = { pixel: number, levels: number, dither: number, outline: number }
+export type Bake = { pixel: number, levels: number, dither: number, outline: number, shade: [number, number, number], key: [number, number, number] }
 
 const SUPER = 4  // texels an art pixel is drawn at, before BAKE averages them
 const PAD = 2    // empty art pixels round every sprite, so its rim has room
@@ -38,7 +39,7 @@ export function Sprites(opts: { gl: WebGL2RenderingContext, atlas: Atlas, pass: 
 		baked: () => count,
 		held: () => kept.size,
 		get(key: string, box: Box, draw: Draw): Sprite {
-			const look = `${opts.look.pixel}:${opts.look.levels}:${opts.look.dither}:${opts.look.outline}`
+			const look = `${opts.look.pixel}:${opts.look.levels}:${opts.look.dither}:${opts.look.outline}:${opts.look.shade}:${opts.look.key}`
 			if (look !== baked) {
 				baked = look
 				clear()
@@ -99,7 +100,9 @@ export function Sprites(opts: { gl: WebGL2RenderingContext, atlas: Atlas, pass: 
 		gl.uniform1f(pass.u('uLod'), Math.log2(SUPER) - 0.5)
 		gl.uniform1f(pass.u('uLevels'), opts.look.levels)
 		gl.uniform1f(pass.u('uDither'), opts.look.dither)
-		gl.uniform1f(pass.u('uOutline'), opts.look.outline)
+		gl.uniform1f(pass.u('uOutline'), box.soft ? 0 : opts.look.outline)
+		gl.uniform3f(pass.u('uShade'), ...opts.look.shade)
+		gl.uniform3f(pass.u('uKey'), ...opts.look.key)
 		const ring = box.ring ?? [0, 0, 0]
 		gl.uniform4f(pass.u('uRing'), ring[0], ring[1], ring[2], box.ring ? 1 : 0)
 		gl.drawArrays(gl.TRIANGLES, 0, 3)

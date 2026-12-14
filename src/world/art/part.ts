@@ -2,7 +2,7 @@
 // diameter, and the few shapes several of them share.
 
 export type Slot = 'nose' | 'tank' | 'engine' | 'fins' | 'booster'
-export type Family = 'structure' | 'solid' | 'kerosene' | 'hydrolox' | 'air' | 'nuclear' | 'ion'
+export type Family = 'structure' | 'solid' | 'kerosene' | 'hydrolox' | 'air' | 'nuclear' | 'ion' | 'fusion' | 'antimatter'
 
 export type Part = {
 	id: string

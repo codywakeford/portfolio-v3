@@ -6,6 +6,7 @@ import { C } from './palette'
 import { band, light, rgb } from './paint'
 import { part } from './rocket'
 import type { Family, Slot } from './part'
+import type { Rgb } from '../levels'
 
 export type Stage = { tank: string | null, engine: string | null, d: number }
 
@@ -141,11 +142,25 @@ function fins(ctx: CanvasRenderingContext2D, p: Piece, t: number, roll: number) 
 	}
 }
 
+// the flame under a lit engine, by how it works: how long, its colour, how wide its glow
+const PLUME: Record<Family, { long: number, color: Rgb, glow: number }> = {
+	structure: { long: 18, color: C.flame, glow: 0.9 },
+	solid: { long: 18, color: C.flame, glow: 0.9 },
+	kerosene: { long: 18, color: C.flame, glow: 0.9 },
+	air: { long: 18, color: C.flame, glow: 0.9 },
+	hydrolox: { long: 22, color: C.core, glow: 0.9 },
+	nuclear: { long: 22, color: C.core, glow: 0.7 },
+	ion: { long: 6, color: C.ion, glow: 0.5 },
+	fusion: { long: 26, color: [0.85, 0.45, 1], glow: 1 },
+	antimatter: { long: 30, color: [0.55, 0.9, 1], glow: 1.2 },
+}
+
 // the exhaust, by how the engine burns: smoky solid, clean hydrogen, a blue ion wisp
 export function plume(ctx: CanvasRenderingContext2D, family: Family, d: number, t: number, burn: number) {
 	const flicker = 1 + 0.08 * Math.sin(t * 31) + 0.05 * Math.sin(t * 17)
-	const long = (family === 'ion' ? 6 : family === 'hydrolox' ? 22 : 18) * burn * flicker
-	const color = family === 'ion' ? C.ion : family === 'hydrolox' ? C.core : C.flame
+	const look = PLUME[family]
+	const long = look.long * burn * flicker
+	const color = look.color
 	const g = ctx.createLinearGradient(0, 0, 0, long)
 	g.addColorStop(0, rgb(C.core, 1.4))
 	g.addColorStop(0.25, rgb(color, 1.1, 0.95))
@@ -156,7 +171,7 @@ export function plume(ctx: CanvasRenderingContext2D, family: Family, d: number, 
 	ctx.quadraticCurveTo(-d * 0.55, long * 0.4, 0, long)
 	ctx.quadraticCurveTo(d * 0.55, long * 0.4, d * 0.3, 0)
 	ctx.fill()
-	light(ctx, 0, d * 0.3, d * (family === 'ion' ? 0.5 : 0.9), color, 0.6 * burn)
+	light(ctx, 0, d * 0.3, d * look.glow, color, 0.6 * burn)
 }
 
 // a build to show off in the catalogue: every stage at one width

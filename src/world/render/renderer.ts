@@ -9,21 +9,26 @@ import { Sprites } from './sprites'
 import { GpuTimer } from './timer'
 import { BAKE, QUADS, SKY } from './shaders'
 import { program } from './gl'
-import type { Picture, SkyLook } from '../picture'
+import type { Picture, Rgb, SkyLook } from '../picture'
+import { THEME } from '../themes'
 
 export type Look = {
 	pixel: number      // CSS pixels an art pixel
 	levels: number     // shading bands
 	dither: number     // how much bands dither into each other
 	outline: number    // how much darker a shape's rim is
+	shade: Rgb         // what shadows lean to (the theme's)
+	key: Rgb           // and lights
 	night: [number, number, number]  // behind everything, where there's no sky
 }
 
-export const LOOK: Look = { pixel: 2, levels: 13, dither: 0.5, outline: 0.5, night: [0.012, 0.016, 0.026] }
+// the game's look: one object, which the dev pages' dials change in place, so the game shows it too
+export const LOOK: Look = { pixel: 2, levels: 13, dither: 0.5, outline: 0.5, shade: [...THEME.light.shade], key: [...THEME.light.key], night: [0.012, 0.016, 0.026] }
 
 export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: boolean, atlas?: number }) {
 	const ratio = Math.min(window.devicePixelRatio || 1, 2)
-	const look = { ...(opts.look ?? LOOK) }
+	// given a look, a renderer keeps its own copy (the dev pages' tiles); otherwise it's the game's
+	const look = opts.look ? { ...opts.look } : LOOK
 	// keep: the drawing survives the frame, so it can be copied out (the dev pages' tiles)
 	const context = opts.canvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: true, preserveDrawingBuffer: opts.keep ?? false })
 	if (!context) throw new Error('Renderer: this browser has no WebGL2')
@@ -56,6 +61,17 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 		dot(x, y, size, color, alpha = 1) {
 			const px = look.pixel
 			quad([Math.round(x / px) * px, Math.round(y / px) * px, size * px, size * px], white, [color[0], color[1], color[2], alpha])
+		},
+		rect(x, y, w, h, color) {
+			const px = look.pixel
+			const top = Math.round(y / px) * px
+			batch.push([Math.round(x / px) * px, top, Math.round(w / px) * px, Math.round((y + h) / px) * px - top], white, [color[0], color[1], color[2], 1])
+		},
+		glow(x, y, r, color, alpha = 1) {
+			const tint: [number, number, number, number] = [color[0], color[1], color[2], alpha]
+			batch.push([x - r, y - r, r * 2, r * 2], white, tint, [2, x, y, r])
+			// in the water, dimmer, under its light's reflection
+			if (mirror !== null) under.push([x - r, 2 * mirror - y - r, r * 2, r * 2], white, [color[0], color[1], color[2], alpha * 0.5], [2, x, 2 * mirror - y, r])
 		},
 	}
 
@@ -98,6 +114,8 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 			gl.uniform2f(quadPass.u('uView'), view.w, view.h)
 			gl.uniform1f(quadPass.u('uPixel'), look.pixel)
 			gl.uniform1f(quadPass.u('uTime'), time)
+			gl.uniform3f(quadPass.u('uWaterTint'), ...(sky?.water?.tint ?? [0.5, 0.5, 0.7]))
+			gl.uniform3f(quadPass.u('uDeep'), ...(sky?.water?.deep ?? [0.04, 0.05, 0.12]))
 			under.draw()
 			batch.draw()
 			timer.end()
@@ -117,21 +135,28 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 
 	function drawSky(s: SkyLook) {
 		gl.useProgram(skyPass.program)
-		gl.uniform1f(skyPass.u('uRatio'), ratio)
-		gl.uniform1f(skyPass.u('uHeight'), opts.canvas.height)
-		gl.uniform1f(skyPass.u('uPixel'), look.pixel)
-		gl.uniform1f(skyPass.u('uLevels'), look.levels)
-		gl.uniform1f(skyPass.u('uDither'), look.dither)
-		gl.uniform3f(skyPass.u('uTint'), ...s.tint)
-		gl.uniform3f(skyPass.u('uHaze'), ...s.haze)
-		gl.uniform1f(skyPass.u('uGround'), s.ground)
-		gl.uniform1f(skyPass.u('uHazeHeight'), s.hazeHeight)
-		gl.uniform1f(skyPass.u('uHazeAlpha'), s.hazeAlpha)
-		gl.uniform1f(skyPass.u('uGlowY'), s.glow?.y ?? -1e6)
-		gl.uniform1f(skyPass.u('uGlow'), s.glow?.strength ?? 0)
-		gl.uniform1f(skyPass.u('uWater'), s.water?.y ?? 1e6)
-		gl.uniform2f(skyPass.u('uMoon'), s.water?.moon[0] ?? -1e6, s.water?.moon[1] ?? 0)
-		gl.uniform1f(skyPass.u('uTime'), time)
+		const u = skyPass.u
+		gl.uniform1f(u('uRatio'), ratio)
+		gl.uniform1f(u('uHeight'), opts.canvas.height)
+		gl.uniform1f(u('uPixel'), look.pixel)
+		gl.uniform1f(u('uLevels'), look.levels)
+		gl.uniform1f(u('uDither'), look.dither)
+		gl.uniform3fv(u('uStops'), s.stops.flat())
+		gl.uniform3f(u('uSpace'), ...s.space)
+		gl.uniform1f(u('uHorizon'), s.horizon)
+		gl.uniform1f(u('uSpan'), s.span)
+		gl.uniform1f(u('uAir'), s.air)
+		gl.uniform2f(u('uSun'), s.sun.x, s.sun.y)
+		gl.uniform3f(u('uSunColor'), ...s.sun.color)
+		gl.uniform1f(u('uSunGlow'), s.sun.glow)
+		gl.uniform1f(u('uRays'), s.sun.rays)
+		gl.uniform1f(u('uGlowY'), s.glow?.y ?? -1e6)
+		gl.uniform1f(u('uGlow'), s.glow?.strength ?? 0)
+		gl.uniform1f(u('uWater'), s.water?.y ?? 1e6)
+		gl.uniform3f(u('uWaterTint'), ...(s.water?.tint ?? [1, 1, 1]))
+		gl.uniform3f(u('uDeep'), ...(s.water?.deep ?? [0, 0, 0]))
+		gl.uniform3f(u('uGlint'), ...(s.water?.glint ?? [0, 0, 0]))
+		gl.uniform1f(u('uTime'), time)
 		gl.drawArrays(gl.TRIANGLES, 0, 3)
 	}
 }

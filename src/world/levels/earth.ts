@@ -23,13 +23,14 @@ export const earth: Level = {
 		{ id: 'high', name: 'High orbit', from: 2_000_000, density: 0, aimed: 0, fliers: [] },
 		{ id: 'moon', name: 'The Moon', from: 300_000_000, density: 0, aimed: 0, fliers: [] },
 	],
-	// low down the air hides most stars and holds a faint glow; above it, the stars come out
+	// low down the air holds the evening's colour and hides most stars; climbing, it thins to black
+	// and the stars come out
 	sky: [
-		{ alt: 0, haze: [0.09, 0.16, 0.3], stars: 0.24, tint: [0.012, 0.02, 0.04] },
-		{ alt: 3_000, haze: [0.07, 0.13, 0.26], stars: 0.45, tint: [0.01, 0.016, 0.034] },
-		{ alt: 30_000, haze: [0.04, 0.07, 0.16], stars: 0.75, tint: [0.006, 0.01, 0.022] },
-		{ alt: 100_000, haze: [0.02, 0.04, 0.08], stars: 0.95, tint: [0.002, 0.004, 0.01] },
-		{ alt: 1_000_000, haze: [0, 0, 0], stars: 1, tint: [0, 0, 0] },
+		{ alt: 0, air: 1, stars: 0.3 },
+		{ alt: 3_000, air: 0.85, stars: 0.45 },
+		{ alt: 30_000, air: 0.45, stars: 0.75 },
+		{ alt: 100_000, air: 0.12, stars: 0.95 },
+		{ alt: 1_000_000, air: 0, stars: 1 },
 	],
 	airglow: 100_000,
 	seed: 1969,

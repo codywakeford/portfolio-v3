@@ -7,9 +7,14 @@ import type { Rgb } from './picture'
 import type { FlierId } from './levels/fliers'
 
 export type Dot = { x: number, y: number, size: number, color: Rgb, alpha: number }
-// a puff of launch smoke: r in whole metres, thick from 4 (solid) to 1 (nearly gone), hot while
-// the flame still lights it
-export type Puff = { x: number, y: number, r: number, thick: number, hot: boolean }
+// a puff of smoke or fire: r in whole metres, thick from 4 (solid) to 1 (nearly gone); heat from 3
+// (white-hot) down to 0 (cold smoke), its smoke's colour, and the fire that lights its underside
+export type Puff = { x: number, y: number, r: number, thick: number, heat: number, smoke: Rgb, fire: Rgb }
+// a lit nozzle's flame: where it leaves (x, y), pointing back along angle; how wide its nozzle is and
+// how long its flame, in metres; its colours, shock diamonds and how hard it's burning, 0 to 1
+export type Flame = { x: number, y: number, angle: number, d: number, long: number, wide: number, core: Rgb, color: Rgb, diamonds: number, power: number }
+// light thrown on everything round it: a flame's, a blast's. r in metres
+export type Flash = { x: number, y: number, r: number, color: Rgb, alpha: number }
 
 // a spent stage or booster falling away: drawn turned about its middle
 export type Drop = { build: Build, x: number, y: number, angle: number }
@@ -27,7 +32,9 @@ export type FlightView = {
 	fliers: { id: FlierId, x: number, y: number, dir: 1 | -1, frame: number, struck: boolean }[]
 	pickups: { x: number, y: number, kind: 'coin' | 'fuel', phase: number, key: string }[]  // phase: s its spin runs behind
 	dots: Dot[]        // exhaust, smoke, sparks, debris
-	puffs: Puff[]      // the launch's billows
+	puffs: Puff[]      // the launch's billows, a blast's fireball and its smoke
+	flames: Flame[]    // each lit nozzle
+	flashes: Flash[]   // light, added over the rest
 	drops: Drop[]      // what it's shed, falling
 }
 

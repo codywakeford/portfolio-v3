@@ -6,15 +6,18 @@ import type { Box, Draw } from './render/sprites'
 export type Rgb = [number, number, number]
 export type { Box, Draw }
 
+// the sky as the theme paints it: a gradient up from the horizon, the set sun's glow and rays behind
+// it, fading to space as the air thins; the airglow line; and the lake, mirroring it
 export type SkyLook = {
-	tint: Rgb                                       // the sky's own colour
-	haze: Rgb                                       // over the horizon
-	ground: number                                  // the horizon's y
-	hazeHeight: number                              // how far up the haze reaches
-	hazeAlpha: number                               // how thick it is at the horizon
+	stops: [Rgb, Rgb, Rgb, Rgb]                     // horizon, low, high, zenith
+	space: Rgb
+	horizon: number                                 // the far horizon's y
+	span: number                                    // px from the horizon to the zenith's colour
+	air: number                                     // 1 at the ground, 0 in space
+	sun: { x: number, y: number, color: Rgb, glow: number, rays: number }
 	glow: { y: number, strength: number } | null    // the airglow line, when it's on screen
-	// a lake from this y down, mirroring the sky, with the Moon's light glittering on it under the Moon
-	water: { y: number, moon: [number, number] } | null
+	// a lake from this y down, mirroring the sky, the sun's light on it under the sun
+	water: { y: number, tint: Rgb, deep: Rgb, glint: Rgb } | null
 }
 
 export type Picture = {
@@ -27,6 +30,10 @@ export type Picture = {
 	sprite(key: string, box: Box, draw: Draw, x: number, y: number, alpha?: number): void
 	// a square of art pixels, size across
 	dot(x: number, y: number, size: number, color: Rgb, alpha?: number): void
+	// light added over what's drawn: r px round (x, y), falling off in dithered bands
+	glow(x: number, y: number, r: number, color: Rgb, alpha?: number): void
+	// a plain rectangle of colour, never reflected: what a layer's land is under where it's drawn
+	rect(x: number, y: number, w: number, h: number, color: Rgb): void
 }
 
 const AIRGLOW: Rgb = [0.3, 0.95, 0.5]
@@ -37,13 +44,10 @@ export function raw(ctx: CanvasRenderingContext2D, pixel: number, view: { w: num
 		// the raw view is for checking the drawings themselves: no water, no reflections
 		mirror() {},
 		sky(look) {
-			ctx.fillStyle = css(look.tint)
-			ctx.fillRect(0, 0, view.w, view.h)
-			const g = ctx.createLinearGradient(0, look.ground, 0, look.ground - look.hazeHeight)
-			g.addColorStop(0, css(look.haze, look.hazeAlpha))
-			g.addColorStop(1, css(look.haze, 0))
+			const g = ctx.createLinearGradient(0, look.horizon, 0, look.horizon - look.span)
+			look.stops.forEach((c, i) => g.addColorStop(i / 3, css(c)))
 			ctx.fillStyle = g
-			ctx.fillRect(0, look.ground - look.hazeHeight, view.w, look.hazeHeight)
+			ctx.fillRect(0, 0, view.w, view.h)
 			if (look.glow) {
 				const a = ctx.createLinearGradient(0, look.glow.y - 40, 0, look.glow.y + 40)
 				a.addColorStop(0, css(AIRGLOW, 0))
@@ -64,6 +68,20 @@ export function raw(ctx: CanvasRenderingContext2D, pixel: number, view: { w: num
 		dot(x, y, size, color, alpha = 1) {
 			ctx.fillStyle = css(color, alpha)
 			ctx.fillRect(x, y, size * pixel, size * pixel)
+		},
+		rect(x, y, w, h, color) {
+			ctx.fillStyle = css(color)
+			ctx.fillRect(x, y, w, h)
+		},
+		glow(x, y, r, color, alpha = 1) {
+			const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+			g.addColorStop(0, css(color, alpha))
+			g.addColorStop(1, css(color, 0))
+			ctx.save()
+			ctx.globalCompositeOperation = 'lighter'
+			ctx.fillStyle = g
+			ctx.fillRect(x - r, y - r, r * 2, r * 2)
+			ctx.restore()
 		},
 	}
 }

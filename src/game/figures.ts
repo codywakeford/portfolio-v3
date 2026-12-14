@@ -2,14 +2,16 @@
 // meets the air and how it steers. An empty half of a stage counts as nothing, so a ship being put
 // together still has figures to compare.
 import type { Feel, Laws } from './tune'
-import { at, part, type Exhaust } from './parts'
+import { at, part } from './parts'
+import { EXHAUST, type Exhaust } from './exhaust'
 import { full, mass, vacuum } from './flight/stack'
 import type { Ship } from './ship'
 
 export type Owned = Record<string, number>  // part id → upgrade level
 
 // one thing that burns: a stage, or the pair of boosters
-export type Burn = { dry: number, fuel: number, thrust: number, isp: number, throttle: boolean, exhaust: Exhaust }
+// engines: how many nozzles it burns through, each with its own flame
+export type Burn = { dry: number, fuel: number, thrust: number, isp: number, throttle: boolean, exhaust: Exhaust, engines: number }
 
 export type Figures = {
 	stages: Burn[]          // the bottom one first; fins count in the first's dry mass
@@ -20,7 +22,7 @@ export type Figures = {
 	turn: number            // °/s
 	health: number
 	magnet: number          // m
-	radar: number           // screens ahead things are warned of
+	radar: number           // screens ahead things are warned of: 0, no radar, no warning
 	stable: boolean         // finned: fins hold its line in the air, and cost less to fly
 	lean: number            // rad/s it topples to one side at its strongest, less what a gyro holds off
 	response: number        // × how quickly the nose answers: the computer
@@ -44,7 +46,6 @@ export type Figures = {
 
 // with no fins a rocket can still be nudged, barely
 const BARE_TURN = 18
-const WARN = 1.2       // screens ahead what's coming is warned of, without a radar
 
 // laws: the world's; feel: the rocket's own, multipliers on what its parts give
 export function figures(ship: Ship, owned: Owned, opts: { laws: Laws, feel: Feel }): Figures {
@@ -63,17 +64,21 @@ export function figures(ship: Ship, owned: Owned, opts: { laws: Laws, feel: Feel
 		const tank = tanks[i]
 		const engine = st.engine ? s(st.engine) : null
 		const engines = ship.stages.length - i
+		// the fitted fuel is what a chemical engine burns; one past chemistry pushes out its own
+		const own: Exhaust = engine?.exhaust ?? 'sugar'
+		const fed = EXHAUST[own].chemical ? fuel : null
 		return {
 			dry: ((tank?.mass ?? 0) + (engine?.mass ?? 0) * engines + (i === 0 ? fins?.mass ?? 0 : 0)) * k.mass,
 			fuel: (tank?.fuel ?? 0) * (1 + sum('fill')),
-			thrust: (engine?.thrust ?? 0) * engines * (fuel?.burn ?? 1) * k.thrust,
-			isp: (engine?.isp ?? 0) * (fuel?.reach ?? 1),
-			throttle: (engine?.throttle ?? false) || (fuel?.throttle ?? false),
-			exhaust: engine?.exhaust ?? 'smoke',
+			thrust: (engine?.thrust ?? 0) * engines * (fed?.burn ?? 1) * k.thrust,
+			isp: (engine?.isp ?? 0) * (fed?.reach ?? 1),
+			throttle: (engine?.throttle ?? false) || (fed?.throttle ?? false),
+			exhaust: fed?.exhaust ?? own,
+			engines: engines,
 		}
 	})
 	const b = ship.boosters ? s(ship.boosters) : null
-	const boosters: Burn | null = b ? { dry: b.mass * 2 * k.mass, fuel: (b.fuel ?? 0) * 2, thrust: (b.thrust ?? 0) * 2 * k.thrust, isp: b.isp ?? 0, throttle: false, exhaust: b.exhaust ?? 'smoke' } : null
+	const boosters: Burn | null = b ? { dry: b.mass * 2 * k.mass, fuel: (b.fuel ?? 0) * 2, thrust: (b.thrust ?? 0) * 2 * k.thrust, isp: b.isp ?? 0, throttle: false, exhaust: b.exhaust ?? 'powder', engines: 1 } : null
 	const r = Math.max(0.05, ...tanks.map(t => (t?.diameter ?? 0) / 2))
 	const br = b ? (b.diameter ?? 0.3) / 2 : 0
 	const base = {
@@ -85,7 +90,7 @@ export function figures(ship: Ship, owned: Owned, opts: { laws: Laws, feel: Feel
 		turn: (fins?.turn ?? BARE_TURN) * k.turn,
 		health: Math.max(1, ...tanks.map(t => t?.health ?? 1)) + gadgets.reduce((h, g) => h + (g.health ?? 0), 0),
 		magnet: Math.max(0, ...gadgets.map(g => g.magnet ?? 0)),
-		radar: Math.max(WARN, ...gadgets.map(g => g.radar ?? 0)),
+		radar: Math.max(0, ...gadgets.map(g => g.radar ?? 0)),
 		stable: fins !== null,
 		lean: (fins ? opts.laws.steady : opts.laws.lean) * k.lean * Math.PI / 180 * (1 - Math.min(1, Math.max(0, ...gadgets.map(g => g.steady ?? 0)))),
 		response: Math.max(1, ...gadgets.map(g => g.response ?? 1)),

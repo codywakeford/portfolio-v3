@@ -88,6 +88,19 @@ export const SYMBOLS: Record<string, Draw> = {
 		box(ctx, C.tin, -1, -10, 2, 3)
 		box(ctx, C.hull, -2, -5, 4, 2)
 	},
+	// two bottles that light on touching: one fuel, one acid, red-brown
+	hypergolic: ctx => {
+		box(ctx, C.hazard, -4.5, -8, 4, 8)
+		box(ctx, [0.62, 0.28, 0.16], 0.5, -8, 4, 8)
+		box(ctx, C.tin, -3.5, -10, 2, 2)
+		box(ctx, C.tin, 1.5, -10, 2, 2)
+	},
+	// a pale blue sphere, methane's tank, with its flame's blue under it
+	methane: ctx => {
+		box(ctx, C.hull, -3.5, -10, 7, 7)
+		box(ctx, C.hull, -4.5, -9, 9, 5)
+		box(ctx, [0.45, 0.38, 1], -2, -2.6, 4, 2.6)
+	},
 	cans: ctx => {
 		box(ctx, C.can, -4.5, -8, 6, 8)
 		box(ctx, C.can, 2, -10, 2.5, 10)

@@ -121,3 +121,36 @@ and scale, so it costs nothing per frame once baked.
 - **The roll, drawn** (`world/art/build.ts`). `drawRocket` takes a roll. Fins are four round the body: each is the right-hand fin squeezed by `sin(angle + roll)`, mirrored past the front, darker turned away, and one behind shows only past the body's edges. Boosters swing round, the far one drawn behind the core. At no roll it's the old picture exactly. The flight bakes 12 roll steps per heading, only as a dash needs them.
 - To meet the floor with the jets on board: high-power solid 7800 N, pressure-fed 5200.
 - **Not yet:** off-centre features rolling round the body (plates, the can's holes, decals, rivets), each part as it's next drawn; a roll strip in the assets page; Skipper at the RCS tip.
+
+## Built: two needs, exhaust by propellant, the radar, late engines, two shields
+
+- **A node can need two branches** (`tree.ts`, `also`). It's drawn from its parent, and a dashed second line comes in from what else it needs, lit with it on hover and hidden while the node is still fog. Locked shows whichever need is missing. At load each extra need is checked: it must exist, sit in the same fan, and never need the node back.
+
+  | Rocket | Grows from | Also needs |
+  |---|---|---|
+  | Dart | swept fins | needle spike |
+  | Steel can | plating | big motor |
+  | Two-step | decoupler | aluminium tube |
+  | Drone | autopilot | cold gas |
+  | Gunship | turret | plating |
+  | Hauler | cargo | water tank |
+  | Skipper | RCS | swept fins |
+
+- **Exhaust is what's burnt** (`game/exhaust.ts`), coloured as the real thing:
+
+  | Exhaust | Burnt by | Looks |
+  |---|---|---|
+  | sugar | the junk and early solids | orange in grey-white smoke |
+  | powder | black powder, fireworks | sparks |
+  | perchlorate | APCP, high-power solid, strap-ons | white-hot, dense white |
+  | alcohol | alcohol and oxygen | pale blue tipped orange |
+  | kerosene | pressure-fed, kerosene | yellow-orange to soot |
+  | methane | methane and oxygen | blue-violet |
+  | hydrogen | hydrolox | faint blue |
+  | hypergolic | hydrazine and acid | red-brown |
+
+  A fitted fuel decides a chemical engine's exhaust. An engine past chemistry (nuclear, fusion, antimatter) keeps its own exhaust and ignores the fuel's multipliers too. The pad plume is a table by family.
+- **The radar is the arrows.** With no radar there are no edge arrows at all. The radar now hangs off the timer, costs $120 and reaches 1.2 screens, plus 40% a level.
+- **New fuels:** hydrazine and acid (a side node off alcohol; burn 1.2, reach 1.2, throttles) and methane and oxygen (burn 1.05, reach 1.45, throttles).
+- **The Heavy's research** is nuclear thermal → fusion drive → antimatter drive (isp 550, 800 and 1200). The fusion and antimatter drives have new art in `world/art/deep.ts`. A Heavy loaded with antimatter has about 11.7 km/s of Δv, against the Edge's 6.9.
+- **Two shields:** the front shield (was the deflector) is strong but narrow. It's drawn as an arc over the nose and flares on a glance. The shield bubble is weak but all round.

@@ -13,6 +13,7 @@ import { PPM } from '../world/camera'
 import { Scene } from '../world/scene'
 import { Loop } from '../world/loop'
 import { LOOK } from '../world/render'
+import { THEME } from '../world/themes'
 import Perf from './Perf.vue'
 import { levels, zone } from '../world/levels'
 
@@ -20,14 +21,15 @@ import { levels, zone } from '../world/levels'
 useHead({ title: 'Assets · dev' })
 
 const level = levels[0]
-const mode = reactive({ raw: false, still: false, look: structuredClone(LOOK) })
+// the look is the game's own: turning a dial here changes the game behind the page too
+const mode = reactive({ raw: false, still: false, look: LOOK })
 const gallery = shallowRef<Gallery | null>(null)
 provide('gallery', gallery)
 
 // the altitude slider runs on a log scale, so the first kilometre gets as much travel as the last
 const slider = ref(0)
 const alt = computed(() => slider.value === 0 ? 0 : Math.round(10 ** (slider.value / 100 * Math.log10(500_000))))
-const scene = Scene({ level: level, play: { rocket: () => STARTER, pad: () => 'tower', ppm: () => PPM, mark: () => null, flight: () => null, focus: () => null, best: () => 0, tick: () => {} } })
+const scene = Scene({ level: level, theme: THEME, play: { rocket: () => STARTER, pad: () => 'tower', ppm: () => PPM, mark: () => null, flight: () => null, focus: () => null, best: () => 0, tick: () => {} } })
 const sky = fromAltitude(scene, () => alt.value)
 
 const groups = computed(() => {

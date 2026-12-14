@@ -4,16 +4,19 @@
 // the next rocket is found, so the kind of research decides the kind of rocket (fins find the Dart,
 // plating the Brute, staging the Stack). The rockets found in one rocket's research are a choice:
 // owning one closes the others and everything over them (`closer`). Up a branch, a part opens the next
-// once it's upgraded to the top. A side node hangs off a branch and never leads on. The pad's tree,
+// once it's upgraded to the top. A side node hangs off a branch and never leads on. A node can need
+// more than the one it grows from (`also`): the Dart is found past swept fins, but only with the
+// needle spike too, so a rocket can sit where two branches meet. The pad's tree,
 // at the tower, has the pad as its root and no rockets: the pad is the player's, whatever they fly.
 // Nodes come parents first.
 import { PARTS, LEVELS, part } from './parts'
 import { ROCKETS, isRocket, rocket, type Rocket } from './rockets'
 
-export type Node = { id: string, parent: string | null, side: boolean }
+// parent: what it grows from, where it's drawn; also: what else must be done before it opens
+export type Node = { id: string, parent: string | null, side: boolean, also: string[] }
 
-const on = (id: string, parent: string | null): Node => ({ id: id, parent: parent, side: false })
-const side = (id: string, parent: string): Node => ({ id: id, parent: parent, side: true })
+const on = (id: string, parent: string | null, ...also: string[]): Node => ({ id: id, parent: parent, side: false, also: also })
+const side = (id: string, parent: string): Node => ({ id: id, parent: parent, side: true, also: [] })
 
 export const ROOTS = { rocket: 'junk', pad: 'dirt' } as const
 
@@ -25,11 +28,11 @@ export const TREE: Node[] = [
 	on('spike', 'ogive'), on('ram', 'ogive'),
 
 	on('planks', 'junk'), on('alu-fins', 'planks'),
-	on('swept', 'alu-fins'), on('dart', 'swept'),
+	on('swept', 'alu-fins'), on('dart', 'swept', 'spike'),
 	on('grid-fins', 'alu-fins'),
 
 	on('barrel', 'junk'), on('drum', 'barrel'), side('repair', 'drum'), on('boiler', 'drum'),
-	on('plating', 'boiler'), on('can', 'plating'),
+	on('plating', 'boiler'), on('can', 'plating', 'composite'),
 	on('aluminium', 'boiler'),
 
 	on('holey-can', 'junk'), on('bell', 'holey-can'),
@@ -37,27 +40,27 @@ export const TREE: Node[] = [
 	on('composite', 'bell'), on('thumper', 'composite'),
 
 	on('fireworks', 'junk'), on('bundles', 'fireworks'), side('kick', 'bundles'),
-	on('decoupler', 'bundles'), on('two-step', 'decoupler'),
+	on('decoupler', 'bundles'), on('two-step', 'decoupler', 'aluminium'),
 	on('pairs', 'bundles'),
 
-	on('timer', 'junk'), on('board', 'timer'), side('gyro', 'board'), on('fast-board', 'board'),
-	on('autopilot', 'fast-board'), on('drone', 'autopilot'),
-	on('radar', 'fast-board'),
+	on('timer', 'junk'), side('radar', 'timer'), on('board', 'timer'), side('gyro', 'board'), on('fast-board', 'board'),
+	on('autopilot', 'fast-board'), on('drone', 'autopilot', 'cold-gas'),
 
 	on('powder', 'junk'), side('cans', 'powder'), on('cast', 'powder'), side('scoop', 'cast'),
 	on('apcp', 'cast'), on('torch', 'apcp'),
 	on('ethanol', 'cast'), on('cruiser', 'ethanol'),
+	side('hypergolic', 'ethanol'), on('methane', 'ethanol'),
 
 	on('shield', 'junk'), on('springs', 'shield'), side('deflector', 'springs'),
-	on('turret', 'springs'), on('gunship', 'turret'),
+	on('turret', 'springs'), on('gunship', 'turret', 'plating'),
 	on('bubble', 'springs'),
 
 	on('vents', 'junk'), on('cold-gas', 'vents'),
-	on('rcs', 'cold-gas'), on('skipper', 'rcs'),
+	on('rcs', 'cold-gas'), on('skipper', 'rcs', 'swept'),
 	on('wheel', 'cold-gas'),
 
 	on('magnet', 'junk'), on('decals', 'magnet'), side('salvage', 'decals'),
-	on('cargo', 'decals'), on('hauler', 'cargo'),
+	on('cargo', 'decals'), on('hauler', 'cargo', 'boiler'),
 	on('insurance', 'decals'),
 
 	// the Needle: less drag, more push
@@ -74,6 +77,8 @@ export const TREE: Node[] = [
 	on('srb', 'two-step'),
 	on('kerosene', 'two-step'), on('hydrolox', 'kerosene'), on('heavy', 'hydrolox'),
 	on('fairing', 'two-step'),
+	// the Heavy: past chemistry
+	on('nerva', 'heavy'), on('fusion', 'nerva'), on('antimatter', 'fusion'),
 	on('third-stage', 'two-step'), on('moonshot', 'third-stage'),
 
 	// the pad, and what's built round it
@@ -128,6 +133,12 @@ export function closer(id: string, rockets: string[]): Rocket | null {
 	return null
 }
 
+// everything a node needs done before it opens: what it grows from, and what else
+export const needs = (id: string): string[] => {
+	const n = node(id)
+	return n.parent === null ? n.also : [n.parent, ...n.also]
+}
+
 // whether a node opens what's over it: a rocket, once it's yours; a part, once it's yours and at the
 // top of its levels
 export function done(id: string, owned: Record<string, number>, rockets: string[]): boolean {
@@ -142,6 +153,17 @@ for (const [i, n] of TREE.entries()) {
 	if (TREE.findIndex(m => m.id === n.id) !== i) throw new Error(`tree: "${n.id}" is in it twice`)
 	if (!isRocket(n.id)) part(n.id)
 	if (n.side && isRocket(n.id)) throw new Error(`tree: the rocket "${n.id}" is a side node`)
+}
+// what else a node needs is in the same fan, so its line can be drawn, and never needs it back
+for (const n of TREE) for (const a of n.also) {
+	if (!BY_ID.has(a)) throw new Error(`tree: "${n.id}" also needs "${a}", which isn't in it`)
+	if (hub(a) !== hub(n.id)) throw new Error(`tree: "${n.id}" also needs "${a}", which is in another fan`)
+	const seen = new Set<string>()
+	const stack = [a]
+	for (let at = stack.pop(); at !== undefined; at = stack.pop()) {
+		if (at === n.id) throw new Error(`tree: "${n.id}" also needs "${a}", which needs it`)
+		if (!seen.has(at)) { seen.add(at); stack.push(...needs(at)) }
+	}
 }
 for (const id of [...PARTS.map(p => p.id), ...ROCKETS.map(r => r.id)]) if (!BY_ID.has(id)) throw new Error(`tree: "${id}" isn't in it`)
 if (node(ROOTS.rocket).parent !== null || !isRocket(ROOTS.rocket)) throw new Error('tree: the rockets\' root isn\'t a rocket at the root')
