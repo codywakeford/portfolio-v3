@@ -7,13 +7,14 @@ import { current } from './flight/stack'
 import { KEY, SaveError, fresh, parse, type Save } from './save'
 import { Run } from './flight/run'
 import type { Input } from './flight/physics'
-import type { Play } from '../world/play'
+import type { Play, Sight } from '../world/play'
 import { pad } from '../world/art'
 import { levels, zone } from '../world/levels'
 import { isRocket, needs } from './rockets'
 import { brought } from './fit'
 import { TREE } from './tree'
 import { LEVELS, part } from './parts'
+import { Tune } from './tune'
 
 // TEMP(2026-12-13): one level until the Moon's reached; then the level is the player's progress
 const LEVEL = levels[0]
@@ -41,7 +42,8 @@ export type { Offer } from './hangar'
 
 export function Game() {
 	const state = reactive<Save>(fresh())
-	const hangar = Hangar({ state: state })
+	const tune = Tune({ level: LEVEL })
+	const hangar = Hangar({ state: state, tune: tune })
 
 	const phase = ref<Phase>('pad')
 	const input = reactive<Input>({ up: false, down: false, left: false, right: false })
@@ -68,10 +70,10 @@ export function Game() {
 		phase.value = 'result'
 	}
 
-	const tick = (dt: number) => {
+	const tick = (dt: number, sight: Sight) => {
 		const r = run.value
 		if (!r) return
-		r.step(dt, phase.value === 'flight' ? input : { up: false, down: false, left: false, right: false })
+		r.step(dt, phase.value === 'flight' ? input : { up: false, down: false, left: false, right: false }, sight)
 		const b = r.body()
 		const f = hangar.now.value.figures
 		const stage = current(f, b.tanks)
@@ -106,6 +108,7 @@ export function Game() {
 
 	return {
 		state: state,
+		tune: tune,
 		hangar: hangar,
 		phase: phase,
 		input: input,
@@ -121,7 +124,7 @@ export function Game() {
 			hangar.clear()
 			flights++
 			ended = 0
-			run.value = Run({ figures: now.figures, build: now.build, deck: pad(art(now.ship.pad)).deck, seed: flights * 977 + Math.floor(state.best), level: LEVEL })
+			run.value = Run({ figures: now.figures, build: now.build, deck: pad(art(now.ship.pad)).deck, seed: flights * 977 + Math.floor(state.best), level: LEVEL, tune: tune.now })
 			phase.value = 'flight'
 		},
 		// back to the pad, ready for Space
@@ -150,6 +153,15 @@ export function Game() {
 				}
 			}
 			watch(state, () => storage.setItem(KEY, JSON.stringify(state)), { deep: true })
+		},
+		// dev only: back to a fresh save, to try the early rockets again; whatever's flying is dropped
+		reset() {
+			run.value = null
+			result.value = null
+			phase.value = 'pad'
+			hangar.clear()
+			hangar.trial.value = null
+			Object.assign(state, fresh())
 		},
 		// dev only: coins to try the tree before earning them
 		grant(coins: number) {

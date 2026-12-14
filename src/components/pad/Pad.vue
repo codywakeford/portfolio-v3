@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Game } from '../../game'
 import { height, pad, reach } from '../../world/art'
 import { art } from '../../game/ship'
 import Status from './Status.vue'
 import Stats from './Stats.vue'
-import Tree from './Tree.vue'
+import Tree, { type Box } from './Tree.vue'
 import Result from './Result.vue'
 import Hud from './Hud.vue'
+
+const Tune = import.meta.env.DEV ? defineAsyncComponent(() => import('../../dev/Tune.vue')) : null
 import type { Input } from '../../game/flight/physics'
 
-// The hangar at the foot of the page: on the left what you have, what the rocket adds up to and the
-// launch; and the rocket itself, which opens the research tree in the sky above it when it's clicked:
+// The hangar at the foot of the page: on the left what you have; on the right what the rocket adds up
+// to and the launch; and the rocket itself, which opens the research tree in the sky above it when it's clicked:
 // every upgrade and every rocket is bought there. In flight all of that gives way to the
 // game's HUD.
 const props = defineProps<{ depth: number }>()
@@ -19,13 +21,20 @@ const game = inject<Game>('game')
 if (!game) throw new Error('Pad: no game provided')
 
 const el = ref<HTMLElement | null>(null)
-const side = ref<HTMLElement | null>(null)
-const size = ref({ w: 0, h: 0, vw: 0, vh: 0, side: 0 })
-// side: where the panels on the left end, which the tree keeps clear of
+const left = ref<HTMLElement | null>(null)
+const right = ref<HTMLElement | null>(null)
+const size = ref({ w: 0, h: 0, vw: 0, vh: 0 })
+// the panels' boxes in this element's pixels, which the tree keeps clear of
+const panels = ref<Box[]>([])
 const measure = () => {
 	if (!el.value) return
-	const panels = side.value?.getBoundingClientRect().right ?? 0
-	size.value = { w: el.value.clientWidth, h: el.value.clientHeight, vw: window.innerWidth, vh: window.innerHeight, side: panels - el.value.getBoundingClientRect().left }
+	size.value = { w: el.value.clientWidth, h: el.value.clientHeight, vw: window.innerWidth, vh: window.innerHeight }
+	const at = el.value.getBoundingClientRect()
+	panels.value = [left.value, right.value].flatMap(p => {
+		if (!p) return []
+		const b = p.getBoundingClientRect()
+		return [{ left: b.left - at.left, top: b.top - at.top, right: b.right - at.left, bottom: b.bottom - at.top }]
+	})
 }
 // where the rocket stands, in this element's pixels: the world centres it on the window
 const hangar = game.hangar
@@ -33,19 +42,26 @@ const ppm = computed(() => hangar.ppm.value)
 const deck = computed(() => pad(art(hangar.now.value.ship.pad)).deck)
 const foot = computed(() => ({ x: size.value.vw / 2, y: size.value.h - props.depth - deck.value * ppm.value }))
 const top = computed(() => foot.value.y - height(hangar.now.value.build) * ppm.value)
-// the tree's root sits over the nose, and over the pad's tower and beacon if it has one, so the tree
-// never covers the pad
-const LIFT = 78  // px between the root's middle and the highest of them
-const crown = computed(() => {
-	const beacon = pad(art(hangar.now.value.ship.pad)).beacon
-	const ground = foot.value.y + deck.value * ppm.value
-	return Math.min(top.value, beacon ? ground + beacon.y * ppm.value : top.value) - LIFT
-})
-const MARGIN = 24  // px the tree keeps from the panels and the window's edge
-// the rocket, as something to click
+// the tree fans out over the rocket, its hub the rocket's middle, kept clear around the rocket
+const CLEAR = 28  // px between the rocket and the tree's first lines
+const hub = computed(() => ({
+	x: foot.value.x,
+	y: (top.value + foot.value.y) / 2,
+	r: Math.max((foot.value.y - top.value) / 2, reach(hangar.now.value.build) * ppm.value) + CLEAR,
+}))
+// the rocket, and the pad's tower if it has one, as something to click
+const TOWER = 4   // m either side of the tower's beacon its lattice reaches
 const body = computed(() => {
 	const w = reach(hangar.now.value.build) * ppm.value
-	return { left: foot.value.x - w, top: top.value, width: w * 2, height: foot.value.y - top.value }
+	const site = pad(art(hangar.now.value.ship.pad))
+	const ground = foot.value.y + site.deck * ppm.value
+	const tower = site.beacon
+		? { left: foot.value.x + (site.beacon.x - TOWER) * ppm.value, right: foot.value.x + (site.beacon.x + TOWER) * ppm.value, top: ground + site.beacon.y * ppm.value }
+		: null
+	const left = Math.min(foot.value.x - w, tower?.left ?? Infinity)
+	const right = Math.max(foot.value.x + w, tower?.right ?? -Infinity)
+	const high = Math.min(top.value, tower?.top ?? Infinity)
+	return { left: left, top: high, width: right - left, height: ground - high }
 })
 
 // Esc, or a click on the open sky, closes the tree
@@ -61,6 +77,7 @@ const pan = (px: number) => {
 	window.scrollBy({ top: -px, behavior: 'smooth' })
 }
 watch(() => hangar.ui.open, open => {
+	if (open) measure()
 	if (open || !panned.value) return
 	panned.value = false
 	window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })
@@ -143,16 +160,19 @@ onBeforeUnmount(() => {
 			<button
 				class="rocket" type="button" :class="{ open: hangar.ui.open }" aria-label="The advancement tree"
 				:style="{ left: `${body.left}px`, top: `${body.top}px`, width: `${body.width}px`, height: `${body.height}px` }"
-				@click.stop="hangar.toggle()"
+				@click.stop="hangar.toggle()" @mouseenter="hangar.ui.pointing = true" @mouseleave="hangar.ui.pointing = false"
 			/>
 			<div v-if="hangar.ui.open && panned" class="veil" />
-			<Tree v-if="hangar.ui.open" :game="game" :x="foot.x" :y="crown" :roof="size.h - size.vh" :left="size.side + MARGIN" :right="size.vw - MARGIN" @short="pan" />
+			<Tree v-if="hangar.ui.open" :game="game" :x="hub.x" :y="hub.y" :hub="hub.r" :foot="foot.y" :roof="size.h - size.vh" :width="size.vw" :avoid="panels" @short="pan" />
 		</template>
 		<Hud v-if="game.phase.value !== 'pad'" :game="game" @end="game.abandon()" />
+		<component :is="Tune" v-if="Tune" :game="game" />
 		<Result :game="game" @back="back" />
 		<div v-if="game.phase.value === 'pad'" class="dock">
-			<div ref="side" class="side">
+			<div ref="left" class="side">
 				<Status :game="game" @click.stop />
+			</div>
+			<div ref="right" class="side">
 				<Stats :game="game" @launch="launch" />
 			</div>
 		</div>

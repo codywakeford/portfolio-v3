@@ -1,17 +1,18 @@
-// What's coming from off the screen, as arrows at its edge where it will come in: danger (a chevron
-// in the flier's colour and a red "!", blinking faster for faster things), coins (gold, with a coin)
-// and fuel (red, with a can). Only what's ahead of the rocket, and only as far off as its radar
-// reaches, in screens (coins and fuel half as far, so the edges don't fill with them); a group of
-// coins is one arrow.
+// What's coming from off the screen, as arrows pressed against its edge where it will come in, outside
+// the HUD: danger (a chevron in the flier's colour and a red "!", blinking faster for faster things),
+// coins (gold, with a coin) and fuel (red, with a can). Only what's ahead of the rocket, and only as
+// far off as its radar reaches, in screens (coins and fuel half as far, so the edges don't fill with
+// them), fading in as it comes: faint at the radar's edge, bright about to arrive. A group of coins is
+// one arrow.
 import { coin, fuel } from '../art/pickups'
 import type { Camera } from '../camera'
 import type { Picture, Rgb } from '../picture'
 import { FLIERS } from '../levels/fliers'
 import type { FlightView } from '../play'
 
-const EDGE = 20         // px in from the screen's edge an arrow sits
-const ICON = 22         // px from the arrow to its icon, inwards
-const TOP = 130         // px down from the top they keep, under the HUD's height and coins
+const EDGE = 9          // px in from the screen's edge an arrow's tip sits
+const ICON = 20         // px from the arrow to its icon, inwards
+const FAINT = 0.15      // how bright an arrow is at the radar's edge
 const LOOT = 0.5        // the share of the radar's reach coins and fuel are shown from
 const GOLD: Rgb = [1, 0.8, 0.25]
 const RED: Rgb = [1, 0.3, 0.25]
@@ -53,20 +54,23 @@ function arrow(p: Picture, cam: Camera, s: Sign) {
 	const y = cam.y(s.y)
 	if (x > 0 && x < w && y > 0 && y < h) return
 	if (x < -w * s.reach || x > w * (1 + s.reach) || y < -h * s.reach) return
+	// how far off the screen it is, in screens, as a share of the radar's reach
+	const off = Math.max(-x / w, (x - w) / w, -y / h, 0) / s.reach
+	const alpha = 0.95 * (1 - (1 - FAINT) * Math.min(1, off))
 	const ex = Math.min(w - EDGE, Math.max(EDGE, x))
-	const ey = Math.min(h - EDGE, Math.max(TOP, y))
+	const ey = Math.min(h - EDGE, Math.max(EDGE, y))
 	const a = Math.atan2(y - ey, x - ex)
 	const px = p.pixel()
 	for (const [u, v] of CHEVRON) {
-		p.dot(ex + (u * Math.cos(a) - v * Math.sin(a)) * px * 3, ey + (u * Math.sin(a) + v * Math.cos(a)) * px * 3, 3, s.color, 0.95)
+		p.dot(ex + (u * Math.cos(a) - v * Math.sin(a)) * px * 3, ey + (u * Math.sin(a) + v * Math.cos(a)) * px * 3, 3, s.color, alpha)
 	}
 	const ix = ex - Math.cos(a) * ICON
 	const iy = ey - Math.sin(a) * ICON
 	if (s.icon === 'danger') {
-		for (const [u, v] of BANG) p.dot(ix + u * px * 3, iy + v * px * 3, 3, RED, 0.95)
+		for (const [u, v] of BANG) p.dot(ix + u * px * 3, iy + v * px * 3, 3, RED, alpha)
 		return
 	}
 	const k = px * 1.8
-	if (s.icon === 'coin') p.sprite(`warn:coin:${k}`, { w: 8 * k, h: 8 * k, x: 4 * k, y: 4 * k }, ctx => { ctx.scale(k, k); coin(ctx, 0) }, ix, iy)
-	else p.sprite(`warn:fuel:${k}`, { w: 6 * k, h: 8 * k, x: 3 * k, y: 4 * k }, ctx => { ctx.scale(k, k); fuel(ctx) }, ix, iy)
+	if (s.icon === 'coin') p.sprite(`warn:coin:${k}`, { w: 8 * k, h: 8 * k, x: 4 * k, y: 4 * k }, ctx => { ctx.scale(k, k); coin(ctx, 0) }, ix, iy, alpha)
+	else p.sprite(`warn:fuel:${k}`, { w: 6 * k, h: 8 * k, x: 3 * k, y: 4 * k }, ctx => { ctx.scale(k, k); fuel(ctx) }, ix, iy, alpha)
 }

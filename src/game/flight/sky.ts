@@ -3,6 +3,8 @@
 // kind does, and gone once they're far behind. Which ones touch the rocket's length is asked here;
 // what a hit does is the run's. All of it is in the squeezed sky (world/squeeze): the bands are
 // real heights, their density is per 100 m of the screen.
+import type { Busy } from '../tune'
+import type { Sight } from '../../world/play'
 import { Random, noise } from '../../world/random'
 import { FLIERS, LARGER, type FlierId, type Motion } from '../../world/levels/fliers'
 import { zone, type Level } from '../../world/levels'
@@ -10,10 +12,10 @@ import { squeeze } from '../../world/squeeze'
 
 const START = 110       // m up where the sky begins: the tower stands clear
 const AHEAD = 3         // s of climb ahead things are placed, so they're there before they're seen
-const SEEN = 160        // m ahead, at least: the screen above the rocket
-const FAR = 700         // m away a thing is forgotten
+const MARGIN = 60       // m past the top of the screen, at least: a thing comes into view, never appears in it
+const FAR = 300         // m past the screen's edges a thing is forgotten
 const KITE = 24         // m of line under a kite as drawn (before LARGER), which hits too
-const SPREAD = 105      // m either side of the rocket's path the rest are placed: inside the screen at its usual zoom
+const SPREAD = 0.55     // of the screen's half-width either side of the rocket's path the rest are placed
 const COAST = 0.25      // of a band's aim while the rocket coasts: it can turn but not move aside
 const LANE = 14         // m kept clear beside the path, past an unaimed thing's half-width
 const FAIR = 0.7        // of its drawn size a thing's hit box is: a near miss looks like a miss
@@ -47,7 +49,8 @@ const VELOCITY: Record<Motion, (dir: 1 | -1, speed: number) => { x: number, y: n
 
 type Rocket = { x: number, y: number, vx: number, vy: number, alt: number, burning: boolean }
 
-export function Sky(opts: { level: Level, seed: number }) {
+// busy: how many things each band holds, how many come at the rocket, how fast they go
+export function Sky(opts: { level: Level, seed: number, busy: Busy }) {
 	const random = Random(opts.seed * 13 + 5)
 	const list: Flier[] = []
 	let next = START
@@ -55,14 +58,14 @@ export function Sky(opts: { level: Level, seed: number }) {
 	return {
 		list: () => list as readonly Flier[],
 		// rocket: its middle, velocity and its foot's height, all from the ground, and whether its engines
-		// burn (without them it can't dodge)
-		step(dt: number, rocket: Rocket) {
-			const reach = rocket.alt + Math.max(SEEN, rocket.vy * AHEAD)
-			while (rocket.vy > 0 && next < reach) next += place(next, rocket)
+		// burn (without them it can't dodge); sight: how far the screen reaches round it
+		step(dt: number, rocket: Rocket, sight: Sight) {
+			const reach = rocket.y + Math.max(sight.up + MARGIN, rocket.vy * AHEAD)
+			while (rocket.vy > 0 && next < reach) next += place(next, rocket, sight)
 			for (const f of list) move(f, dt)
 			for (let i = list.length - 1; i >= 0; i--) {
 				const f = list[i]
-				if (Math.abs(f.x - rocket.x) > FAR || Math.abs(f.y - rocket.y) > FAR) list.splice(i, 1)
+				if (Math.abs(f.x - rocket.x) > sight.side + FAR || f.y - rocket.y > reach - rocket.y + FAR || rocket.y - f.y > sight.down + FAR) list.splice(i, 1)
 			}
 		},
 		// the first thing, not already hit, that touches the rocket: points along its axis, each with
@@ -90,11 +93,13 @@ export function Sky(opts: { level: Level, seed: number }) {
 	}
 
 	// things at height y, of a kind the band there holds; how far up the next goes
-	function place(y: number, rocket: Rocket): number {
+	function place(y: number, rocket: Rocket, sight: Sight): number {
 		const real = squeeze.real(y)
 		const band = zone(opts.level, real)
+		const busy = opts.busy.zones[band.id]
+		if (!busy) throw new Error(`Sky: no tuning for the band "${band.id}"`)
 		const upper = opts.level.zones[opts.level.zones.indexOf(band) + 1]?.from ?? Infinity
-		if (!band.density) return Math.max(100, squeeze.view(upper) - y)
+		if (!busy.density) return Math.max(100, squeeze.view(upper) - y)
 		const id = pick(band.fliers)
 		const k = FLIERS[id]
 		// when the rocket would get there, and where it would be
@@ -104,9 +109,9 @@ export function Sky(opts: { level: Level, seed: number }) {
 		// margin, so they fill the screen but only meet a rocket that steers into them
 		const clear = k.size.w * LARGER / 2 + LANE
 		const side = random.next() < 0.5 ? -1 : 1
-		const at = path + (random.next() < band.aimed * (rocket.burning ? 1 : COAST) ? random.range(-10, 10) : side * random.range(clear, Math.max(clear + 20, SPREAD)))
+		const at = path + (random.next() < busy.aimed * (rocket.burning ? 1 : COAST) ? random.range(-10, 10) : side * random.range(clear, Math.max(clear + 20, sight.side * SPREAD)))
 		const dir: 1 | -1 = random.next() < 0.5 ? 1 : -1
-		const speed = random.range(k.speed[0], k.speed[1])
+		const speed = random.range(k.speed[0], k.speed[1]) * opts.busy.speed
 		for (let i = 0; i < k.flock; i++) {
 			// a flock flies in a V behind its leader
 			const back = Math.ceil(i / 2) * (i % 2 ? 1 : -1)
@@ -121,7 +126,7 @@ export function Sky(opts: { level: Level, seed: number }) {
 			})
 		}
 		const through = (real - band.from) / Math.max(1, (Number.isFinite(upper) ? upper : band.from * 2) - band.from)
-		return 100 / (band.density * (1 + 0.6 * through)) * random.range(0.6, 1.4)
+		return 100 / (busy.density * (1 + 0.6 * through)) * random.range(0.6, 1.4)
 	}
 
 	function pick(fliers: { id: FlierId, weight: number }[]): FlierId {

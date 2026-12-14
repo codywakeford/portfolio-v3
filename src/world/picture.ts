@@ -24,7 +24,7 @@ export type Picture = {
 	// while set, everything drawn is also reflected in water about this y; null ends it
 	mirror(y: number | null): void
 	// art under a key, drawn once; it lands with its anchor at x, y
-	sprite(key: string, box: Box, draw: Draw, x: number, y: number): void
+	sprite(key: string, box: Box, draw: Draw, x: number, y: number, alpha?: number): void
 	// a square of art pixels, size across
 	dot(x: number, y: number, size: number, color: Rgb, alpha?: number): void
 }
@@ -54,8 +54,9 @@ export function raw(ctx: CanvasRenderingContext2D, pixel: number, view: { w: num
 			}
 		},
 		// the raw view is for checking the drawings themselves: it draws no rings
-		sprite(_key, _box, draw, x, y) {
+		sprite(_key, _box, draw, x, y, alpha = 1) {
 			ctx.save()
+			ctx.globalAlpha = alpha
 			ctx.translate(x, y)
 			draw(ctx)
 			ctx.restore()

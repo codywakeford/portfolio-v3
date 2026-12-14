@@ -42,9 +42,9 @@ watch(() => hud.sky, (now, was) => {
 			<p class="speed">{{ format.speed(hud.speed) }}</p>
 		</div>
 
+		<button v-if="flying" class="glass end" type="button" @click.stop="emit('end')">Press <kbd>Esc</kbd> to return</button>
 		<div class="corner">
 			<p class="coins">{{ format.coins(coins) }}<span v-for="p in pops" :key="p.id" class="pop">+{{ p.n }}</span></p>
-			<button v-if="flying" class="glass end" type="button" @click.stop="emit('end')">Press <kbd>Esc</kbd> to return</button>
 		</div>
 
 		<div class="gauges">
@@ -91,7 +91,7 @@ p { margin: 0; }
 .coins { position: relative; font: 400 30px/1 var(--pixel); color: var(--coin); text-shadow: 3px 3px 0 #000; }
 .pop { position: absolute; right: 0; top: 100%; font-size: 16px; color: var(--coin); animation: pop 0.8s steps(8) forwards; }
 @keyframes pop { from { transform: translateY(12px); opacity: 1; } to { transform: translateY(-26px); opacity: 0; } }
-.end { pointer-events: auto; padding: 7px 10px; font: 11px var(--pixel); color: var(--ink-soft); border: 1px solid var(--rule-strong); border-radius: var(--radius); cursor: pointer; }
+.end { position: absolute; top: 28px; left: var(--gutter); pointer-events: auto; padding: 7px 10px; font: 11px var(--pixel); color: var(--ink-soft); border: 1px solid var(--rule-strong); border-radius: var(--radius); cursor: pointer; }
 .end:hover { color: var(--ink); border-color: var(--accent); background: var(--accent-lo); }
 kbd { margin: 0 3px; padding: 0 4px; font: 10px var(--pixel); color: var(--ink-soft); border: 1px solid var(--rule-strong); border-radius: 2px; }
 .gauges { position: absolute; left: var(--gutter); bottom: 32px; display: flex; gap: 10px; align-items: flex-end; }

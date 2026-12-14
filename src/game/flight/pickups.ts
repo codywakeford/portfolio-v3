@@ -3,6 +3,8 @@
 // cells, each holding at most one group, kept inside it so groups never touch; a cell is filled from
 // its own hash when the rocket comes near and forgotten when it's far, and what's been caught stays
 // caught. Higher up, fewer cells hold anything.
+import type { Busy } from '../tune'
+import type { Sight } from '../../world/play'
 import { Random } from '../../world/random'
 
 export type Pickup = { x: number, y: number, kind: 'coin' | 'fuel', phase: number, key: string }
@@ -10,11 +12,10 @@ export type Pickup = { x: number, y: number, kind: 'coin' | 'fuel', phase: numbe
 const CELL = 80      // m square that holds at most one group
 const STEP = 6       // m between coins in a shape
 const GAP = 10       // m kept clear round a group, inside its cell
-const FUEL = 0.18    // the share of groups that are a fuel can
 const CLEAR = 110    // m above the deck kept empty: the tower's 72 m and room to get going
 const RIPPLE = 0.12  // s each coin in a group spins behind the one before
-const NEAR = 400     // m round the rocket cells are filled
-const FAR = 700      // and forgotten
+const NEAR = 120     // m past the screen's edges cells are filled, so a group is there before it's seen
+const FAR = 400      // and past that, forgotten
 
 // each shape as offsets from its middle, in coin steps
 const SHAPES: [number, number][][] = [
@@ -26,23 +27,25 @@ const SHAPES: [number, number][][] = [
 	[[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]],
 ]
 
-// deck: m the pad stands the rocket up, so heights count from it
-export function Pickups(opts: { seed: number, deck: number }) {
+// deck: m the pad stands the rocket up, so heights count from it; busy: how likely coins are, and
+// how many are fuel
+export function Pickups(opts: { seed: number, deck: number, busy: Busy }) {
 	const cells = new Map<string, Pickup[]>()
 	const caught = new Set<string>()
 
 	return {
-		// fill the cells round where the rocket is, and forget those far behind
-		around(x: number, y: number) {
-			for (let cx = Math.floor((x - NEAR) / CELL); cx <= Math.floor((x + NEAR) / CELL); cx++) {
-				for (let cy = Math.floor((y - NEAR) / CELL); cy <= Math.floor((y + NEAR) / CELL); cy++) {
+		// fill the cells round what the screen shows of the sky, and forget those far behind
+		around(x: number, y: number, sight: Sight) {
+			const side = sight.side + NEAR
+			for (let cx = Math.floor((x - side) / CELL); cx <= Math.floor((x + side) / CELL); cx++) {
+				for (let cy = Math.floor((y - sight.down - NEAR) / CELL); cy <= Math.floor((y + sight.up + NEAR) / CELL); cy++) {
 					const key = `${cx},${cy}`
 					if (!cells.has(key)) cells.set(key, fill(cx, cy, key))
 				}
 			}
 			for (const key of cells.keys()) {
 				const [cx, cy] = key.split(',').map(Number)
-				if (Math.abs((cx + 0.5) * CELL - x) > FAR || Math.abs((cy + 0.5) * CELL - y) > FAR) cells.delete(key)
+				if (Math.abs((cx + 0.5) * CELL - x) > side + FAR || Math.abs((cy + 0.5) * CELL - y) > sight.up + NEAR + FAR) cells.delete(key)
 			}
 		},
 		live(): Pickup[] {
@@ -59,8 +62,8 @@ export function Pickups(opts: { seed: number, deck: number }) {
 	function fill(cx: number, cy: number, cell: string): Pickup[] {
 		const random = Random((Math.imul(cx, 0x9e3779b1) ^ Math.imul(cy, 0x85ebca77) ^ Math.imul(opts.seed * 7 + 3, 0xc2b2ae3d)) >>> 0)
 		const up = (cy + 0.5) * CELL - opts.deck
-		if (up < CLEAR || random.next() > Math.min(0.6, 14 / (26 + up * 0.06))) return []
-		const fuel = random.next() < FUEL
+		if (up < CLEAR || random.next() > Math.min(0.6, 14 / (26 + up * 0.06)) * opts.busy.coins) return []
+		const fuel = random.next() < opts.busy.fuel
 		const shape = fuel ? [[0, 0] as [number, number]] : SHAPES[Math.floor(random.next() * SHAPES.length)]
 		const r = Math.max(...shape.map(([a, b]) => Math.hypot(a, b))) * STEP + 3
 		const room = CELL / 2 - r - GAP / 2

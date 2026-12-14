@@ -2,16 +2,11 @@
 // thinning air, gravity, until a second after the last tank runs dry. What the pad shows before launch.
 import { burn, full, mass, spent } from './flight/stack'
 import type { Figures } from './figures'
+import type { Laws } from './tune'
 
-const G = 9.81
-const SEA = 1.225  // kg/m³
-const SCALE = 8500 // m: the air thins by e every scale height
 const DT = 0.01
 
-// The rules the prediction and the flight share:
-// what flying without fins costs: thrust wasted on the wobble, and the air met askew
-export const UNSTABLE = { thrust: 0.7, drag: 1.6 }
-// how long a flight lasts once the last tank is dry: long enough to reach a fuel can, if one's close
+// The rule the prediction and the flight share: how long a flight lasts once the last tank is dry: long enough to reach a fuel can, if one's close
 export const GRACE = 1
 
 export type Prediction = {
@@ -22,7 +17,9 @@ export type Prediction = {
 }
 
 // lengths: of what's flying with each stage still on, so the foot rises as stages drop
-export function predict(f: Figures, lengths: number[]): Prediction {
+export function predict(f: Figures, lengths: number[], laws: Laws): Prediction {
+	const G = laws.gravity
+	const UNSTABLE = laws.unstable
 	const none = { apogee: 0, flight: 0, burn: 0, top: 0 }
 	// a rocket too weak to lift itself sits there
 	if (f.thrust * (f.stable ? 1 : UNSTABLE.thrust) <= f.mass * G) return none
@@ -39,7 +36,7 @@ export function predict(f: Figures, lengths: number[]): Prediction {
 	while (dry < GRACE && t < 3600) {
 		const m = mass(f, tanks)
 		const b = burn(f, tanks, 1, DT)
-		const drag = 0.5 * SEA * Math.exp(-h / SCALE) * v * Math.abs(v) * cd * f.area
+		const drag = 0.5 * laws.air * Math.exp(-h / laws.thin) * v * Math.abs(v) * cd * f.area
 		const a = (b.thrust * (f.stable ? 1 : UNSTABLE.thrust) - drag) / m - G
 		v += a * DT
 		h += v * DT

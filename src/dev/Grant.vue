@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Game } from '../game'
 
-// Dev only: coins to try the tree before there are flights to earn them, and everything the choices
-// made so far allow, each part at the top of its levels.
+// Dev only: coins to try the tree before there are flights to earn them, everything the choices made
+// so far allow (each part at the top of its levels), and a fresh save, to buy back up from nothing.
 defineProps<{ game: Game }>()
 </script>
 
@@ -12,6 +12,7 @@ defineProps<{ game: Game }>()
 		<button type="button" @click="game.grant(10_000)">+10k</button>
 		<button type="button" @click="game.grant(1_000_000)">+1M</button>
 		<button type="button" @click="game.everything()">fill path</button>
+		<button type="button" @click="game.reset()">reset</button>
 		<i>dev</i>
 	</p>
 </template>

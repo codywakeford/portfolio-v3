@@ -5,20 +5,18 @@
 // curve, not a slide. A step is a value function: a body and its inputs in, the next body out.
 import { noise } from '../../world/random'
 import type { Figures } from '../figures'
-import { GRACE, UNSTABLE } from '../predict'
+import { GRACE } from '../predict'
+import type { Laws } from '../tune'
 import { burn, current, full, mass, spent, type Tanks } from './stack'
 
-const G = 9.81
-const SEA = 1.225
-const SCALE = 8500
-// The nose is arcade, not aerodynamics: A/D set the turn rate the nose works up to, and beat the
-// drift. A finless rocket drifts off its heading, a little slower than it can be turned back; a
-// finned one holds it. How quickly the nose answers grows with the turn rate: junk is sluggish.
-const WOBBLE = 12 * Math.PI / 180   // rad/s: the finless drift at its strongest
-const DRIFT = 0.5                   // how fast the drift changes its mind
+// The nose is arcade, not aerodynamics: A/D set the turn rate the nose works up to. Off the rail a
+// rocket topples: it leans one way and keeps falling that way, harder the further over it is, so left
+// alone it arcs to the side and comes down, and flying it is holding it up. Caught early, steering
+// beats it; past the point its topple outruns the turn rate, it's gone (the laws and each rocket's
+// feel set how hard: tune.ts). How quickly the nose answers grows with the turn rate: junk is sluggish.
+const TIP = 0.2                     // of its full topple a rocket has standing straight up
+const OVER = 45 * Math.PI / 180     // rad over it has the whole of it
 const VANE = 2.5                    // how hard fins turn a coasting rocket's nose into its fall
-// how hard the air turns the path towards the nose, at sea level: 1/s
-const FOLLOW = { finned: 2.5, bare: 0.8 }
 // steering swings the nozzle a few degrees off the axis: that's what turns the rocket, and the thrust
 // never leaves its length by more
 const GIMBAL = 6 * Math.PI / 180
@@ -40,8 +38,8 @@ export type Body = {
 }
 
 // what's flying: its figures, its length with each stage still on (the middle is half of it up),
-// and the seed of its drift
-export type Craft = { figures: Figures, lengths: number[], seed: number }
+// the seed of its drift, and the laws it flies under
+export type Craft = { figures: Figures, lengths: number[], seed: number, laws: Laws }
 
 export type Input = { up: boolean, down: boolean, left: boolean, right: boolean }
 
@@ -62,22 +60,30 @@ export const altitude = (b: Body, c: Craft) => b.y - length(b, c) / 2
 
 export function step(b: Body, c: Craft, input: Input, dt: number): { body: Body, end: End | null, events: Events } {
 	const f = c.figures
+	const laws = c.laws
+	const G = laws.gravity
 	const m = mass(f, b.tanks)
 	const alt = altitude(b, c)
 	// solids burn flat out until they're spent; liquids follow the throttle
 	const throttle = current(f, b.tanks)?.throttle ? clamp(b.throttle + ((input.up ? 1 : 0) - (input.down ? 1 : 0)) * 1.5 * dt, 0, 1) : 1
 	const burned = burn(f, b.tanks, throttle, dt)
 	const burning = burned.thrust > 0
-	const thrust = burned.thrust * (f.stable ? 1 : UNSTABLE.thrust)
+	const thrust = burned.thrust * (f.stable ? 1 : laws.unstable.thrust)
 	const speed = Math.hypot(b.vx, b.vy)
-	const rho = SEA * Math.exp(-Math.max(0, alt) / SCALE)
+	const rho = laws.air * Math.exp(-Math.max(0, alt) / laws.thin)
 
 	// the nose: the rate it works towards, and how quickly it gets there
 	const turn = f.turn * Math.PI / 180
 	const steer = ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * turn
 	let target = steer
-	if (!f.stable && b.left) target += (noise(b.t * DRIFT, c.seed) - 0.5) * 2 * WOBBLE
-	else if (f.stable && !burning && speed > 2 && steer === 0) target = wrap(Math.atan2(b.vx, b.vy) - b.angle) * VANE * Math.min(1, speed / 20)
+	if (f.stable && !burning && speed > 2 && steer === 0) target = wrap(Math.atan2(b.vx, b.vy) - b.angle) * VANE * Math.min(1, speed / 20)
+	if (f.lean > 0 && b.left) {
+		// which way it falls: the way it's tipped, or straight up, the way its seed leans
+		const way = Math.abs(b.angle) > 0.002 ? Math.sign(b.angle) : (noise(0, c.seed) < 0.5 ? -1 : 1)
+		const over = Math.min(1, TIP + (1 - TIP) * Math.abs(b.angle) / OVER)
+		const gust = 1 + (noise(b.t * laws.gusts, c.seed + 7) - 0.5) * 0.6
+		target += way * f.lean * over * gust
+	}
 	const grip = 1.5 + f.turn / 15
 	// on the pad's rail it can't turn: it leaves pointing straight up
 	const railed = !b.left || alt < f.rail
@@ -88,7 +94,7 @@ export function step(b: Body, c: Craft, input: Input, dt: number): { body: Body,
 	const push = railed ? 0 : angle + gimbal
 
 	// forces
-	const drag = 0.5 * rho * speed * speed * f.cd * (f.stable ? 1 : UNSTABLE.drag) * f.area
+	const drag = 0.5 * rho * speed * speed * f.cd * (f.stable ? 1 : laws.unstable.drag) * f.area
 	let ax = (thrust * Math.sin(push) - (speed > 0 ? drag * b.vx / speed : 0)) / m
 	let ay = (thrust * Math.cos(push) - (speed > 0 ? drag * b.vy / speed : 0)) / m - G
 	// on the deck until thrust beats weight
@@ -106,7 +112,7 @@ export function step(b: Body, c: Craft, input: Input, dt: number): { body: Body,
 	if (b.left && burning && v > 1 && Math.abs(off) < Math.PI / 2) {
 		const heading = Math.atan2(vx, vy)
 		const toward = off
-		const k = (f.stable ? FOLLOW.finned : FOLLOW.bare) * (rho / SEA) * Math.min(1, v / 15)
+		const k = (f.stable ? laws.follow : laws.slide) * (rho / laws.air) * Math.min(1, v / 15)
 		const turned = heading + toward * Math.min(1, k * dt)
 		vx = Math.sin(turned) * v
 		vy = Math.cos(turned) * v

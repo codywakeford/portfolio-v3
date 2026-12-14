@@ -4,6 +4,7 @@
 // second's up it ends, but the rocket coasts on under the result. The body flies in real metres; what
 // it meets, and where it's drawn, is the squeezed sky (world/squeeze): the run keeps where the rocket
 // is in it, moving as the body does, squeezed by the height it's at.
+import type { Tuning } from '../tune'
 import { altitude, launch, length, step, type Body, type Craft, type End, type Input } from './physics'
 import { Effects, type Nozzle } from './effects'
 import { Pickups } from './pickups'
@@ -16,7 +17,7 @@ import { squeeze } from '../../world/squeeze'
 import { current } from './stack'
 import { height, layout, remaining, type Build } from '../../world/art'
 import type { Figures } from '../figures'
-import type { FlightView, Focus } from '../../world/play'
+import type { FlightView, Focus, Sight } from '../../world/play'
 
 const DT = 1 / 120
 const REACH = 3     // m from the rocket's length a pickup is caught
@@ -29,7 +30,8 @@ export const SKY_COIN = 2
 const STILL: Input = { up: false, down: false, left: false, right: false }
 
 // deck: m the pad stands the rocket up
-export function Run(opts: { figures: Figures, build: Build, deck: number, seed: number, level: Level }) {
+// tune: the laws it flies under and how busy the sky is, read live so a dev change is felt mid-flight
+export function Run(opts: { figures: Figures, build: Build, deck: number, seed: number, level: Level, tune: Tuning }) {
 	const f = opts.figures
 	const lengths = opts.build.stages.map((_, i) => height(remaining(opts.build, i, false)))
 	// where the boosters sit: either side of the axis, their feet level with the rocket's
@@ -37,11 +39,13 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 	const effects = Effects({ seed: opts.seed })
 	const billows = Billows({ seed: opts.seed, deck: opts.deck })
 	const drops = Drops({ seed: opts.seed, landed: (x, water) => effects.splash(x, water) })
-	const pickups = Pickups({ seed: opts.seed, deck: opts.deck })
-	const sky = Sky({ level: opts.level, seed: opts.seed })
+	const pickups = Pickups({ seed: opts.seed, deck: opts.deck, busy: opts.tune.sky })
+	const sky = Sky({ level: opts.level, seed: opts.seed, busy: opts.tune.sky })
 	// the widest stage, for what touches it
 	const girth = Math.max(...opts.build.stages.map(s => s.d)) / 2
-	const craft: Craft = { figures: f, lengths: lengths, seed: opts.seed }
+	const craft: Craft = { figures: f, lengths: lengths, seed: opts.seed, laws: opts.tune.laws }
+	// how far the screen reaches round the rocket, as the last step was told
+	let sight: Sight = { up: 0, down: 0, side: 0 }
 	let body: Body = launch(craft)
 	let end: End | null = null
 	let taken = 0
@@ -63,7 +67,8 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		taken: () => taken,
 		hull: () => hull,
 		settled: () => end !== null && effects.calm(),
-		step(dt: number, input: Input) {
+		step(dt: number, input: Input, seeing: Sight) {
+			sight = seeing
 			carry += Math.min(dt, 0.1)
 			while (carry >= DT) {
 				carry -= DT
@@ -83,7 +88,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 				}
 				const v = speed()
 				const nozzles = end ? [] : lit()
-				sky.step(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y, alt: foot().y, burning: nozzles.length > 0 })
+				sky.step(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y, alt: foot().y, burning: nozzles.length > 0 }, sight)
 				grace = Math.max(0, grace - DT)
 				if (!end && body.left && grace === 0) dodge()
 				billows.step(DT, nozzles.length ? foot() : null)
@@ -187,7 +192,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		const a = foot()
 		const { ax, ay } = axes(body)
 		const tall = length(body, craft)
-		pickups.around(seen.x, seen.y)
+		pickups.around(seen.x, seen.y, sight)
 		for (const p of pickups.live()) {
 			const along = Math.min(tall, Math.max(0, (p.x - a.x) * ax + (p.y - a.y) * ay))
 			const px = a.x + ax * along
@@ -216,7 +221,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		const points = Array.from({ length: Math.ceil(tall) + 1 }, (_, i) => ({ x: a.x + ax * Math.min(i, tall), y: a.y + ay * Math.min(i, tall) }))
 		const hit = sky.touching(points, girth)
 		if (!hit) return
-		const k = FLIERS[hit.id]
+		const k = { ...FLIERS[hit.id], knock: FLIERS[hit.id].knock * opts.tune.sky.knock }
 		const middle = seen
 		// a knock is felt as the drawn rocket's: up high a metre drawn is many real ones
 		const rate = squeeze.rate(body.y + opts.deck)

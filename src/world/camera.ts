@@ -33,5 +33,6 @@ export function Camera(opts: { ppm: number, ground: number, centre: number, view
 
 export type Camera = ReturnType<typeof Camera>
 
-// a metre is six pixels near the ground: the barrel rocket stands about 95px tall
-export const PPM = 6
+// a metre is four and a half pixels near the ground: the barrel rocket stands about 70px tall, small
+// enough on the screen that there's sky ahead to read
+export const PPM = 4.5

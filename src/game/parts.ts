@@ -79,7 +79,7 @@ export const PARTS: Part[] = [
 	{ id: 'decoupler', name: 'Decoupler', slot: 'rig', art: null, cost: 400, stats: { mass: 0, stages: 2 }, step: null, note: 'A second stage: when the first runs dry it drops away and the next lights.' },
 	{ id: 'third-stage', name: 'Third stage', slot: 'rig', art: null, cost: 3000, stats: { mass: 0, stages: 3 }, step: null, note: 'Room for one more stage on top.' },
 
-	// fins: without them, a rocket wobbles and can barely be steered
+	// fins: without them, a rocket topples harder and can barely be steered
 	{ id: 'planks', name: 'Nailed planks', slot: 'fins', art: 'planks', cost: 60, stats: { mass: 3.4, cd: 0.08, turn: 30 }, step: { stat: 'turn', by: 0.15 }, note: 'Nailed on. Mostly straight.' },
 	{ id: 'alu-fins', name: 'Aluminium fins', slot: 'fins', art: 'fins', cost: 450, stats: { mass: 6.7, cd: 0.05, turn: 50 }, step: { stat: 'turn', by: 0.15 }, note: 'Thin, true and stiff.' },
 	{ id: 'carbon-fins', name: 'Carbon fins', slot: 'fins', art: 'carbon-fins', cost: 1400, stats: { mass: 4, cd: 0.04, turn: 70 }, step: { stat: 'turn', by: 0.15 }, note: 'Swept and thin: sharp turns for little drag.' },

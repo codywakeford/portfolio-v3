@@ -47,11 +47,11 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 		pixel: () => look.pixel,
 		sky(s) { sky = s },
 		mirror(y) { mirror = y === null ? null : Math.round(y / look.pixel) * look.pixel },
-		sprite(key, box, draw, x, y) {
+		sprite(key, box, draw, x, y, alpha = 1) {
 			const s = sprites.get(key, box, draw)
 			const px = look.pixel
 			// on the art-pixel grid, so every sprite's pixels line up with the sky's
-			quad([(Math.round(x / px) - s.ax) * px, (Math.round(y / px) - s.ay) * px, s.w * px, s.h * px], s.uv, [1, 1, 1, 1])
+			quad([(Math.round(x / px) - s.ax) * px, (Math.round(y / px) - s.ay) * px, s.w * px, s.h * px], s.uv, [1, 1, 1, alpha])
 		},
 		dot(x, y, size, color, alpha = 1) {
 			const px = look.pixel

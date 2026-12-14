@@ -12,6 +12,7 @@ import { brought, fit } from './fit'
 import { height, remaining } from '../world/art'
 import { PPM } from '../world/camera'
 import type { Mark } from '../world/play'
+import type { Tune } from './tune'
 
 // what clicking a node of the tree would do
 export type Offer =
@@ -29,26 +30,30 @@ export type Inspect = { kind: 'rocket', id: string } | { kind: 'part', id: strin
 export type HangarState = { coins: number, owned: Owned, rockets: string[], rocket: string }
 
 // the tallest a rocket is drawn on the pad, in pixels: past it the whole world is drawn smaller
-const FIT = 330
+const FIT = 250
 
-export function Hangar(opts: { state: HangarState }) {
+// tune: the laws and each rocket's feel, which its figures follow live
+export function Hangar(opts: { state: HangarState, tune: Tune }) {
 	const state = opts.state
+	const tune = opts.tune
 	const ui = reactive({
 		open: false,                      // the tree is in the sky
 		inspect: null as Inspect | null,  // under the pointer
+		pointing: false,                  // the pointer's on the rocket or its tower: all of it is traced
 	})
 	// dev only: a ship put on the pad as it is, until a rocket is chosen
 	const trial = ref<Ship | null>(null)
 
-	const assess = (ship: Ship, owned: Owned) => {
-		const f = figures(ship, owned)
+	// a ship as the rocket it's fitted to flies it
+	const assess = (ship: Ship, owned: Owned, id: string) => {
+		const f = figures(ship, owned, { laws: tune.now.laws, feel: tune.feel(id) })
 		const art = build(ship)
 		const lengths = art.stages.map((_, i) => height(remaining(art, i, false)))
-		return { ship: ship, build: art, figures: f, prediction: predict(f, lengths), refusal: refusal(ship, f.twr) }
+		return { ship: ship, build: art, figures: f, prediction: predict(f, lengths, tune.now.laws), refusal: refusal(ship, f.twr) }
 	}
 	const fitted = (owned: Owned) => trial.value ?? fit(state.rocket, owned)
 
-	const now = computed(() => assess(fitted(state.owned), state.owned))
+	const now = computed(() => assess(fitted(state.owned), state.owned, state.rocket))
 	// what's being looked at instead: a rocket as it would fly, or the pad rocket with a part bought or
 	// a level up
 	const preview = computed(() => {
@@ -59,13 +64,13 @@ export function Hangar(opts: { state: HangarState }) {
 			const frame = rocket(look.id).ship
 			if (!frame || o.kind === 'flying') return null
 			const owned = { ...Object.fromEntries(brought(look.id).map(id => [id, 0])), ...state.owned }
-			return assess(fit(look.id, owned), owned)
+			return assess(fit(look.id, owned), owned, look.id)
 		}
 		if (o.kind === 'buy') {
 			const owned = { ...state.owned, [look.id]: 0 }
-			return assess(fitted(owned), owned)
+			return assess(fitted(owned), owned, state.rocket)
 		}
-		if (o.kind === 'upgrade') return assess(fitted(state.owned), { ...state.owned, [look.id]: o.level + 1 })
+		if (o.kind === 'upgrade') return assess(fitted(state.owned), { ...state.owned, [look.id]: o.level + 1 }, state.rocket)
 		return null
 	})
 
@@ -114,6 +119,7 @@ export function Hangar(opts: { state: HangarState }) {
 		ppm: computed(() => Math.min(PPM, Math.floor(FIT / Math.max(1, height(now.value.build)) * 2) / 2)),
 		// how the world traces a piece of the pad rocket: the one whose part is under the pointer
 		mark: (socket: string): Mark => {
+			if (ui.pointing) return 'hover'
 			const look = ui.inspect
 			return look?.kind === 'part' && sockets(now.value.ship, look.id).includes(socket) ? 'hover' : null
 		},
@@ -144,6 +150,7 @@ export function Hangar(opts: { state: HangarState }) {
 		clear() {
 			ui.open = false
 			ui.inspect = null
+			ui.pointing = false
 		},
 	}
 }

@@ -32,6 +32,10 @@ export type FlightView = {
 
 export type Focus = { x: number, y: number, shake: number }
 
+// m the screen shows from the rocket: up to its top, down to its foot, out to either side, so what's
+// placed round a flight is there before it comes into view
+export type Sight = { up: number, down: number, side: number }
+
 // how a piece of the rocket, or the pad, is marked on the pad: traced when hovered, or chosen
 export type Mark = 'hover' | 'open' | null
 
@@ -43,5 +47,5 @@ export type Play = {
 	flight: () => FlightView | null
 	focus: () => Focus | null
 	best: () => number
-	tick: (dt: number) => void
+	tick: (dt: number, sight: Sight) => void
 }
