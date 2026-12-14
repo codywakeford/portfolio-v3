@@ -1,13 +1,23 @@
-// The frame loop: every animation frame, asleep while the tab is hidden. It keeps the last second's
-// timings: how long a frame's own work took on the CPU, and how often frames actually came.
+// The frame loop: at most 60 frames a second, asleep while the tab is hidden. A faster display's
+// refreshes are skipped to keep to it: each frame is due a sixtieth after the last was due, so a
+// 144 Hz screen draws every second or third refresh and averages 60, and a 60 Hz one draws every
+// refresh despite its jitter. It keeps the last second's timings: how long a frame's own work took on
+// the CPU, and how often frames actually came.
+const INTERVAL = 1000 / 60   // ms between frames, at the least on average
+const SLACK = 2              // ms early a refresh may come and still draw, for a 60 Hz display's jitter
+
 export function Loop(opts: { tick: (t: number) => void }) {
 	let frame = 0
 	let previous = 0
+	let due = 0
 	const start = performance.now()
 	const work: number[] = []
 	const gaps: number[] = []
 	const run = (now: number) => {
 		frame = requestAnimationFrame(run)
+		if (now < due - SLACK) return
+		// a frame late by more than one is dropped, not made up
+		due = Math.max(due + INTERVAL, now)
 		const before = performance.now()
 		opts.tick((now - start) / 1000)
 		keep(work, performance.now() - before)
@@ -17,6 +27,7 @@ export function Loop(opts: { tick: (t: number) => void }) {
 	const visibility = () => {
 		cancelAnimationFrame(frame)
 		previous = 0
+		due = 0
 		if (!document.hidden) frame = requestAnimationFrame(run)
 	}
 	return {

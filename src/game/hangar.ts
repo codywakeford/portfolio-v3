@@ -1,6 +1,7 @@
 // The hangar at the pad: the research tree (open in the sky over the rocket: what each node would
 // cost, which are closed by the rockets you chose), the rocket on the pad as its research fits it, and
-// what's being looked at in the tree, so the panels can show what it would change.
+// what's being looked at in the tree, so the panels can show what it would change. A part owned is
+// fitted or not: clicking one that isn't puts it on, and right-clicking one takes it off (fit.ts).
 import { computed, reactive, ref } from 'vue'
 import { LEVELS, at, part, upgradeCost } from './parts'
 import { build, refusal, type Ship } from './ship'
@@ -8,7 +9,7 @@ import { figures, type Owned } from './figures'
 import { predict } from './predict'
 import { isRocket, rocket } from './rockets'
 import { closer, done, node } from './tree'
-import { brought, fit } from './fit'
+import { aboard, brought, choice, fit, type Fitted } from './fit'
 import { height, remaining } from '../world/art'
 import { PPM } from '../world/camera'
 import type { Mark } from '../world/play'
@@ -18,8 +19,8 @@ import type { Tune } from './tune'
 export type Offer =
 	| { kind: 'flying' }                                     // the rocket on the pad
 	| { kind: 'owned' }                                      // a rocket of yours: fly it instead
-	| { kind: 'upgrade', level: number, cost: number, afford: boolean }  // a part of yours, a level up
-	| { kind: 'max' }                                        // a part of yours, as good as it gets
+	| { kind: 'upgrade', level: number, cost: number, afford: boolean, on: boolean }  // a part of yours, a level up; on: fitted
+	| { kind: 'max', on: boolean }                           // a part of yours, as good as it gets
 	| { kind: 'buy', cost: number, afford: boolean }
 	| { kind: 'locked', needs: string }                      // what's under it isn't yours, or isn't at the top yet
 	| { kind: 'closed', by: string }                         // another rocket was chosen under it
@@ -30,7 +31,7 @@ export type Inspect = { kind: 'rocket', id: string } | { kind: 'part', id: strin
 // the two trees: the rocket's research, opened by clicking it, and the pad's, by clicking the pad
 export type Which = 'rocket' | 'pad'
 
-export type HangarState = { coins: number, owned: Owned, rockets: string[], rocket: string }
+export type HangarState = { coins: number, owned: Owned, rockets: string[], rocket: string, fitted: Fitted }
 
 // the tallest a rocket is drawn on the pad, in pixels: past it the whole world is drawn smaller
 const FIT = 250
@@ -54,7 +55,7 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 		const lengths = art.stages.map((_, i) => height(remaining(art, i, false)))
 		return { ship: ship, build: art, figures: f, prediction: predict(f, lengths, tune.now.laws), refusal: refusal(ship, f.twr) }
 	}
-	const fitted = (owned: Owned) => trial.value ?? fit(state.rocket, owned)
+	const fitted = (owned: Owned, f: Fitted = state.fitted) => trial.value ?? fit(state.rocket, owned, f)
 
 	const now = computed(() => assess(fitted(state.owned), state.owned, state.rocket))
 	// what's being looked at instead: a rocket as it would fly, or the pad rocket with a part bought or
@@ -73,6 +74,8 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 			const owned = { ...state.owned, [look.id]: 0 }
 			return assess(fitted(owned), owned, state.rocket)
 		}
+		// a part of yours not fitted: the ship with it on
+		if ((o.kind === 'upgrade' || o.kind === 'max') && !o.on) return assess(fitted(state.owned, wearing(look.id, true)), state.owned, state.rocket)
 		if (o.kind === 'upgrade') return assess(fitted(state.owned), { ...state.owned, [look.id]: o.level + 1 }, state.rocket)
 		return null
 	})
@@ -93,9 +96,10 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 		const level = state.owned[id]
 		if (!isRocket(id) && level !== undefined) {
 			const p = part(id)
-			if (!p.step || level >= LEVELS) return { kind: 'max' }
+			const on = choice(p).whose === 'always' || aboard(now.value.ship, id)
+			if (!p.step || level >= LEVELS) return { kind: 'max', on: on }
 			const cost = price(upgradeCost(p, level))
-			return { kind: 'upgrade', level: level, cost: cost, afford: state.coins >= cost }
+			return { kind: 'upgrade', level: level, cost: cost, afford: state.coins >= cost, on: on }
 		}
 		if (parent && !done(parent, state.owned, state.rockets)) return { kind: 'locked', needs: name(parent) }
 		if (isRocket(id) && !(rocket(id).pad in state.owned)) return { kind: 'locked', needs: name(rocket(id).pad) }
@@ -107,6 +111,19 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 	function price(cost: number) {
 		const level = state.owned.workshop
 		return level === undefined ? cost : Math.round(cost * (1 - (at(part('workshop'), level).discount ?? 0)))
+	}
+
+	// what's fitted with a part of yours put on or taken off: picked for its choice (the pad rocket's own,
+	// or every rocket's), or switched on or off. Taken off, a choice is left with nothing picked: the
+	// frame's own
+	function wearing(id: string, on: boolean): Fitted {
+		const f = state.fitted
+		const c = choice(part(id))
+		if (c.whose === 'always') throw new Error(`Hangar: "${id}" is always there, not fitted`)
+		if (c.whose === 'switch') return { ...f, off: on ? f.off.filter(x => x !== id) : [...f.off.filter(x => x !== id), id] }
+		const pick = on ? id : null
+		if (c.whose === 'all') return { ...f, all: { ...f.all, [c.key]: pick } }
+		return { ...f, rockets: { ...f.rockets, [state.rocket]: { ...f.rockets[state.rocket], [c.key]: pick } } }
 	}
 
 	// put a rocket you own on the pad
@@ -137,11 +154,16 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 			ui.open = ui.open === which ? null : which
 			ui.inspect = null
 		},
-		// a node clicked in the tree: a part bought or a level up; a rocket bought and put on the pad, or
-		// put on the pad if it's yours. The tree only offers what can be taken
+		// a node clicked in the tree: a part bought (and fitted), fitted if it's yours and isn't, or a level
+		// up; a rocket bought and put on the pad, or put on the pad if it's yours. The tree only offers
+		// what can be taken
 		take(id: string) {
 			const o = offer(id)
 			if (o.kind === 'owned') return fly(id)
+			if ((o.kind === 'upgrade' || o.kind === 'max') && !o.on) {
+				state.fitted = wearing(id, true)
+				return
+			}
 			if ((o.kind !== 'buy' && o.kind !== 'upgrade') || !o.afford) throw new Error(`Hangar: "${id}" can't be taken (${o.kind})`)
 			state.coins -= o.cost
 			if (o.kind === 'upgrade') {
@@ -150,11 +172,24 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 			}
 			if (!isRocket(id)) {
 				state.owned[id] = 0
+				if (choice(part(id)).whose !== 'always') state.fitted = wearing(id, true)
 				return
 			}
 			for (const p of brought(id)) if (!(p in state.owned)) state.owned[p] = 0
 			state.rockets.push(id)
 			fly(id)
+		},
+		// a node right-clicked: a part of yours fitted is taken off, one that isn't put on. What's always
+		// there (the pad, what's round it) can't be either
+		swap(id: string) {
+			const o = offer(id)
+			if ((o.kind !== 'upgrade' && o.kind !== 'max') || choice(part(id)).whose === 'always') throw new Error(`Hangar: "${id}" can't be fitted or taken off (${o.kind})`)
+			state.fitted = wearing(id, !o.on)
+		},
+		// whether a node can be right-clicked to fit or take off
+		swappable(id: string) {
+			const o = offer(id)
+			return !isRocket(id) && (o.kind === 'upgrade' || o.kind === 'max') && choice(part(id)).whose !== 'always'
 		},
 		// the hangar's state forgotten, for a launch
 		clear() {

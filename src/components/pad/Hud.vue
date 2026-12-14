@@ -68,6 +68,22 @@ watch(() => hud.sky, (now, was) => {
 				</div>
 				<Glyph of="hull" class="icon" />
 			</div>
+			<div v-if="hud.charges !== null && f.bubble" class="gauge">
+				<div class="box column bubble">
+					<i v-for="n in SEGMENTS" :key="n" :class="{ up: hud.charges > 0, filling: hud.charges === 0 && SEGMENTS - n < lit(hud.charging) }" />
+				</div>
+				<Glyph of="bubble" class="icon" />
+			</div>
+			<div v-if="hud.dashes !== null && f.dash" class="gauge">
+				<div class="box column jets">
+					<i v-for="n in f.dash.dashes" :key="n" :class="{ ready: f.dash.dashes - n < hud.dashes }" :style="f.dash.dashes - n === hud.dashes ? { '--fill': `${hud.recharging * 100}%` } : undefined" />
+				</div>
+				<Glyph of="jets" class="icon" />
+			</div>
+			<div v-if="hud.ammo !== null" class="gauge">
+				<p class="box shots" :class="{ empty: hud.ammo === 0 }">{{ hud.ammo }}</p>
+				<Glyph of="ammo" class="icon" />
+			</div>
 		</div>
 
 		<div v-if="flying" class="bottom">
@@ -75,7 +91,7 @@ watch(() => hud.sky, (now, was) => {
 				<i :style="{ width: `${hud.throttle * 100}%` }" />
 				<span>{{ Math.round(hud.throttle * 100) }}%</span>
 			</div>
-			<p class="glass keys"><kbd>A</kbd><kbd>D</kbd> steer · <template v-if="f.throttle"><kbd>W</kbd><kbd>S</kbd> throttle</template><template v-else>solids can't throttle</template> · <kbd>Esc</kbd> return</p>
+			<p class="glass keys"><kbd>A</kbd><kbd>D</kbd> steer · <template v-if="f.throttle"><kbd>W</kbd><kbd>S</kbd> throttle</template><template v-else>solids can't throttle</template><template v-if="f.dash"> · <kbd>Q</kbd><kbd>E</kbd> dash</template><template v-if="game.armed.value"> · <kbd>Click</kbd> fire</template> · <kbd>Esc</kbd> return</p>
 		</div>
 	</div>
 </template>
@@ -105,6 +121,14 @@ kbd { margin: 0 3px; padding: 0 4px; font: 10px var(--pixel); color: var(--ink-s
 .pips { width: 26px; }
 .pips i { height: 14px; background: #4fbf6a; box-shadow: inset 0 -3px 0 #2f8a48; }
 .pips i.lost { background: #3a2226; box-shadow: none; }
+.bubble { width: 22px; }
+.bubble i.up { background: #8fd0ff; box-shadow: inset 0 -3px 0 #3d8fd6; }
+.bubble i.filling { background: #2e5c86; }
+.jets { width: 22px; }
+.jets i { height: 18px; background: linear-gradient(to top, #2e5c86 var(--fill, 0%), #2b3144 var(--fill, 0%)); }
+.jets i.ready { background: #cfe2ff; box-shadow: inset 0 -3px 0 #8fb3e6; }
+.shots { padding: 4px 6px; min-width: 30px; text-align: center; font-size: 14px; color: #f2d16b; }
+.shots.empty { color: #e0806f; }
 .icon { width: 26px; height: 29px; filter: drop-shadow(2px 2px 0 #000); }
 .tag { font-size: 11px; color: #c8cfdf; text-shadow: 2px 2px 0 #000; }
 .bottom { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); display: grid; justify-items: center; gap: 10px; }

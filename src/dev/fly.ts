@@ -19,5 +19,6 @@ export function shipOf(build: Build, pad: string): Ship | null {
 		fuel: null,
 		gadgets: [],
 		pad: pad,
+		rig: null,
 	}
 }

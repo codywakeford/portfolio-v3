@@ -28,6 +28,10 @@ export type Figures = {
 	cover: number           // the share of a crash's lost pay given back
 	can: number             // × what a fuel can gives
 	scoop: number           // m fuel cans are pulled in from
+	deflect: number         // rad either side of the nose a knock glances off (0: no deflector)
+	bubble: { charges: number, recharge: number } | null  // a shield bubble: knocks it takes, s to come back up
+	turret: { ammo: number, rate: number } | null         // a turret: shots a flight, a second
+	dash: { reach: number, dashes: number, recharge: number } | null  // jets: m a dash moves it, dashes held, s each takes to come back
 	rail: number            // m the pad's rail holds it straight
 	throttle: boolean       // some stage throttles
 	mass: number            // kg on the pad
@@ -50,16 +54,19 @@ export function figures(ship: Ship, owned: Owned, opts: { laws: Laws, feel: Feel
 	const fins = ship.fins ? s(ship.fins) : null
 	const gadgets = ship.gadgets.map(s)
 	const fuel = ship.fuel ? s(ship.fuel) : null
-	const sum = (stat: 'fill' | 'coins' | 'cover' | 'can') => gadgets.reduce((a, g) => a + (g[stat] ?? 0), 0)
+	const sum = (stat: 'fill' | 'coins' | 'cover' | 'can' | 'quick') => gadgets.reduce((a, g) => a + (g[stat] ?? 0), 0)
 	const pad = s(ship.pad)
 	const tanks = ship.stages.map(st => st.tank ? s(st.tank) : null)
+	// a stage carries an engine for each stage it lifts, itself included: the bottom of two has two, so
+	// it lifts the whole stack as well as the top one lifts itself
 	const stages: Burn[] = ship.stages.map((st, i) => {
 		const tank = tanks[i]
 		const engine = st.engine ? s(st.engine) : null
+		const engines = ship.stages.length - i
 		return {
-			dry: ((tank?.mass ?? 0) + (engine?.mass ?? 0) + (i === 0 ? fins?.mass ?? 0 : 0)) * k.mass,
+			dry: ((tank?.mass ?? 0) + (engine?.mass ?? 0) * engines + (i === 0 ? fins?.mass ?? 0 : 0)) * k.mass,
 			fuel: (tank?.fuel ?? 0) * (1 + sum('fill')),
-			thrust: (engine?.thrust ?? 0) * (fuel?.burn ?? 1) * k.thrust,
+			thrust: (engine?.thrust ?? 0) * engines * (fuel?.burn ?? 1) * k.thrust,
 			isp: (engine?.isp ?? 0) * (fuel?.reach ?? 1),
 			throttle: (engine?.throttle ?? false) || (fuel?.throttle ?? false),
 			exhaust: engine?.exhaust ?? 'smoke',
@@ -86,6 +93,12 @@ export function figures(ship: Ship, owned: Owned, opts: { laws: Laws, feel: Feel
 		cover: Math.min(0.5, sum('cover')),
 		can: 1 + sum('can'),
 		scoop: Math.max(0, ...gadgets.map(g => g.scoop ?? 0)),
+		// defence is one of a kind (fit.ts), so the first that has it is the one
+		deflect: Math.max(0, ...gadgets.map(g => g.deflect ?? 0)) * Math.PI / 180,
+		bubble: gadgets.filter(g => g.charges).map(g => ({ charges: g.charges ?? 0, recharge: g.recharge ?? 0 }))[0] ?? null,
+		turret: gadgets.filter(g => g.ammo).map(g => ({ ammo: Math.round(g.ammo ?? 0), rate: g.rate ?? 0 }))[0] ?? null,
+		// the jets are one of a kind too; a reaction wheel brings them back sooner
+		dash: gadgets.filter(g => g.dash).map(g => ({ reach: g.dash ?? 0, dashes: g.dashes ?? 0, recharge: (g.recharge ?? 0) * (1 - Math.min(0.9, sum('quick'))) }))[0] ?? null,
 		rail: pad.rail ?? 0,
 		throttle: stages.some(st => st.throttle),
 	}

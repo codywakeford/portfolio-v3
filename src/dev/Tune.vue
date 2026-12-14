@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import type { Game } from '../game'
 import { ROCKETS, rocket } from '../game/rockets'
+import { FLOOR, margins } from '../game/balance'
 import { levels, zone } from '../world/levels'
 
 // Dev only: the game's feel and balance turned live, on the pad and in flight (game/tune.ts). The
@@ -24,6 +25,8 @@ const showing = ref('laws')
 // whose feel is turned: the rocket on the pad, unless another is picked
 const picked = ref<string | null>(null)
 const which = computed(() => picked.value ?? props.game.state.rocket)
+// its thrust / weight as bought and with everything, under the live tuning, against the floor (game/balance.ts)
+const margin = computed(() => margins(props.game.tune.now, which.value))
 
 const sections = computed((): Section[] => {
 	const laws = tune.now.laws
@@ -42,6 +45,9 @@ const sections = computed((): Section[] => {
 				row(laws, 'slide', 'Air turns finless path 1/s', 0, 8, 0.05),
 				row(laws.unstable, 'thrust', 'Finless keeps thrust ×', 0.1, 1, 0.01),
 				row(laws.unstable, 'drag', 'Finless drag ×', 1, 4, 0.05),
+				row(laws.dash, 'time', 'Dash takes s', 0.1, 1, 0.01),
+				row(laws.dash, 'safe', 'Dash untouchable s', 0, 1, 0.01),
+				row(laws.dash, 'reach', 'Dash reach ×', 0.2, 4, 0.05),
 			],
 		},
 		{
@@ -138,7 +144,7 @@ onMounted(() => {
 				<button type="button" @click="tune.reset()">reset all</button>
 				<button type="button" :disabled="!changed.length" @click="copy">{{ copied ? 'copied' : `copy ${changed.length} changes` }}</button>
 			</p>
-			<p v-if="showing === 'rocket'" class="note">{{ rocket(which).name }}: {{ game.hangar.now.value.figures.twr.toFixed(2) }} TWR on the pad</p>
+			<p v-if="showing === 'rocket'" class="note">{{ rocket(which).name }}, thrust / weight: <b :class="{ under: margin.bought < FLOOR.bought }">{{ margin.bought.toFixed(2) }}</b> as bought, <b :class="{ under: margin.loaded < FLOOR.loaded }">{{ margin.loaded.toFixed(2) }}</b> with everything (the floor: {{ FLOOR.bought }} and {{ FLOOR.loaded }}); {{ game.hangar.now.value.figures.twr.toFixed(2) }} on the pad now</p>
 		</div>
 	</div>
 </template>
@@ -159,4 +165,6 @@ nav { display: flex; gap: 4px; margin-bottom: 8px; }
 .row input[type=number] { width: 100%; padding: 2px 4px; cursor: text; }
 .actions { display: flex; gap: 4px; flex-wrap: wrap; margin: 10px 0 0; }
 .note { margin: 6px 0; color: var(--ink-mute); }
+.note b { font-weight: 400; color: var(--ink); }
+.note b.under { color: #e0806f; }
 </style>

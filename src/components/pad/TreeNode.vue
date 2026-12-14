@@ -8,7 +8,8 @@ import { icon, rocketIcon } from './icon'
 import { format } from './format'
 
 // One node of the research tree: a part, square with its levels as pips under it (a side node round),
-// or a rocket, tall, its lineage named over it (or small, with no name, where there's little room). Under each, what clicking it does: a price, Max, Yours.
+// or a rocket, tall, its lineage named over it (or small, with no name, where there's little room). Under each, what clicking it does: a price, Max, Yours,
+// or Fit for a part of yours that's off the ship, drawn dimmer. Right-clicking a part of yours takes it off or puts it on.
 // seen: full when it's yours or for sale; dim a step past that, or closed; fog further on, a
 // silhouette, so what's deep down a branch is there to be found but not yet known.
 const props = defineProps<{ game: Game, id: string, rocket: boolean, side: boolean, x: number, y: number, seen: 'full' | 'dim' | 'fog', color: string, lit: boolean, small?: boolean }>()
@@ -19,8 +20,8 @@ const offer = computed(() => hangar.offer(props.id))
 const SAY: Record<Offer['kind'], (o: Offer) => string> = {
 	flying: () => 'Flying',
 	owned: () => 'Yours',
-	upgrade: o => o.kind === 'upgrade' ? format.coins(o.cost) : '',
-	max: () => 'Max',
+	upgrade: o => o.kind !== 'upgrade' ? '' : o.on ? format.coins(o.cost) : 'Fit',
+	max: o => o.kind === 'max' && !o.on ? 'Fit' : 'Max',
 	buy: o => o.kind === 'buy' ? format.coins(o.cost) : '',
 	locked: () => 'Locked',
 	closed: () => 'Closed',
@@ -29,9 +30,11 @@ const SAY: Record<Offer['kind'], (o: Offer) => string> = {
 const say = computed(() => props.seen === 'fog' ? '?' : SAY[offer.value.kind](offer.value))
 const usable = computed(() => {
 	const o = offer.value
-	return o.kind === 'owned' || ((o.kind === 'buy' || o.kind === 'upgrade') && o.afford)
+	return o.kind === 'owned' || off.value || ((o.kind === 'buy' || o.kind === 'upgrade') && o.afford)
 })
-const priced = computed(() => offer.value.kind === 'buy' || offer.value.kind === 'upgrade')
+// a part of yours that isn't on the ship
+const off = computed(() => (offer.value.kind === 'upgrade' || offer.value.kind === 'max') && !offer.value.on)
+const priced = computed(() => (offer.value.kind === 'buy' || offer.value.kind === 'upgrade') && !off.value)
 const pips = computed(() => !props.rocket && part(props.id).step !== null)
 const level = computed(() => props.game.state.owned[props.id] ?? -1)
 const name = computed(() => props.rocket && !props.small && props.seen !== 'fog' ? lineage(rocketOf(props.id).lineage).name : null)
@@ -39,14 +42,19 @@ const name = computed(() => props.rocket && !props.small && props.seen !== 'fog'
 function click() {
 	if (usable.value) emit('take', props.id)
 }
+function right(e: MouseEvent) {
+	if (!hangar.swappable(props.id)) return
+	e.preventDefault()
+	hangar.swap(props.id)
+}
 </script>
 
 <template>
 	<button
 		type="button" class="node"
-		:class="[offer.kind, seen, { rocket: rocket, part: !rocket, side: side, usable: usable, lit: lit, small: small }]"
+		:class="[offer.kind, seen, { rocket: rocket, part: !rocket, side: side, usable: usable, lit: lit, small: small, off: off }]"
 		:style="{ left: `${x}px`, top: `${y}px`, '--line': color }"
-		@mouseenter="emit('enter', id)" @mouseleave="emit('leave')" @click.stop="click"
+		@mouseenter="emit('enter', id)" @mouseleave="emit('leave')" @click.stop="click" @contextmenu="right"
 	>
 		<i v-if="name" class="lineage">{{ name }}</i>
 		<span class="frame"><img :src="rocket ? rocketIcon(id) : icon(id)" alt=""></span>
@@ -99,4 +107,9 @@ function click() {
 .node:not(.usable) .say.price { color: color-mix(in srgb, var(--coin) 45%, #555); }
 .flying .say, .owned .say, .max .say { color: var(--line); }
 .dim .say, .fog .say { opacity: 0.6; }
+/* yours, but not on the ship: its colour faded, the picture greyed, Fit in its colour */
+.off .frame { border-style: dashed; border-color: color-mix(in srgb, var(--line) 55%, #222); background: rgba(8, 11, 18, 0.92); }
+.off img { filter: saturate(0.2) brightness(0.65); }
+.off .say { color: var(--line); }
+.off:hover img { filter: none; }
 </style>

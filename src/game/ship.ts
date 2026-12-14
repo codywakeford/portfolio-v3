@@ -14,6 +14,7 @@ export type Ship = {
 	fuel: string | null       // null: the sugar the junk rocket starts on
 	gadgets: string[]         // extras, and what's built round the pad
 	pad: string
+	rig: string | null         // the rigging that gave it its stages, if any
 }
 
 // why the ship can't fly as it is, or null

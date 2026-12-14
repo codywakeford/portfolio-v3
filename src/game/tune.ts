@@ -16,6 +16,7 @@ export type Laws = {
 	follow: number           // 1/s the air turns a finned rocket's path to its nose, at sea level
 	slide: number            // and a finless one's
 	unstable: { thrust: number, drag: number }   // what a finless rocket keeps of its thrust, and its drag
+	dash: { time: number, safe: number, reach: number }  // s a dash takes, s of it nothing can hit, × how far every dash goes
 }
 
 // a rocket's own feel: multipliers on what its parts give
@@ -41,6 +42,7 @@ export const LAWS: Laws = {
 	follow: 2.5,
 	slide: 0.8,
 	unstable: { thrust: 0.7, drag: 1.6 },
+	dash: { time: 0.32, safe: 0.25, reach: 1 },
 }
 
 export const PLAIN: Feel = { thrust: 1, mass: 1, turn: 1, drag: 1, lean: 1 }

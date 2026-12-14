@@ -89,17 +89,54 @@ export function remaining(build: Build, gone: number, strapped: boolean): Build 
 	return { stages: build.stages.slice(gone), boosters: strapped && gone === 0 ? build.boosters : null, nose: build.nose, fins: gone === 0 ? build.fins : null }
 }
 
-// draws the build standing on y = 0; `burn` lights the bottom engine, 0 to 1
-export function drawRocket(ctx: CanvasRenderingContext2D, build: Build, t: number, burn = 0) {
+// draws the build standing on y = 0; `burn` lights the bottom engine, 0 to 1; `roll` turns it round its
+// own axis (rad, a dash's roll): what stands off the body goes round it, and what's behind is hidden
+export function drawRocket(ctx: CanvasRenderingContext2D, build: Build, t: number, burn = 0, roll = 0) {
 	const first = build.stages[0]
 	if (burn > 0 && first?.engine) plume(ctx, part(first.engine).family, first.d, t, burn)
 	const pieces = layout(build)
-	// boosters behind the core
-	pieces.sort((a, b) => Number(b.slot === 'booster') - Number(a.slot === 'booster'))
-	for (const piece of pieces) {
+	const core = pieces.filter(p => p.slot !== 'booster')
+	// a booster is round the body at a quarter turn either side, so rolled it swings across: behind the
+	// core first, then the core, then those in front
+	const boosters = pieces.filter(p => p.slot === 'booster').map(p => {
+		const a = Math.sign(p.x) * Math.PI / 2 + roll
+		return { piece: p, x: Math.abs(p.x) * Math.sin(a), near: Math.cos(a) }
+	})
+	const at = (p: Piece, x: number, draw: () => void) => {
 		ctx.save()
-		ctx.translate(piece.x, -piece.y)
-		piece.draw(ctx, t)
+		ctx.translate(x, -p.y)
+		draw()
+		ctx.restore()
+	}
+	const NEAR = 0.01   // in front of the core by more than this: at no roll they're beside it, behind it as drawn
+	for (const b of boosters.filter(b => b.near <= NEAR)) at(b.piece, b.x, () => b.piece.draw(ctx, t))
+	for (const p of core) at(p, p.x, () => p.slot === 'fins' && roll !== 0 ? fins(ctx, p, t, roll) : p.draw(ctx, t))
+	for (const b of boosters.filter(b => b.near > NEAR)) at(b.piece, b.x, () => b.piece.draw(ctx, t))
+}
+
+// fins rolled: four round the body, each drawn as the right-hand fin squeezed by how much of it faces
+// sideways (mirrored past the front), darker turned away, and one behind the body shows only past its
+// edges. At no roll it's the fins as drawn: two at the sides, the front and back edge-on
+const FINS = 4
+function fins(ctx: CanvasRenderingContext2D, p: Piece, t: number, roll: number) {
+	const body = p.w / 4   // the fins piece is twice the stage's width: the body's half-width is a quarter
+	for (let i = 0; i < FINS; i++) {
+		const a = i / FINS * Math.PI * 2 + roll
+		const across = Math.sin(a)
+		if (Math.abs(across) < 0.02) continue
+		ctx.save()
+		if (Math.cos(a) < 0) {
+			ctx.beginPath()
+			ctx.rect(-1e3, -1e3, 1e3 - body, 2e3)
+			ctx.rect(body, -1e3, 1e3, 2e3)
+			ctx.clip()
+		}
+		ctx.filter = `brightness(${(0.7 + 0.3 * Math.max(0, Math.cos(a))).toFixed(2)})`
+		ctx.scale(across, 1)
+		ctx.beginPath()
+		ctx.rect(0, -1e3, 1e3, 2e3)
+		ctx.clip()
+		p.draw(ctx, t)
 		ctx.restore()
 	}
 }

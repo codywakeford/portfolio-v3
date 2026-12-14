@@ -49,7 +49,7 @@ export function Craft() {
 			for (const f of view.fliers) flier(p, cam, f)
 
 			for (const d of view.drops) turned(p, cam, d.build, d.x, d.y, d.angle)
-			if (!view.gone && !view.blink) turned(p, cam, view.build, view.x, view.y, view.angle)
+			if (!view.gone && !view.blink) turned(p, cam, view.build, view.x, view.y, view.angle, view.roll)
 
 			for (const d of view.dots) p.dot(cam.x(d.x), cam.y(d.y), d.size, d.color, d.alpha)
 			// the billows over the rocket's foot
@@ -64,19 +64,21 @@ export function Craft() {
 export type Craft = ReturnType<typeof Craft>
 
 // a build turned about its middle at (x, y), baked a sprite per step of heading that moves its nose
-// one art pixel
-function turned(p: Picture, cam: Camera, build: Build, x: number, y: number, angle: number) {
+// one art pixel, and per twelfth of a turn rolled about its axis (a dash)
+const ROLLS = 12
+function turned(p: Picture, cam: Camera, build: Build, x: number, y: number, angle: number, roll = 0) {
 	const m = cam.ppm
 	const tall = height(build)
 	const r = Math.hypot(tall / 2, reach(build)) + 2
 	const turns = Math.max(72, Math.round(Math.PI * tall * m / p.pixel()))
 	const turn = ((Math.round(angle / (Math.PI * 2) * turns) % turns) + turns) % turns
 	const a = turn / turns * Math.PI * 2
-	p.sprite(`flying:${JSON.stringify(build)}:${m}:${turn}/${turns}`, { w: r * 2 * m, h: r * 2 * m, x: r * m, y: r * m }, ctx => {
+	const rolled = ((Math.round(roll / (Math.PI * 2) * ROLLS) % ROLLS) + ROLLS) % ROLLS
+	p.sprite(`flying:${JSON.stringify(build)}:${m}:${turn}/${turns}:${rolled}`, { w: r * 2 * m, h: r * 2 * m, x: r * m, y: r * m }, ctx => {
 		ctx.scale(m, m)
 		ctx.rotate(a)
 		ctx.translate(0, tall / 2)
-		drawRocket(ctx, build, 0, 0)
+		drawRocket(ctx, build, 0, 0, rolled / ROLLS * Math.PI * 2)
 	}, cam.x(x), cam.y(y))
 }
 

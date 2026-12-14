@@ -63,13 +63,20 @@ const inspected = computed(() => {
 	return look.kind === 'rocket' ? rocket(look.id) : part(look.id)
 })
 const refusal = computed(() => hangar.now.value.refusal)
+// a part of yours under the pointer: whether it's on, and what the mouse does to it
+const fitting = computed(() => {
+	const look = hangar.ui.inspect
+	if (!look || look.kind !== 'part' || !hangar.swappable(look.id)) return null
+	const o = hangar.offer(look.id)
+	return o.kind === 'upgrade' || o.kind === 'max' ? (o.on ? 'Fitted · right-click to take off' : 'Off · click to fit') : null
+})
 </script>
 
 <template>
 	<section class="panel glass" @click.stop>
 		<div class="head">
 			<template v-if="inspected">
-				<p class="name">{{ inspected.name }}</p>
+				<p class="name">{{ inspected.name }}<i v-if="fitting" class="fitting">{{ fitting }}</i></p>
 				<p class="note">{{ inspected.note }}</p>
 			</template>
 			<p v-else class="label">Your rocket</p>
@@ -107,7 +114,8 @@ const refusal = computed(() => hangar.now.value.refusal)
 .panel { width: 272px; padding: 12px 14px; border-radius: var(--radius); font-family: var(--pixel); }
 .label { margin: 0; font: 10.5px var(--pixel); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-mute); }
 .head { height: 64px; overflow: hidden; }
-.name { margin: 0 0 4px; font: 13px var(--pixel); color: var(--ink); }
+.name { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 4px; font: 13px var(--pixel); color: var(--ink); white-space: nowrap; }
+.fitting { font: 9.5px var(--pixel); font-style: normal; color: var(--accent); align-self: center; overflow: hidden; text-overflow: ellipsis; }
 .note { margin: 0; font: 12px var(--sans); line-height: 1.45; color: var(--ink-soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .figures { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; margin: 10px 0 0; font: 11px var(--pixel); }
 .figures.predict { padding-top: 8px; border-top: 1px solid var(--rule); }

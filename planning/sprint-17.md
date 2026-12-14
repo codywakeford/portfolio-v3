@@ -88,3 +88,36 @@ and scale, so it costs nothing per frame once baked.
 - **The veil** behind an open tree is a light tint (0.25, was 0.9), so the scene stays visible.
 - **Pixel glyphs** (`glyphs.ts`, `Glyph.vue`): one 8 by 9 icon per figure (coins, best, fuel, boosters, hull, mass, thrust, Δv, drag, turning, rail, height, time), each with its colour. The HUD's fuel can and shield moved there too.
 - **The pad's panels** match the result card: the pixel font, coloured values, the HUD's segmented bars for fuel and hull, and every figure with its own icon and colour. The Launch button is drawn like "Back to the pad". The part notes stay in the body font, for reading.
+
+## Built: fitting, the floor, and defence
+
+- **Owning isn't flying** (`game/fit.ts`). Each choice holds one part: a slot (nose, tank, engine, boosters, fins, rigging, fuel) or a group of extras (computer, defence, jets). With nothing picked it's the furthest owned, so buying a part fits it.
+  - A rocket's own pieces are chosen for it alone. Fuel and the groups are the player's, for every rocket.
+  - Other extras switch on and off. What's round the pad is always there.
+  - In the tree, a part you own that's off the ship is dashed and greyed, and says Fit. A click fits it for nothing, and hovering it previews the ship with it on. A right-click takes a fitted part off (back to the frame's own) or puts one on.
+  - Saves are version 7. A version 6 save has nothing picked, so it flies what it did.
+- **The floor** (`game/balance.ts`). Every built rocket has thrust / weight of at least 2 as bought and 1.8 with everything bought and on. It's checked as the game loads, so the site's build fails on a part that breaks it. The tune panel shows the picked rocket's two numbers against the floor.
+  - To meet it, a stage carries an engine for each stage it lifts: the bottom of two has two.
+  - An engine's level adds 20% thrust, up from 12%, against a tank's 15% fuel.
+  - Big motor 3300 N (was 2240), cluster 3000 (2000), high-power solid 7500 (4500), pressure-fed 5000 (3000).
+- **Defence** (`game/flight/guard.ts`), one fitted at a time:
+  - **Deflector:** a knock met within 30° of the nose (57° at the top level) glances off. It costs no hull, and gives four tenths of the shove.
+  - **Shield bubble:** takes a knock whole while it's up, drawn as a ring of dots round the rocket, then charges back in 8 s (3.2 s at the top level). The HUD shows it charging.
+  - **Turret:** hold the mouse button to fire at the pointer, 5 shots a second. It has 24 shots a flight (60 at the top level), and the HUD counts them. A hit knocks the thing clear, or bursts it. While it flies, a crosshair layer over the sky takes the mouse, so clicks don't reach the page.
+- Still coming: the Gunship at the turret's tip, aiming that leads by itself (radar or autopilot), and the ram nose.
+
+## Built: the rolling dash
+
+- **The dash** (`game/flight/dash.ts`). Q and E move the drawn rocket sideways, across its own axis, by the jets' reach, eased over 0.32 s, rolling it once round. It's a move, not a shove: the air turns a sideways speed back to the nose within a few metres, so a shove would barely dodge. For its first 0.25 s nothing can hit it. Gas puffs from the far side. The dash's time, its untouchable window and a reach multiplier are laws in the tune panel.
+- **The jets:**
+
+  | Part | Reach | Dashes | Recharge | Levels |
+  |---|---|---|---|---|
+  | Side vents | 6 m | 1 | 4 s | reach |
+  | Cold gas jets | 10 m | 2 | 3 s | recharge |
+  | RCS quads | 14 m | 3 | 2 s | recharge |
+
+  The reaction wheel, a switch, takes 30% off the recharge, 90% at the top level. With no jets there's no dash. The HUD shows dashes ready, the next filling.
+- **The roll, drawn** (`world/art/build.ts`). `drawRocket` takes a roll. Fins are four round the body: each is the right-hand fin squeezed by `sin(angle + roll)`, mirrored past the front, darker turned away, and one behind shows only past the body's edges. Boosters swing round, the far one drawn behind the core. At no roll it's the old picture exactly. The flight bakes 12 roll steps per heading, only as a dash needs them.
+- To meet the floor with the jets on board: high-power solid 7800 N, pressure-fed 5200.
+- **Not yet:** off-centre features rolling round the body (plates, the can's holes, decals, rivets), each part as it's next drawn; a roll strip in the assets page; Skipper at the RCS tip.

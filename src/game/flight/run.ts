@@ -1,5 +1,6 @@
 // One flight, from ignition until it ends: the rocket's body stepped at a fixed rate, the pickups in
-// the sky and what it catches, what flies in the way and what hitting it costs, the exhaust and the
+// the sky and what it catches, what flies in the way and what hitting it costs (less what its defence
+// spares it, guard.ts), the exhaust and the
 // wreck as dots, what it sheds falling away, and the camera's shake. Once the last tank's dry and the
 // second's up it ends, but the rocket coasts on under the result. The body flies in real metres; what
 // it meets, and where it's drawn, is the squeezed sky (world/squeeze): the run keeps where the rocket
@@ -11,6 +12,8 @@ import { Pickups } from './pickups'
 import { Billows } from './billows'
 import { Drops } from './drops'
 import { Sky } from './sky'
+import { Guard, type Aim } from './guard'
+import { Dash, type Side } from './dash'
 import { FLIERS } from '../../world/levels/fliers'
 import type { Level } from '../../world/levels'
 import { squeeze } from '../../world/squeeze'
@@ -25,6 +28,8 @@ const PULL = 30     // m/s a magnet draws coins in at
 const CAN = 0.3     // the share of the burning stage's tank a fuel can holds
 const GRACE = 2.5   // s after a hit when nothing else can hit it
 const SPIN = 1.2    // rad/s a hit sets it turning, at the hardest knock
+const SPARED = 0.5  // s after a knock its defence took when nothing else can hit it
+const GLANCE = 0.4  // the share of a knock's shove a glance still gives
 export const SKY_COIN = 2
 
 const STILL: Input = { up: false, down: false, left: false, right: false }
@@ -41,6 +46,8 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 	const drops = Drops({ seed: opts.seed, landed: (x, water) => effects.splash(x, water) })
 	const pickups = Pickups({ seed: opts.seed, deck: opts.deck, busy: opts.tune.sky })
 	const sky = Sky({ level: opts.level, seed: opts.seed, busy: opts.tune.sky })
+	const guard = Guard({ figures: f, sky: sky, effects: effects })
+	const dash = Dash({ figures: f, laws: opts.tune.laws })
 	// the widest stage, for what touches it
 	const girth = Math.max(...opts.build.stages.map(s => s.d)) / 2
 	const craft: Craft = { figures: f, lengths: lengths, seed: opts.seed, laws: opts.tune.laws }
@@ -56,6 +63,8 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 	// the art isn't
 	let seen = { x: 0, y: body.y + opts.deck }
 	let shift = { x: 0, y: 0 }
+	// how far dashing has moved it, in the drawn sky: the body never moves for it
+	let dashed = { x: 0, y: 0 }
 	let along = 0
 	effects.ignite()
 	billows.ignite()
@@ -68,7 +77,12 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		taken: () => taken,
 		hull: () => hull,
 		settled: () => end !== null && effects.calm(),
-		step(dt: number, input: Input, seeing: Sight) {
+		guard: () => guard.state(),
+		jets: () => dash.state(),
+		// Q or E: a dash to that side, if the jets have one and it's still flying
+		dash: (side: Side) => !end && body.left && dash.go(side),
+		// aim: where the turret's pointed, if it's fitted, and whether it's firing
+		step(dt: number, input: Input, seeing: Sight, aim: Aim) {
 			sight = seeing
 			carry += Math.min(dt, 0.1)
 			while (carry >= DT) {
@@ -80,6 +94,9 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 					if (!(end && next.end?.kind === 'crashed')) body = next.body
 					if (next.events.staged) shed(was, true)
 					else if (next.events.dropped) shed(was, false)
+					const across = end ? 0 : dash.step(DT)
+					const { rx, ry } = axes(body)
+					dashed = { x: dashed.x + rx * across, y: dashed.y + ry * across }
 					follow(was)
 					if (!end && next.end) {
 						end = next.end
@@ -90,8 +107,9 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 				const v = speed()
 				const nozzles = end ? [] : lit()
 				sky.step(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y, alt: foot().y, burning: nozzles.length > 0 }, sight)
+				guard.step(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y }, aim, !end)
 				grace = Math.max(0, grace - DT)
-				if (!end && body.left && grace === 0) dodge()
+				if (!end && body.left && grace === 0 && !dash.safe()) dodge()
 				billows.step(DT, nozzles.length ? foot() : null)
 				effects.step(DT, nozzles)
 				drops.step(DT)
@@ -103,13 +121,14 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 				x: seen.x,
 				y: seen.y,
 				angle: body.angle,
+				roll: dash.roll(),
 				gimbal: body.gimbal,
 				gone: end?.kind === 'crashed',
 				blink: grace > 0 && Math.floor(grace * 8) % 2 === 0,
 				radar: f.radar,
 				fliers: sky.list().map(s => ({ id: s.id, x: s.x, y: s.y, dir: s.dir, frame: Math.floor((s.t + s.phase) * FLIERS[s.id].fps) % FLIERS[s.id].frames, struck: s.struck })),
 				pickups: pickups.live(),
-				dots: effects.dots(),
+				dots: [...effects.dots(), ...(end?.kind === 'crashed' ? [] : guard.dots(seen, length(body, craft) / 2 + 1.5))],
 				puffs: billows.puffs(),
 				drops: drops.view().map(d => ({ ...d, y: d.y + opts.deck })),
 			}
@@ -128,7 +147,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 			shift = { x: shift.x + Math.sin(body.angle) * drop, y: shift.y + Math.cos(body.angle) * drop }
 		}
 		along += body.vx * rate * DT
-		seen = { x: along + shift.x, y: squeeze.view(body.y + opts.deck - shift.y) + shift.y }
+		seen = { x: along + shift.x + dashed.x, y: squeeze.view(body.y + opts.deck - shift.y) + shift.y + dashed.y }
 	}
 
 	// the rocket's velocity as it's drawn
@@ -158,6 +177,12 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		const base = { angle: body.angle + body.gimbal, vx: v.x, vy: v.y }
 		const stage = current(f, body.tanks)
 		if (stage && body.tanks.fuel > 0) out.push({ ...at, ...base, power: stage.throttle ? body.throttle : 1, exhaust: stage.exhaust })
+		// a dash puffs gas from the side it pushes away from
+		const puff = dash.puffing()
+		if (puff) {
+			const { rx, ry } = axes(body)
+			out.push({ x: seen.x - rx * puff * girth, y: seen.y - ry * puff * girth, vx: v.x, vy: v.y, angle: body.angle + puff * Math.PI / 2, power: 1, exhaust: 'clear' })
+		}
 		if (booster && f.boosters && body.tanks.strapped && body.tanks.boost > 0) {
 			const { rx, ry } = axes(body)
 			for (const side of [-1, 1]) out.push({ x: at.x + rx * side * Math.abs(booster.x), y: at.y + ry * side * Math.abs(booster.x), ...base, angle: body.angle, power: 1, exhaust: f.boosters.exhaust })
@@ -215,7 +240,8 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 	}
 
 	// whatever the rocket's length touches costs a hull point and shoves it off its line; then grace,
-	// while it blinks and nothing can hit it. With no hull left it breaks up and falls
+	// while it blinks and nothing can hit it. With no hull left it breaks up and falls. Its defence may
+	// spare it: a bubble takes the knock whole, a deflector turns one met head-on into a glancing shove
 	function dodge() {
 		const a = foot()
 		const { ax, ay } = axes(body)
@@ -231,6 +257,16 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, seed: 
 		const away = { x: (middle.x - hit.x) / d, y: (middle.y - hit.y) / d }
 		effects.struck((middle.x + hit.x) / 2, (middle.y + hit.y) / 2, k.bits)
 		sky.strike(hit, { x: -away.x * k.knock * 0.5, y: -away.y * k.knock * 0.5 })
+		const cost = guard.knock({ x: ax, y: ay }, { x: -away.x, y: -away.y })
+		if (cost === 'bubble') {
+			grace = SPARED
+			return
+		}
+		if (cost === 'glance') {
+			body = { ...body, vx: body.vx + away.x * k.knock * GLANCE / rate, vy: body.vy + away.y * k.knock * GLANCE / rate }
+			grace = SPARED
+			return
+		}
 		// shoved away from it, and set turning: which way depends on which side it came from
 		const side = Math.sign(away.x * ay - away.y * ax) || 1
 		body = { ...body, vx: body.vx + away.x * k.knock / rate, vy: body.vy + away.y * k.knock / rate, spin: body.spin + side * SPIN * Math.min(1, k.knock / 15) }

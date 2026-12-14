@@ -16,7 +16,7 @@ export function World(opts: { canvas: HTMLCanvasElement, ground: () => number | 
 	let last: number | null = null
 	const loop = Loop({
 		tick: t => {
-			opts.play.tick(last === null ? 0 : t - last, frame.sight())
+			opts.play.tick(last === null ? 0 : t - last, frame.sight(), frame.point)
 			last = t
 			frame.draw(t)
 		},

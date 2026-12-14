@@ -64,6 +64,21 @@ export const GLYPHS = {
 		['#8a93a8', 'M2 1h4v1h-4zM1 2h1v1h-1zM6 2h1v1h-1zM0 3h1v3h-1zM7 3h1v3h-1zM1 6h1v1h-1zM6 6h1v1h-1zM2 7h4v1h-4z'],
 		['#f1ead8', 'M3 3h1v2h2v1h-3z'],
 	] },
+	bubble: { colour: '#8fd0ff', runs: [
+		['#3d8fd6', 'M2 1h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1z'],
+		['#0c0f18', 'M2 2h4v1h1v4h-1v1h-4v-1h-1v-4h1z'],
+		['#8fd0ff', 'M2 2h2v1h-1v1h-1z'],
+		['#e8e1cf', 'M3 4h2v2h-2z'],
+	] },
+	jets: { colour: '#cfe2ff', runs: [
+		['#c8cfdf', 'M3 0h2v9h-2z'],
+		['#5d6578', 'M2 3h1v3h-1zM5 3h1v3h-1z'],
+		['#cfe2ff', 'M0 3h1v1h-1zM0 5h1v1h-1zM1 4h1v1h-1zM7 3h1v1h-1zM7 5h1v1h-1zM6 4h1v1h-1z'],
+	] },
+	ammo: { colour: '#f2d16b', runs: [
+		['#f2d16b', 'M1 1h1v1h1v4h-3v-4h1zM5 1h1v1h1v4h-3v-4h1z'],
+		['#c9952a', 'M0 6h3v3h-3zM4 6h3v3h-3z'],
+	] },
 } satisfies Record<string, Glyph>
 
 export type GlyphId = keyof typeof GLYPHS

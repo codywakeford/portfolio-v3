@@ -19,6 +19,7 @@ export type FlightView = {
 	x: number          // the rocket's middle, which it turns about
 	y: number
 	angle: number      // rad from straight up, clockwise
+	roll: number       // rad round its own axis: a dash rolls it once round
 	gimbal: number     // rad: the nozzle off its axis
 	gone: boolean      // in pieces: draw only the debris
 	blink: boolean     // hidden this frame: it blinks while nothing can hit it
@@ -36,6 +37,10 @@ export type Focus = { x: number, y: number, shake: number }
 // placed round a flight is there before it comes into view
 export type Sight = { up: number, down: number, side: number }
 
+// where a point on the screen is in the world, by the camera of the last frame drawn (CSS pixels from
+// the window's top left)
+export type Point = (sx: number, sy: number) => { x: number, y: number }
+
 // how a piece of the rocket, or the pad, is marked on the pad: traced when hovered, or chosen
 export type Mark = 'hover' | 'open' | null
 
@@ -47,5 +52,5 @@ export type Play = {
 	flight: () => FlightView | null
 	focus: () => Focus | null
 	best: () => number
-	tick: (dt: number, sight: Sight) => void
+	tick: (dt: number, sight: Sight, point: Point) => void
 }

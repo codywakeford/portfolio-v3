@@ -5,13 +5,17 @@
 import { Camera } from './camera'
 import type { Renderer } from './render'
 import type { Scene } from './scene'
-import type { Play, Sight } from './play'
+import type { Play, Point, Sight } from './play'
 
 const HOLD = 0.72   // how far down the screen a flying rocket is held: in the bottom third, the sky ahead in view
 
 export function Frame(opts: { renderer: Renderer, scene: Scene, play: Play, ground: () => number | null, still: boolean }) {
 	let view = { w: 0, h: 0 }
+	// the last frame's camera, before its shake: what the screen's points are
+	let held = { ground: 0, centre: 0, ppm: 1 }
+	const point: Point = (sx, sy) => ({ x: (sx - held.centre) / held.ppm, y: (held.ground - sy) / held.ppm })
 	return {
+		point: point,
 		// how far the screen reaches from a flying rocket, held where it is
 		sight(): Sight {
 			const ppm = opts.play.ppm()
@@ -31,6 +35,9 @@ export function Frame(opts: { renderer: Renderer, scene: Scene, play: Play, grou
 			if (focus) {
 				ground = Math.max(ground, view.h * HOLD + focus.y * ppm)
 				centre = view.w / 2 - focus.x * ppm
+			}
+			held = { ground: ground, centre: centre, ppm: ppm }
+			if (focus) {
 				const shake = opts.still ? 0 : focus.shake
 				ground += (Math.random() - 0.5) * 2 * shake
 				centre += (Math.random() - 0.5) * 2 * shake

@@ -33,13 +33,24 @@ export type Stats = {
 	cover?: number     // the share of a crash's lost pay given back
 	fill?: number      // the share more fuel the tanks start with (site)
 	discount?: number  // the share off every price (site)
+	deflect?: number   // degrees either side of the nose a knock glances off, costing nothing (deflector)
+	charges?: number   // knocks a shield bubble takes before it's down
+	recharge?: number  // s for a shield bubble to come back up
+	ammo?: number      // shots a turret has a flight
+	rate?: number      // shots a second it fires
+	dash?: number      // m a dash (Q, E) moves it sideways (jets)
+	dashes?: number    // dashes it holds; each comes back after its recharge
+	quick?: number     // the share off the jets' recharge (a reaction wheel)
 }
 
 export type Exhaust = 'smoke' | 'flame' | 'clear'
 
+// extras of which only one is fitted at a time: one computer flies it, one defence, one set of jets
+export type Group = 'computer' | 'defence' | 'dash'
+
 // what an upgrade level improves, and by how much a level
 export type Step = {
-	stat: 'fuel' | 'thrust' | 'cd' | 'turn' | 'magnet' | 'health' | 'rail' | 'radar' | 'response' | 'steady' | 'reach' | 'can' | 'scoop' | 'coins' | 'cover' | 'fill' | 'discount'
+	stat: 'fuel' | 'thrust' | 'cd' | 'turn' | 'magnet' | 'health' | 'rail' | 'radar' | 'response' | 'steady' | 'reach' | 'can' | 'scoop' | 'coins' | 'cover' | 'fill' | 'discount' | 'deflect' | 'recharge' | 'ammo' | 'dash' | 'quick'
 	by: number
 }
 
@@ -53,6 +64,7 @@ export type Part = {
 	step: Step | null  // null: nothing to upgrade
 	note: string
 	planned?: true     // coming: in the tree, not yet for sale
+	group?: Group      // extras: the one of a kind fitted (fit.ts); an extra in none is switched on or off
 }
 
 export const LEVELS = 3
@@ -71,18 +83,19 @@ export const PARTS: Part[] = [
 	{ id: 'steel', name: 'Welded steel', slot: 'body', art: 'steel', cost: 1500, stats: { mass: 95, fuel: 100, diameter: 0.8, health: 6 }, step: { stat: 'fuel', by: 0.15 }, note: 'Heavy, but takes a beating: the airways hold no fears.' },
 	{ id: 'carbon', name: 'Carbon composite', slot: 'body', art: 'carbon', cost: 8000, stats: { mass: 80, fuel: 240, diameter: 0.8, health: 3 }, step: { stat: 'fuel', by: 0.15 }, note: 'Stiff, light and big: what reaches the edge of space.' },
 
-	// engines: thrust gets you off the ground, isp gets you far
-	{ id: 'holey-can', name: 'Holey can', slot: 'engine', art: 'holey-can', cost: 0, stats: { mass: 2.2, thrust: 780, isp: 120, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.12 }, note: 'A paint can of sugar fuel, holes punched in the bottom.' },
-	{ id: 'bell', name: 'Bell nozzle', slot: 'engine', art: 'bell', cost: 90, stats: { mass: 4.5, thrust: 1120, isp: 165, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.12 }, note: 'A proper nozzle: the same burn, pushed one way.' },
+	// engines: thrust gets you off the ground, isp gets you far. A level adds a fifth more push, more
+// than a tank's level adds fuel, so an engine kept up keeps up
+	{ id: 'holey-can', name: 'Holey can', slot: 'engine', art: 'holey-can', cost: 0, stats: { mass: 2.2, thrust: 780, isp: 120, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.2 }, note: 'A paint can of sugar fuel, holes punched in the bottom.' },
+	{ id: 'bell', name: 'Bell nozzle', slot: 'engine', art: 'bell', cost: 90, stats: { mass: 4.5, thrust: 1120, isp: 165, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.2 }, note: 'A proper nozzle: the same burn, pushed one way.' },
 	// past the bell: one big engine, or many small ones
-	{ id: 'composite', name: 'Big motor', slot: 'engine', art: 'solid-nozzle', cost: 900, stats: { mass: 8.4, thrust: 2240, isp: 210, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.12 }, note: 'One fat motor and one big nozzle: everything in one basket.' },
+	{ id: 'composite', name: 'Big motor', slot: 'engine', art: 'solid-nozzle', cost: 900, stats: { mass: 8.4, thrust: 3300, isp: 210, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.2 }, note: 'One fat motor and one big nozzle: everything in one basket.' },
 	// TEMP(2026-12-14): drawn as the graphite nozzle until the cluster has its own art
-	{ id: 'cluster', name: 'Engine cluster', slot: 'engine', art: 'graphite-nozzle', cost: 900, stats: { mass: 9, thrust: 2000, isp: 200, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.12 }, note: 'Seven little motors in a ring: less push than one big one, and they keep going.' },
+	{ id: 'cluster', name: 'Engine cluster', slot: 'engine', art: 'graphite-nozzle', cost: 900, stats: { mass: 9, thrust: 3000, isp: 200, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.2 }, note: 'Seven little motors in a ring: less push than one big one, and they keep going.' },
 	// past the composite, a solid that hits hard and can't be eased off, or a liquid that throttles
-	{ id: 'hp-solid', name: 'High-power solid', slot: 'engine', art: 'graphite-nozzle', cost: 1600, stats: { mass: 14, thrust: 4500, isp: 225, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.12 }, note: 'A graphite nozzle on a fat grain: enormous push, all at once.' },
-	{ id: 'pressure-fed', name: 'Pressure-fed engine', slot: 'engine', art: 'pressure-bell', cost: 2200, stats: { mass: 28, thrust: 3000, isp: 250, throttle: true, exhaust: 'flame' }, step: { stat: 'thrust', by: 0.12 }, note: 'Kerosene pushed by a bottle of gas: it throttles, so you can ease off where the air is thick.' },
-	{ id: 'kerosene', name: 'Kerosene engine', slot: 'engine', art: 'kerosene-bell', cost: 6000, stats: { mass: 56, thrust: 8400, isp: 310, throttle: true, exhaust: 'flame' }, step: { stat: 'thrust', by: 0.12 }, note: 'Liquid fuel: pumps, a bell, a real plume, and a throttle.' },
-	{ id: 'hydrolox', name: 'Hydrogen engine', slot: 'engine', art: 'hydrolox-bell', cost: 12000, stats: { mass: 60, thrust: 9000, isp: 455, throttle: true, exhaust: 'clear' }, step: { stat: 'thrust', by: 0.12 }, note: 'Less push, far more reach.' },
+	{ id: 'hp-solid', name: 'High-power solid', slot: 'engine', art: 'graphite-nozzle', cost: 1600, stats: { mass: 14, thrust: 7800, isp: 225, exhaust: 'smoke' }, step: { stat: 'thrust', by: 0.2 }, note: 'A graphite nozzle on a fat grain: enormous push, all at once.' },
+	{ id: 'pressure-fed', name: 'Pressure-fed engine', slot: 'engine', art: 'pressure-bell', cost: 2200, stats: { mass: 28, thrust: 5200, isp: 250, throttle: true, exhaust: 'flame' }, step: { stat: 'thrust', by: 0.2 }, note: 'Kerosene pushed by a bottle of gas: it throttles, so you can ease off where the air is thick.' },
+	{ id: 'kerosene', name: 'Kerosene engine', slot: 'engine', art: 'kerosene-bell', cost: 6000, stats: { mass: 56, thrust: 8400, isp: 310, throttle: true, exhaust: 'flame' }, step: { stat: 'thrust', by: 0.2 }, note: 'Liquid fuel: pumps, a bell, a real plume, and a throttle.' },
+	{ id: 'hydrolox', name: 'Hydrogen engine', slot: 'engine', art: 'hydrolox-bell', cost: 12000, stats: { mass: 60, thrust: 9000, isp: 455, throttle: true, exhaust: 'clear' }, step: { stat: 'thrust', by: 0.2 }, note: 'Less push, far more reach.' },
 
 	// noses: how cleanly you cut the air
 	{ id: 'bucket', name: 'Bucket', slot: 'nose', art: 'bucket', cost: 0, stats: { mass: 0.6, cd: 0.9 }, step: { stat: 'cd', by: -0.06 }, note: 'Upside down. Flat-topped. The air notices.' },
@@ -117,11 +130,11 @@ export const PARTS: Part[] = [
 	{ id: 'grid-fins', name: 'Grid fins', slot: 'fins', art: 'grid-fins', cost: 1500, stats: { mass: 28, cd: 0.12, turn: 90 }, step: { stat: 'turn', by: 0.15 }, note: 'Steer hard at any speed, at a cost in drag.' },
 
 	// the computer: how quickly the nose answers, and holding it up
-	{ id: 'timer', name: 'Kitchen timer', slot: 'extra', art: null, cost: 80, stats: { mass: 1, response: 1.15 }, step: { stat: 'response', by: 0.05 }, note: 'Wound up and taped on: it knows roughly when.' },
-	{ id: 'board', name: '20 Hz board', slot: 'extra', art: null, cost: 300, stats: { mass: 1.5, response: 1.35 }, step: { stat: 'response', by: 0.05 }, note: 'A hobby board looking twenty times a second.' },
+	{ id: 'timer', name: 'Kitchen timer', slot: 'extra', art: null, cost: 80, stats: { mass: 1, response: 1.15 }, step: { stat: 'response', by: 0.05 }, note: 'Wound up and taped on: it knows roughly when.', group: 'computer' },
+	{ id: 'board', name: '20 Hz board', slot: 'extra', art: null, cost: 300, stats: { mass: 1.5, response: 1.35 }, step: { stat: 'response', by: 0.05 }, note: 'A hobby board looking twenty times a second.', group: 'computer' },
 	{ id: 'gyro', name: 'Gyro', slot: 'extra', art: null, cost: 500, stats: { mass: 3, steady: 0.25 }, step: { stat: 'steady', by: 0.25 }, note: 'A spinning wheel that knows which way is up: it holds off the topple.' },
-	{ id: 'fast-board', name: '100 Hz computer', slot: 'extra', art: null, cost: 900, stats: { mass: 2, response: 1.6 }, step: { stat: 'response', by: 0.05 }, note: 'A real flight computer: the nose answers before you\'ve finished asking.' },
-	{ id: 'autopilot', name: 'Autopilot', slot: 'extra', art: null, cost: 2000, stats: { mass: 4 }, step: null, note: 'Flies itself: holds the line and nudges round what\'s coming.', planned: true },
+	{ id: 'fast-board', name: '100 Hz computer', slot: 'extra', art: null, cost: 900, stats: { mass: 2, response: 1.6 }, step: { stat: 'response', by: 0.05 }, note: 'A real flight computer: the nose answers before you\'ve finished asking.', group: 'computer' },
+	{ id: 'autopilot', name: 'Autopilot', slot: 'extra', art: null, cost: 2000, stats: { mass: 4 }, step: null, note: 'Flies itself: holds the line and nudges round what\'s coming.', planned: true, group: 'computer' },
 	{ id: 'radar', name: 'Radar', slot: 'extra', art: null, cost: 900, stats: { mass: 6, radar: 3 }, step: { stat: 'radar', by: 0.25 }, note: 'Warns of what\'s coming from further off: fast rockets need the time to dodge.' },
 
 	// fuel: what the engines burn, the rocket's whatever it flies
@@ -136,16 +149,17 @@ export const PARTS: Part[] = [
 	// defence: taking the knocks
 	{ id: 'shield', name: 'Bumper', slot: 'extra', art: null, cost: 200, stats: { mass: 11, health: 1 }, step: { stat: 'health', by: 1 }, note: 'One more knock before it breaks.' },
 	{ id: 'springs', name: 'Spring bumper', slot: 'extra', art: null, cost: 600, stats: { mass: 8, health: 2 }, step: { stat: 'health', by: 1 }, note: 'Sprung, so a knock bounces off.' },
-	{ id: 'deflector', name: 'Deflector', slot: 'extra', art: null, cost: 900, stats: { mass: 6 }, step: null, note: 'The first knock in each band of sky costs nothing.', planned: true },
-	{ id: 'turret', name: 'Turret', slot: 'extra', art: null, cost: 2000, stats: { mass: 15 }, step: null, note: 'Shoots what\'s ahead.', planned: true },
-	{ id: 'bubble', name: 'Shield bubble', slot: 'extra', art: null, cost: 2000, stats: { mass: 10 }, step: null, note: 'Takes a knock, then charges back up.', planned: true },
+	// past the springs, one of three ways to live with what's in the sky; only one is fitted at a time
+	{ id: 'deflector', name: 'Deflector', slot: 'extra', art: null, cost: 900, stats: { mass: 6, deflect: 30 }, step: { stat: 'deflect', by: 0.3 }, note: 'A hard cowl on the nose: whatever it meets head-on glances off, costing nothing. Fly straight at it.', group: 'defence' },
+	{ id: 'turret', name: 'Turret', slot: 'extra', art: null, cost: 2000, stats: { mass: 15, ammo: 24, rate: 5 }, step: { stat: 'ammo', by: 0.5 }, note: 'Hold the mouse button to fire at the pointer: what it hits is knocked clear.', group: 'defence' },
+	{ id: 'bubble', name: 'Shield bubble', slot: 'extra', art: null, cost: 2000, stats: { mass: 10, charges: 1, recharge: 8 }, step: { stat: 'recharge', by: -0.2 }, note: 'Takes a knock for you, then charges back up.', group: 'defence' },
 	{ id: 'armour', name: 'Armour plate', slot: 'extra', art: null, cost: 700, stats: { mass: 30, health: 2 }, step: { stat: 'health', by: 1 }, note: 'Steel bolted over the tanks: two more knocks, at a price in weight.' },
 
 	// manoeuvring: Q and E dash it sideways, rolling
-	{ id: 'vents', name: 'Side vents', slot: 'extra', art: null, cost: 150, stats: { mass: 1 }, step: null, note: 'Holes in the side that puff: a little hop.', planned: true },
-	{ id: 'cold-gas', name: 'Cold gas jets', slot: 'extra', art: null, cost: 600, stats: { mass: 4 }, step: null, note: 'A bottle of air and four jets: a proper dash.', planned: true },
-	{ id: 'rcs', name: 'RCS quads', slot: 'extra', art: null, cost: 1800, stats: { mass: 8 }, step: null, note: 'Thrusters at every corner: dash after dash.', planned: true },
-	{ id: 'wheel', name: 'Reaction wheel', slot: 'extra', art: null, cost: 1800, stats: { mass: 10 }, step: null, note: 'Spins up to roll it back fast: the next dash sooner.', planned: true },
+	{ id: 'vents', name: 'Side vents', slot: 'extra', art: null, cost: 150, stats: { mass: 1, dash: 6, dashes: 1, recharge: 4 }, step: { stat: 'dash', by: 0.25 }, note: 'Holes in the side that puff: Q and E hop it sideways, rolling.', group: 'dash' },
+	{ id: 'cold-gas', name: 'Cold gas jets', slot: 'extra', art: null, cost: 600, stats: { mass: 4, dash: 10, dashes: 2, recharge: 3 }, step: { stat: 'recharge', by: -0.15 }, note: 'A bottle of air and four jets: a proper dash, twice over.', group: 'dash' },
+	{ id: 'rcs', name: 'RCS quads', slot: 'extra', art: null, cost: 1800, stats: { mass: 8, dash: 14, dashes: 3, recharge: 2 }, step: { stat: 'recharge', by: -0.15 }, note: 'Thrusters at every corner: dash after dash.', group: 'dash' },
+	{ id: 'wheel', name: 'Reaction wheel', slot: 'extra', art: null, cost: 1800, stats: { mass: 10, quick: 0.3 }, step: { stat: 'quick', by: 0.3 }, note: 'Spins up to roll it back fast: the jets come back sooner.' },
 
 	// economy: getting paid
 	{ id: 'magnet', name: 'Coin magnet', slot: 'extra', art: null, cost: 150, stats: { mass: 8.4, magnet: 6 }, step: { stat: 'magnet', by: 0.3 }, note: 'Coins nearby come to you.' },

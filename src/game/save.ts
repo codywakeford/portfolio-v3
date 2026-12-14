@@ -1,15 +1,16 @@
 // The game's progress in the browser: coins, the best height, the parts owned (and their upgrade
 // levels), the rockets of the tree that are yours and the one on the pad. Versioned, so a later level
 // (starting from the Moon) can add to it; an older save is walked up a version at a time, then checked
-// once on the way in. The ship isn't kept: it's the pad rocket's, as its research fits it (fit.ts).
-import { PARTS, LEVELS } from './parts'
+// once on the way in. The ship isn't kept: it's the pad rocket's, as its research and what's been
+// chosen of it fit it (fit.ts).
+import { PARTS, LEVELS, part } from './parts'
 import type { Owned } from './figures'
 import { isRocket, rocket } from './rockets'
-import { brought } from './fit'
+import { NOTHING_FITTED, brought, choice, type Fitted, type Picks } from './fit'
 import { ROOTS, TREE, closer, home, node } from './tree'
 
 export const KEY = 'launch.save'
-const VERSION = 6
+const VERSION = 7
 
 // version 1 (sprints 5–6) to 2 (sprint 7): the junk tier was redrawn, so its parts were renamed;
 // the parachute went when flights stopped coming down (null); and the pad became a slot
@@ -17,13 +18,13 @@ const RENAMED: Record<string, string | null> = {
 	cardboard: 'barrel', pvc: 'drum', candy: 'holey-can', powder: 'bell', cap: 'bucket', plywood: 'planks', parachute: null,
 }
 
-export type Save = { version: 6, coins: number, best: number, owned: Owned, rockets: string[], rocket: string }
+export type Save = { version: 7, coins: number, best: number, owned: Owned, rockets: string[], rocket: string, fitted: Fitted }
 
 const FIRST = 'junk'
 
 // the junk rocket, its parts, and the dirt pad the pad's tree grows from
 export function fresh(): Save {
-	return { version: VERSION, coins: 0, best: 0, owned: Object.fromEntries([...brought(FIRST), ROOTS.pad].map(p => [p, 0])), rockets: [FIRST], rocket: FIRST }
+	return { version: VERSION, coins: 0, best: 0, owned: Object.fromEntries([...brought(FIRST), ROOTS.pad].map(p => [p, 0])), rockets: [FIRST], rocket: FIRST, fitted: structuredClone(NOTHING_FITTED) }
 }
 
 export class SaveError extends Error {}
@@ -43,6 +44,7 @@ export function parse(text: string): Save {
 	if (d.version === 2) d = toThree(d)
 	if (d.version === 3 || d.version === 4) d = toFive(d)
 	if (d.version === 5) d = toSix(d)
+	if (d.version === 6) d = toSeven(d)
 	if (d.version !== VERSION) throw new SaveError(`version ${String(d.version)}, expected ${VERSION}`)
 	const count = (v: unknown, name: string) => {
 		if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new SaveError(`${name} isn't a count`)
@@ -74,7 +76,39 @@ export function parse(text: string): Save {
 		rockets.push(id)
 	}
 	if (typeof d.rocket !== 'string' || !rockets.includes(d.rocket)) throw new SaveError(`flies "${String(d.rocket)}", which isn't one of its rockets`)
-	return { version: VERSION, coins: count(d.coins, 'coins'), best: count(d.best, 'best'), owned: owned, rockets: rockets, rocket: d.rocket }
+	return { version: VERSION, coins: count(d.coins, 'coins'), best: count(d.best, 'best'), owned: owned, rockets: rockets, rocket: d.rocket, fitted: fitted(d.fitted, owned, rockets) }
+}
+
+// what's been chosen, each pick an owned part of the choice it's picked for, for a rocket that's yours
+function fitted(v: unknown, owned: Owned, rockets: string[]): Fitted {
+	if (typeof v !== 'object' || v === null) throw new SaveError('no fitted parts')
+	const f = v as Record<string, unknown>
+	const picks = (p: unknown, whose: 'rocket' | 'all', what: string): Picks => {
+		if (typeof p !== 'object' || p === null) throw new SaveError(`${what}'s picks aren't a table`)
+		const out: Picks = {}
+		for (const [key, id] of Object.entries(p)) {
+			if (id !== null) {
+				if (typeof id !== 'string' || !(id in owned)) throw new SaveError(`${what} has "${String(id)}" picked, which it doesn't own`)
+				const c = choice(part(id))
+				if (c.key !== key || c.whose !== whose) throw new SaveError(`${what} has "${id}" picked as its ${key}`)
+			}
+			out[key] = id
+		}
+		return out
+	}
+	if (typeof f.rockets !== 'object' || f.rockets === null) throw new SaveError('no rockets\' picks')
+	const mine: Record<string, Picks> = {}
+	for (const [id, p] of Object.entries(f.rockets)) {
+		if (!rockets.includes(id)) throw new SaveError(`has picks for "${id}", which isn't one of its rockets`)
+		mine[id] = picks(p, 'rocket', id)
+	}
+	if (!Array.isArray(f.off)) throw new SaveError('no list of extras switched off')
+	const off: string[] = []
+	for (const id of f.off) {
+		if (typeof id !== 'string' || !(id in owned) || choice(part(id)).whose !== 'switch') throw new SaveError(`has "${String(id)}" switched off, which isn't an extra it owns`)
+		off.push(id)
+	}
+	return { rockets: mine, all: picks(f.all, 'all', 'every rocket'), off: off }
 }
 
 // a version 1 save in version 2's shape, still to be checked like any other
@@ -135,6 +169,13 @@ function toSix(d: Record<string, unknown>): Record<string, unknown> {
 	const filled = fill(owned, rockets)
 	console.info(`Save: moved from version 5 to 6 (ten branches and the pad's tree: ${filled} part${filled === 1 ? '' : 's'} filled in under ones owned)`)
 	return { ...d, version: 6, owned: owned }
+}
+
+// a version 6 save in version 7's shape: owning a part and flying it are two things now. Nothing's
+// picked, so each rocket flies what it did, the furthest of each, with every extra on
+function toSeven(d: Record<string, unknown>): Record<string, unknown> {
+	console.info('Save: moved from version 6 to 7 (parts are fitted: each rocket flies what it did)')
+	return { ...d, version: 7, fitted: structuredClone(NOTHING_FITTED) }
 }
 
 // every part under one owned, or under an owned rocket, is owned at the top of its levels; how many

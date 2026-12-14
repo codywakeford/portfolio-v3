@@ -11,6 +11,7 @@ import Hud from './Hud.vue'
 
 const Tune = import.meta.env.DEV ? defineAsyncComponent(() => import('../../dev/Tune.vue')) : null
 import type { Input } from '../../game/flight/physics'
+import type { Side } from '../../game/flight/dash'
 
 // The hangar at the foot of the page: on the left what you have; on the right what the rocket adds up
 // to and the launch; and the rocket itself, which opens the research tree in the sky above it when it's clicked:
@@ -91,6 +92,8 @@ const launch = () => {
 }
 const back = () => game.back()
 
+// Q and E dash left and right, with jets
+const DASH: Record<string, Side> = { KeyQ: -1, KeyE: 1 }
 const HELD: Record<string, keyof Input> = {
 	KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
 	KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
@@ -98,6 +101,18 @@ const HELD: Record<string, keyof Input> = {
 const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && e.target.closest('input, textarea, select') !== null
 const release = () => {
 	for (const k of Object.values(HELD)) game.input[k] = false
+	game.pointer.down = false
+}
+// the mouse over the sky while a turret flies: where it aims, and the button fires it
+const aim = (e: MouseEvent) => {
+	game.pointer.x = e.clientX
+	game.pointer.y = e.clientY
+	game.pointer.over = true
+}
+const trigger = (e: MouseEvent, down: boolean) => {
+	if (e.button !== 0) return
+	aim(e)
+	game.pointer.down = down
 }
 const key = (e: KeyboardEvent) => {
 	if (typing(e)) return
@@ -106,6 +121,12 @@ const key = (e: KeyboardEvent) => {
 	if (held && phase === 'flight') {
 		e.preventDefault()
 		game.input[held] = true
+		return
+	}
+	const side = DASH[e.code]
+	if (side && phase === 'flight') {
+		e.preventDefault()
+		if (!e.repeat) game.dash(side)
 		return
 	}
 	if (e.code === 'Space') {
@@ -127,7 +148,8 @@ const key = (e: KeyboardEvent) => {
 	}
 	if (e.key === 'Escape') {
 		if (phase === 'pad') close()
-		else game.abandon()
+		else if (phase === 'flight') game.land()
+		else back()
 	}
 }
 const up = (e: KeyboardEvent) => {
@@ -169,7 +191,12 @@ onBeforeUnmount(() => {
 			<div v-if="hangar.ui.open && panned" class="veil" />
 			<Tree v-if="hangar.ui.open" :key="hangar.ui.open" :game="game" :which="hangar.ui.open" :x="hub.x" :y="hub.y" :hub="hub.r" :foot="foot.y" :roof="size.h - size.vh" :width="size.vw" :avoid="panels" @short="pan" />
 		</template>
-		<Hud v-if="game.phase.value !== 'pad'" :game="game" @end="game.abandon()" />
+		<div
+			v-if="game.flying.value && game.armed.value" class="aim"
+			@mousemove="aim" @mousedown.prevent="trigger($event, true)" @mouseup="trigger($event, false)"
+			@mouseleave="game.pointer.over = false; game.pointer.down = false" @contextmenu.prevent @click.stop
+		/>
+		<Hud v-if="game.flying.value" :game="game" @end="game.land()" />
 		<component :is="Tune" v-if="Tune" :game="game" />
 		<Result :game="game" @back="back" />
 		<div v-if="game.phase.value === 'pad'" class="dock">
@@ -202,6 +229,7 @@ onBeforeUnmount(() => {
 .dock > * { pointer-events: auto; }
 .side { display: grid; gap: 8px; pointer-events: none; }
 .side > * { pointer-events: auto; }
+.aim { position: fixed; inset: 0; z-index: 3; cursor: crosshair; }
 .veil { position: fixed; inset: 0; background: rgba(3, 5, 10, 0.25); pointer-events: none; }
 .rocket, .site { position: absolute; padding: 0; background: none; border: 0; cursor: pointer; }
 .narrow { display: none; }

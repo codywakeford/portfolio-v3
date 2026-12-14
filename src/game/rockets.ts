@@ -36,7 +36,7 @@ export const LINEAGES: Lineage[] = [
 
 // the pad is the player's, whatever they fly (fit.ts): a frame's is only where it starts
 const one = (tank: string, engine: string, nose: string, fins: string | null): Ship =>
-	({ nose: nose, stages: [{ tank: tank, engine: engine }], boosters: null, fins: fins, fuel: null, gadgets: [], pad: 'dirt' })
+	({ nose: nose, stages: [{ tank: tank, engine: engine }], boosters: null, fins: fins, fuel: null, gadgets: [], pad: 'dirt', rig: null })
 
 export const ROCKETS: Rocket[] = [
 	{ id: 'junk', name: 'Junk rocket', lineage: 'trunk', cost: 0, pad: 'dirt', ship: one('barrel', 'holey-can', 'bucket', null), note: 'A barrel, a can of sugar fuel and a bucket on top. Everything it is can be made better.' },
@@ -52,8 +52,8 @@ export const ROCKETS: Rocket[] = [
 	{ id: 'steelship', name: 'Steel ship', lineage: 'brute', cost: 80_000, pad: 'tower', ship: null, note: 'Smooth steel and flaps: the biggest thing that flies.' },
 
 	// found by the boosters: more than one thing burning
-	{ id: 'two-step', name: 'Two-step', lineage: 'stack', cost: 6000, pad: 'tower', ship: { nose: 'ogive', stages: [{ tank: 'aluminium', engine: 'composite' }, { tank: 'aluminium', engine: 'composite' }], boosters: 'fireworks', fins: 'alu-fins', fuel: null, gadgets: [], pad: 'dirt' }, note: 'Two tubes, one on the other: when the first runs dry, it drops and the second lights.' },
-	{ id: 'heavy', name: 'Heavy', lineage: 'stack', cost: 26_000, pad: 'tower', ship: { nose: 'fairing', stages: [{ tank: 'steel', engine: 'kerosene' }, { tank: 'carbon', engine: 'hydrolox' }], boosters: 'srb', fins: 'grid-fins', fuel: null, gadgets: [], pad: 'dirt' }, note: 'Strap-on solids and a hydrogen upper stage: past the airglow line.' },
+	{ id: 'two-step', name: 'Two-step', lineage: 'stack', cost: 6000, pad: 'tower', ship: { nose: 'ogive', stages: [{ tank: 'aluminium', engine: 'composite' }, { tank: 'aluminium', engine: 'composite' }], boosters: 'fireworks', fins: 'alu-fins', fuel: null, gadgets: [], pad: 'dirt', rig: null }, note: 'Two tubes, one on the other: when the first runs dry, it drops and the second lights.' },
+	{ id: 'heavy', name: 'Heavy', lineage: 'stack', cost: 26_000, pad: 'tower', ship: { nose: 'fairing', stages: [{ tank: 'steel', engine: 'kerosene' }, { tank: 'carbon', engine: 'hydrolox' }], boosters: 'srb', fins: 'grid-fins', fuel: null, gadgets: [], pad: 'dirt', rig: null }, note: 'Strap-on solids and a hydrogen upper stage: past the airglow line.' },
 	{ id: 'moonshot', name: 'Moonshot', lineage: 'stack', cost: 30_000, pad: 'tower', ship: null, note: 'Three stages, white and black: the way to the Moon.' },
 
 	// still to come, each at the end of a branch of the backyard: what they're good at is a guess

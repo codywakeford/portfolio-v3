@@ -1,35 +1,75 @@
-// The ship a rocket flies with what's been researched: its frame, each piece swapped for the furthest
-// part of that slot owned in the rocket's own research, so buying a nose puts it on. Stages come from
-// the furthest rigging (each new one a copy of the top stage), and a researched tank or engine goes in
-// every stage. The pad, the fuel and the gadgets are the player's, whatever they fly: the furthest pad
-// and fuel owned anywhere, every gadget and everything built round the pad.
-import { PARTS, part, type Slot } from './parts'
+// The ship a rocket flies with what's been researched and what's been chosen. Owning a part isn't
+// flying it: each choice (a slot, or a group of extras) holds one part, the one picked (Fitted), and
+// with nothing picked the furthest owned, so buying a part puts it on. A rocket's own pieces, its nose,
+// tank, engine, boosters, fins and rigging, are chosen from its own research and for it alone; its fuel
+// and its computer, defence and jets are the player's, chosen once for every rocket. The other extras
+// are each switched on or off, and what's built round the pad is always there. Stages come from the
+// rigging (each new one a copy of the top stage), and the tank and engine go in every stage.
+import { PARTS, part, type Part } from './parts'
 import { needs, rocket } from './rockets'
 import { TREE, depth, home } from './tree'
 import type { Owned } from './figures'
 import type { Ship } from './ship'
 
-export function fit(id: string, owned: Owned): Ship {
+// a choice's part: picked, or null for none (the rocket's frame's own)
+export type Picks = Record<string, string | null>
+export type Fitted = {
+	rockets: Record<string, Picks>  // each rocket's own pieces, by choice
+	all: Picks                      // fuel and the groups of extras, for every rocket
+	off: string[]                   // extras switched off
+}
+
+export const NOTHING_FITTED: Fitted = { rockets: {}, all: {}, off: [] }
+
+// the choices of a rocket's own; the rest are everyone's
+const OWN = ['nose', 'body', 'engine', 'booster', 'fins', 'rig'] as const
+
+// what a part is chosen as, and whose choice: a rocket's own piece, everyone's, a switch, or always on
+export type Choice = { key: string, whose: 'rocket' } | { key: string, whose: 'all' } | { key: null, whose: 'switch' } | { key: null, whose: 'always' }
+export function choice(p: Part): Choice {
+	if ((OWN as readonly string[]).includes(p.slot)) return { key: p.slot, whose: 'rocket' }
+	if (p.slot === 'fuel') return { key: 'fuel', whose: 'all' }
+	if (p.group) return { key: p.group, whose: 'all' }
+	if (p.slot === 'extra') return { key: null, whose: 'switch' }
+	return { key: null, whose: 'always' }
+}
+
+export function fit(id: string, owned: Owned, fitted: Fitted = NOTHING_FITTED): Ship {
 	const frame = rocket(id).ship
 	if (!frame) throw new Error(`fit: "${id}" is planned, so it has no ship`)
 	const mine = TREE.filter(n => n.id in owned && home(n.id)?.id === id).map(n => n.id)
-	const all = TREE.filter(n => n.id in owned).map(n => n.id)
+	const all = PARTS.filter(p => p.id in owned).map(p => p.id)
+	const picks = fitted.rockets[id] ?? {}
+	// a choice's part: the one picked, which must be one of those it can be, or the furthest of them
+	const chosen = (key: string, from: string[], made: Picks): string | null => {
+		const can = from.filter(p => choice(part(p)).key === key)
+		if (!(key in made)) return furthest(can)
+		const picked = made[key]
+		if (picked !== null && !can.includes(picked)) throw new Error(`fit: "${picked}" is picked as ${id}'s ${key}, but it can't be`)
+		return picked
+	}
 
-	const tank = furthest('body', mine)
-	const engine = furthest('engine', mine)
-	const rig = furthest('rig', mine)
+	const tank = chosen('body', mine, picks)
+	const engine = chosen('engine', mine, picks)
+	const rig = chosen('rig', mine, picks)
 	const count = Math.max(frame.stages.length, rig ? part(rig).stats.stages ?? 1 : 1)
 	const stages = frame.stages.map(s => ({ tank: tank ?? s.tank, engine: engine ?? s.engine }))
 	while (stages.length < count) stages.push({ ...stages[stages.length - 1] })
+	const groups = ['computer', 'defence', 'dash'].map(g => chosen(g, all, fitted.all)).filter((g): g is string => g !== null)
+	const on = all.filter(p => {
+		const c = choice(part(p))
+		return c.whose === 'always' && part(p).slot === 'site' || c.whose === 'switch' && !fitted.off.includes(p)
+	})
 
 	return {
-		nose: furthest('nose', mine) ?? frame.nose,
+		nose: chosen('nose', mine, picks) ?? frame.nose,
 		stages: stages,
-		boosters: furthest('booster', mine) ?? frame.boosters,
-		fins: furthest('fins', mine) ?? frame.fins,
-		fuel: furthest('fuel', all) ?? frame.fuel,
-		gadgets: PARTS.filter(p => (p.slot === 'extra' || p.slot === 'site') && p.id in owned).map(p => p.id),
-		pad: furthest('pad', all) ?? frame.pad,
+		boosters: chosen('booster', mine, picks) ?? frame.boosters,
+		fins: chosen('fins', mine, picks) ?? frame.fins,
+		fuel: chosen('fuel', all, fitted.all) ?? frame.fuel,
+		gadgets: [...on, ...groups],
+		pad: furthest(all.filter(p => part(p).slot === 'pad')) ?? frame.pad,
+		rig: rig,
 	}
 }
 
@@ -41,9 +81,15 @@ export function brought(id: string): string[] {
 	return needs(frame).filter(p => home(p)?.id === id)
 }
 
-// the part of a slot furthest up the tree, the later of two as far
-function furthest(slot: Slot, ids: string[]): string | null {
+// whether a part is on the ship as it's fitted
+export function aboard(ship: Ship, id: string): boolean {
+	return ship.nose === id || ship.fins === id || ship.boosters === id || ship.fuel === id || ship.pad === id || ship.rig === id
+		|| ship.gadgets.includes(id) || ship.stages.some(s => s.tank === id || s.engine === id)
+}
+
+// the furthest up the tree of some parts, the later of two as far
+function furthest(ids: string[]): string | null {
 	let best: string | null = null
-	for (const id of ids) if (part(id).slot === slot && (!best || depth(id) >= depth(best))) best = id
+	for (const id of ids) if (!best || depth(id) >= depth(best)) best = id
 	return best
 }
