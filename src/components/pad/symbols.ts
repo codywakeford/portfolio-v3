@@ -40,6 +40,11 @@ export const SYMBOLS: Record<string, Draw> = {
 	// staging: stages stacked with a gap where they part
 	decoupler: ctx => stages(ctx, 2),
 	'third-stage': ctx => stages(ctx, 3),
+	// three stages and a hand on the switch
+	'moon-rig': ctx => {
+		stages(ctx, 3)
+		box(ctx, C.gold, 2.6, -6, 2.4, 2.4)
+	},
 	pairs: ctx => {
 		for (const x of [-4.5, -2, 1.5, 4]) box(ctx, x === -2 || x === 1.5 ? C.hull : C.can, x - 0.6, -9, 1.2, 9)
 	},
@@ -129,6 +134,13 @@ export const SYMBOLS: Record<string, Draw> = {
 	},
 	// a plate with its rivets
 	armour: ctx => plate(ctx, C.tin),
+	reactive: ctx => {
+		plate(ctx, C.dark)
+		box(ctx, C.hazard, -1.2, -6.2, 2.4, 2.4)
+	},
+	tiles: ctx => {
+		for (let y = -9; y < 0; y += 3) for (let x = -4.5; x < 4.5; x += 3) box(ctx, C.black, x + (y % 2 ? 0 : 0.6), y, 2.4, 2.4)
+	},
 	plating: ctx => plate(ctx, C.steel),
 	repair: ctx => {
 		box(ctx, C.tin, -0.8, -8, 1.6, 8)
@@ -148,6 +160,12 @@ export const SYMBOLS: Record<string, Draw> = {
 	rcs: ctx => {
 		box(ctx, C.dark, -2, -7, 4, 4)
 		for (const [x, y] of [[-4, -5.5], [2, -5.5], [-0.5, -9], [-0.5, -3]]) box(ctx, C.hull, x, y, 2, 1)
+	},
+	// paddles in a flame
+	vanes: ctx => {
+		box(ctx, C.flame, -1.5, -7, 3, 6)
+		box(ctx, C.steel, -4, -9, 1.6, 7)
+		box(ctx, C.steel, 2.4, -9, 1.6, 7)
 	},
 	wheel: ctx => {
 		ring(ctx, C.steel, 0, -5, 4.4, 1.6)

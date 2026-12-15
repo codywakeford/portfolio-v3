@@ -44,17 +44,17 @@ export const ROCKETS: Rocket[] = [
 	// found by the fins: going through air quickly
 	{ id: 'dart', name: 'Dart', lineage: 'needle', cost: 6500, pad: 'timber', ship: one('fibreglass', 'composite', 'ogive', 'alu-fins'), note: 'A sounding rocket: a fibreglass needle, all push and little drag.' },
 	{ id: 'edge', name: 'Edge', lineage: 'needle', cost: 38_000, pad: 'concrete', ship: one('carbon', 'hydrolox', 'karman', 'carbon-fins'), note: 'Hydrogen in a carbon needle: one stage to the edge of space.' },
-	{ id: 'electron', name: 'Black needle', lineage: 'needle', cost: 40_000, pad: 'timber', ship: null, note: 'Black carbon and nine little engines: the quickest thing in the sky, and the nimblest.' },
+	{ id: 'electron', name: 'Black needle', lineage: 'needle', cost: 40_000, pad: 'timber', ship: one('black-carbon', 'nine', 'spike', 'carbon-fins'), note: 'Black carbon and nine swinging engines: it steers by its fire, as hard in thin air as thick.' },
 
 	// found by the airframe: holding together
 	{ id: 'can', name: 'Steel can', lineage: 'brute', cost: 6000, pad: 'concrete', ship: one('steel', 'pressure-fed', 'ogive', 'alu-fins'), note: 'Welded steel and a pressure-fed engine: heavy, and it shrugs off a goose.' },
-	{ id: 'ironclad', name: 'Ironclad', lineage: 'brute', cost: 80_000, pad: 'concrete', ship: null, note: 'Armour plate and a ram for a nose: it ploughs through anything in the sky.' },
-	{ id: 'steelship', name: 'Steel ship', lineage: 'brute', cost: 80_000, pad: 'tower', ship: null, note: 'Smooth steel and flaps: the biggest thing that flies.' },
+	{ id: 'ironclad', name: 'Ironclad', lineage: 'brute', cost: 80_000, pad: 'concrete', ship: one('iron-hull', 'kerosene', 'iron-ram', 'grid-fins'), note: 'An iron hull and a ram for a nose: steer into what\'s in the sky, and it pays.' },
+	{ id: 'steelship', name: 'Steel ship', lineage: 'brute', cost: 80_000, pad: 'tower', ship: one('stainless', 'full-flow', 'ogive', 'flaps'), note: 'Stainless steel and flaps: it falls back, lights again and lands. Bring it home and it pays double.' },
 
 	// found by the boosters: more than one thing burning
 	{ id: 'two-step', name: 'Two-step', lineage: 'stack', cost: 6000, pad: 'tower', ship: { nose: 'ogive', stages: [{ tank: 'aluminium', engine: 'composite' }, { tank: 'aluminium', engine: 'composite' }], boosters: 'fireworks', fins: 'alu-fins', fuel: null, gadgets: [], pad: 'dirt', rig: null }, note: 'Two tubes, one on the other: when the first runs dry, it drops and the second lights.' },
 	{ id: 'heavy', name: 'Heavy', lineage: 'stack', cost: 26_000, pad: 'tower', ship: { nose: 'fairing', stages: [{ tank: 'steel', engine: 'kerosene' }, { tank: 'carbon', engine: 'hydrolox' }], boosters: 'srb', fins: 'grid-fins', fuel: null, gadgets: [], pad: 'dirt', rig: null }, note: 'Strap-on solids and a hydrogen upper stage: past the airglow line.' },
-	{ id: 'moonshot', name: 'Moonshot', lineage: 'stack', cost: 30_000, pad: 'tower', ship: null, note: 'Three stages, white and black: the way to the Moon.' },
+	{ id: 'moonshot', name: 'Moonshot', lineage: 'stack', cost: 30_000, pad: 'tower', ship: { nose: 'fairing', stages: [{ tank: 'moon-tank', engine: 'kerosene' }, { tank: 'moon-tank', engine: 'hydrolox' }, { tank: 'moon-tank', engine: 'hydrolox' }], boosters: null, fins: 'carbon-fins', fuel: null, gadgets: [], pad: 'dirt', rig: 'moon-rig' }, note: 'Three stages, white and black, and you choose when each goes: the way to the Moon.' },
 
 	// still to come, each at the end of a branch of the backyard: what they're good at is a guess
 	{ id: 'swarm', name: 'Swarm', lineage: 'open', cost: 7000, pad: 'concrete', ship: null, note: 'Many small engines: lose one and the rest fly on.' },
@@ -86,6 +86,6 @@ export function lineage(id: LineageId): Lineage {
 // every part a ship is built from, and the staging it needs
 export function needs(ship: Ship): string[] {
 	const parts = [ship.nose, ship.pad, ship.fins, ship.boosters, ship.fuel, ...ship.gadgets, ...ship.stages.flatMap(s => [s.tank, s.engine])]
-	const rigs = ['decoupler', 'third-stage'].slice(0, ship.stages.length - 1)
+	const rigs = ship.rig ? [ship.rig] : ['decoupler', 'third-stage'].slice(0, ship.stages.length - 1)
 	return [...new Set([...parts, ...rigs].filter((id): id is string => id !== null))]
 }

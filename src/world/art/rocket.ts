@@ -3,6 +3,7 @@
 import { C } from './palette'
 import { band, cylinder, flat, line, solid } from './paint'
 import { deep } from './deep'
+import { second } from './second'
 import { bell, ogive, type Family, type Part, type Slot } from './part'
 import { junk } from './junk'
 import { boosters } from './boosters'
@@ -15,6 +16,7 @@ export const parts: Part[] = [
 	...boosters,
 	...sounding,
 	...deep,
+	...second,
 	// noses
 	{ id: 'cone', name: 'Cone', slot: 'nose', family: 'structure', h: 8, draw: (ctx, d) => solid(ctx, [[-d / 2, 0], [0, -8], [d / 2, 0]], C.hull) },
 	{ id: 'ogive', name: 'Ogive', slot: 'nose', family: 'structure', h: 10, draw: (ctx, d) => solid(ctx, ogive(d / 2, 10), C.hull) },

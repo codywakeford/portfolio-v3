@@ -9,7 +9,9 @@ import { format } from './format'
 const props = defineProps<{ game: Game }>()
 const emit = defineEmits<{ back: [] }>()
 
-const TITLE = { spent: 'Out of fuel', crashed: 'Crashed', stuck: 'Never left the pad', returned: 'Returned' }
+const TITLE = { spent: 'Out of fuel', crashed: 'Crashed', stuck: 'Never left the pad', returned: 'Returned', landed: 'Landed', home: 'Landed on the pad' }
+// what bringing it down whole is worth, shown as the crash's half is
+const BONUS: Partial<Record<keyof typeof TITLE, string>> = { landed: '×1.5', home: '×2' }
 const r = computed(() => props.game.result.value)
 </script>
 
@@ -21,6 +23,7 @@ const r = computed(() => props.game.result.value)
 			<dt>Height</dt><dd>+{{ format.coins(r.height) }}</dd>
 			<dt>Caught</dt><dd>+{{ format.coins(r.sky) }}</dd>
 			<template v-if="r.kind === 'crashed'"><dt>In pieces</dt><dd class="lost">½</dd></template>
+			<template v-if="BONUS[r.kind]"><dt>Brought back</dt><dd class="won">{{ BONUS[r.kind] }}</dd></template>
 			<dt class="total">Banked</dt><dd class="total">{{ format.coins(r.total) }}</dd>
 		</dl>
 		<template v-if="game.phase.value === 'result'">
@@ -46,6 +49,7 @@ const r = computed(() => props.game.result.value)
 dt { color: var(--ink-mute); }
 dd { margin: 0; padding-left: 12px; text-align: right; color: var(--coin); }
 .lost { color: #e0806f; }
+.won { color: #8fe0a0; }
 .total { padding-top: 6px; border-top: 1px solid var(--rule); color: var(--ink); }
 dd.total { color: var(--coin); }
 .back { width: 100%; padding: 10px 0; font: 13px var(--pixel); letter-spacing: 0.06em; color: var(--ink); background: var(--accent-lo); border: 1px solid var(--accent); border-radius: var(--radius); cursor: pointer; }

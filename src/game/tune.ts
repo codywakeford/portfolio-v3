@@ -37,8 +37,8 @@ export const LAWS: Laws = {
 	air: 1.225,
 	thin: 8500,
 	lean: 12,
-	steady: 10,
-	gusts: 0,
+	steady: 20,
+	gusts: 0.5,
 	follow: 2.5,
 	slide: 0.8,
 	unstable: { thrust: 0.7, drag: 1.6 },
@@ -50,7 +50,7 @@ export const PLAIN: Feel = { thrust: 1, mass: 1, turn: 1, drag: 1, lean: 1 }
 // rockets that feel other than their parts say
 const FEELS: Record<string, Partial<Feel>> = {
 	// heavy and keen to fall over, but it shoves: junk gets off the ground and fights you on the way up
-	junk: { thrust: 2, mass: 1.3, turn: 0.9, lean: 2.9 },
+	junk: { thrust: 3, mass: 1.3, turn: 0.75, drag: 1.7, lean: 1.55 },
 }
 
 export function defaults(level: Level): Tuning {
@@ -59,9 +59,9 @@ export function defaults(level: Level): Tuning {
 		sky: {
 			zones: Object.fromEntries(level.zones.map(z => [z.id, { density: z.density, aimed: z.aimed }])),
 			speed: 1,
-			knock: 4,
-			coins: 1.5,
-			fuel: 0.5,
+			knock: 0,
+			coins: 2.5,
+			fuel: 0.45,
 		},
 		rockets: Object.fromEntries(ROCKETS.map(r => [r.id, { ...PLAIN, ...FEELS[r.id] }])),
 	}

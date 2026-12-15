@@ -51,6 +51,7 @@ watch(() => hud.sky, (now, was) => {
 		<div class="gauges">
 			<div class="gauge">
 				<p v-if="stages > 1" class="tag">S{{ hud.stage + 1 }}</p>
+				<p v-if="hud.waiting" class="tag next"><kbd>Space</kbd> next stage</p>
 				<div class="box column" :class="{ dry: hud.dry > 0 }">
 					<i v-for="n in SEGMENTS" :key="n" :style="{ background: SEGMENTS - n < lit(hud.fuel) ? shade(SEGMENTS - n) : undefined }" />
 				</div>
@@ -131,6 +132,7 @@ kbd { margin: 0 3px; padding: 0 4px; font: 10px var(--pixel); color: var(--ink-s
 .shots.empty { color: #e0806f; }
 .icon { width: 26px; height: 29px; filter: drop-shadow(2px 2px 0 #000); }
 .tag { font-size: 11px; color: #c8cfdf; text-shadow: 2px 2px 0 #000; }
+.tag.next { color: #ffd27a; white-space: nowrap; animation: blink 0.9s steps(1) infinite; }
 .bottom { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); display: grid; justify-items: center; gap: 10px; }
 .throttle { position: relative; width: 320px; height: 26px; padding: 3px; }
 .throttle i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #e8a04a 0 10px, #c27a2a 10px 12px); }

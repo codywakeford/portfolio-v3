@@ -114,3 +114,5 @@ export function Effects(opts: { seed: number }) {
 		},
 	}
 }
+
+export type Effects = ReturnType<typeof Effects>

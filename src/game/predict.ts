@@ -1,5 +1,6 @@
-// How a rocket flies straight up, flown well: its stack burning stage by stage (stack.ts), drag in
-// thinning air, gravity, until a second after the last tank runs dry. What the pad shows before launch.
+// How a rocket flies straight up, flown well: its stack burning stage by stage (stack.ts), each
+// dropped as it runs dry (by hand or not), drag in thinning air, gravity, until a second after the
+// last tank runs dry. What the pad shows before launch.
 import { burn, full, mass, spent } from './flight/stack'
 import type { Figures } from './figures'
 import type { Laws } from './tune'
@@ -35,7 +36,7 @@ export function predict(f: Figures, lengths: number[], laws: Laws): Prediction {
 	// a ship that can't empty its tanks would never end: a long flight's worth is plenty
 	while (dry < GRACE && t < 3600) {
 		const m = mass(f, tanks)
-		const b = burn(f, tanks, 1, DT)
+		const b = burn(f, tanks, 1, DT, 'dry')
 		const drag = 0.5 * laws.air * Math.exp(-h / laws.thin) * v * Math.abs(v) * cd * f.area
 		const a = (b.thrust * (f.stable ? 1 : UNSTABLE.thrust) - drag) / m - G
 		v += a * DT

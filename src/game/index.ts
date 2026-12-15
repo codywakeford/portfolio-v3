@@ -14,7 +14,7 @@ import { pad } from '../world/art'
 import { levels, zone } from '../world/levels'
 import { isRocket, needs } from './rockets'
 import { brought } from './fit'
-import { TREE } from './tree'
+import { TREE, rivals } from './tree'
 import { LEVELS, part } from './parts'
 import { Tune } from './tune'
 
@@ -27,7 +27,7 @@ export type Phase = 'pad' | 'flight' | 'result'
 
 // what a flight earned, and how it ended
 export type Result = {
-	kind: 'spent' | 'crashed' | 'stuck' | 'returned'
+	kind: 'spent' | 'crashed' | 'stuck' | 'returned' | 'landed' | 'home'
 	apogee: number
 	height: number   // coins for the height reached
 	sky: number      // coins caught on the way
@@ -41,7 +41,12 @@ export type Result = {
 export const pay = (apogee: number) => Math.round(Math.max(0, apogee) ** 0.85)
 // how long after the end the result comes up: a wreck burns a moment; a spent rocket has already
 // had its second
-const SETTLE = { spent: 0.3, crashed: 1.2, stuck: 0.3 }
+const SETTLE = { spent: 0.3, crashed: 1.2, stuck: 0.3, landed: 1 }
+// × what a flight banks, by how it ended: a wreck keeps half (and what insurance covers), a ship
+// brought back down whole more, most on its own pad
+const KEEP: Record<Result['kind'], (cover: number) => number> = {
+	spent: () => 1, stuck: () => 1, returned: () => 1, crashed: cover => 0.5 + cover, landed: () => 1.5, home: () => 2,
+}
 export type { Offer } from './hangar'
 
 export function Game() {
@@ -55,7 +60,7 @@ export function Game() {
 	// it's firing
 	const pointer = reactive({ x: 0, y: 0, over: false, down: false })
 	// the flight as the panels show it: the stage burning (from 0) and its fuel, as a share of its tank
-	const hud = reactive({ alt: 0, speed: 0, stage: 0, fuel: 1, boost: 0, throttle: 1, apogee: 0, sky: 0, dry: 0, hull: 0, zone: '', ammo: null as number | null, charges: null as number | null, charging: 0, dashes: null as number | null, recharging: 0 })
+	const hud = reactive({ alt: 0, speed: 0, stage: 0, fuel: 1, boost: 0, throttle: 1, apogee: 0, sky: 0, dry: 0, hull: 0, zone: '', ammo: null as number | null, charges: null as number | null, charging: 0, dashes: null as number | null, recharging: 0, waiting: false })
 	const result = ref<Result | null>(null)
 	const run = shallowRef<ReturnType<typeof Run> | null>(null)
 	let ended = 0
@@ -68,14 +73,15 @@ export function Game() {
 		if (!r) throw new Error('Game: finishing with no flight')
 		const end = r.end() ?? (on === 'return' ? { kind: 'returned' as const, by: null } : null)
 		if (!end) throw new Error('Game: finishing a flight that hasn\'t ended')
+		const kind: Result['kind'] = end.kind === 'landed' ? (end.on === 'pad' ? 'home' : 'landed') : end.kind
 		const apogee = r.body().apogee
-		const height = end.kind === 'stuck' ? 0 : pay(apogee)
+		const height = kind === 'stuck' ? 0 : pay(apogee)
 		const sky = r.taken()
-		const total = Math.round((height + sky) * (end.kind === 'crashed' ? 0.5 + r.figures().cover : 1))
+		const total = Math.round((height + sky) * KEEP[kind](r.figures().cover))
 		const best = apogee > state.best
 		state.coins += total
 		if (best) state.best = apogee
-		result.value = { kind: end.kind, apogee: apogee, height: height, sky: sky, total: total, best: best, time: r.body().t, by: end.by ?? null }
+		result.value = { kind: kind, apogee: apogee, height: height, sky: sky, total: total, best: best, time: r.body().t, by: end.by ?? null }
 		phase.value = on === 'return' ? 'pad' : 'result'
 		// a return goes straight to the pad, its panels and trees, with the result over it until the next
 		// launch or a tree opened
@@ -112,6 +118,7 @@ export function Game() {
 		const jets = r.jets()
 		hud.dashes = jets.dashes
 		hud.recharging = jets.charging
+		hud.waiting = r.waiting()
 		const end = r.end()
 		if (phase.value === 'flight' && end) {
 			ended += dt
@@ -169,6 +176,11 @@ export function Game() {
 			if (phase.value !== 'flight' || !run.value) throw new Error(`Game: dashing from ${phase.value}`)
 			run.value.dash(side)
 		},
+		// Space in flight: drop the stage, on a ship staged by hand
+		stage() {
+			if (phase.value !== 'flight' || !run.value) throw new Error(`Game: staging from ${phase.value}`)
+			run.value.stage()
+		},
 		// Esc mid-flight: come home with what it got, to the pad with the result shown over it
 		land() {
 			if (phase.value !== 'flight') throw new Error(`Game: returning from ${phase.value}`)
@@ -208,14 +220,16 @@ export function Game() {
 		grant(coins: number) {
 			state.coins += coins
 		},
-		// dev only: everything the choices made so far allow, each part at the top of its levels and the
-		// first rocket of any choice still open, over and over until nothing more opens
+		// dev only: everything the choices made so far allow, each part at the top of its levels, over and
+		// over until nothing more opens. A rocket that's one of a choice is left for the player to pick,
+		// so any of them can be tried: pick one in the tree, then fill again
 		everything() {
 			for (let more = true; more;) {
 				more = false
 				for (const n of TREE) {
 					const o = hangar.offer(n.id)
 					if (o.kind !== 'buy' && o.kind !== 'upgrade') continue
+					if (rivals(n.id).length > 0) continue
 					more = true
 					if (!isRocket(n.id)) {
 						state.owned[n.id] = part(n.id).step ? LEVELS : 0

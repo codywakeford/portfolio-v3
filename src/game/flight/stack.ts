@@ -9,8 +9,17 @@ const G = 9.81
 // the stack as it stands: the stage burning, what's in it, and the boosters if they're still on
 export type Tanks = { stage: number, fuel: number, boost: number, strapped: boolean }
 
-// what a burn needs to know of the ship
-export type Stack = { stages: Burn[], boosters: Burn | null, top: number }
+// what a burn needs to know of the ship; manual: its stages wait to be dropped
+export type Stack = { stages: Burn[], boosters: Burn | null, top: number, manual: boolean }
+
+// when a stage drops: as soon as it's dry; now, dry or not; or not yet, though it's dry (staged by hand)
+export type Staging = 'dry' | 'now' | 'hold'
+
+// how a ship stages this step: one staged by hand waits for the word; the rest drop when dry
+export const staging = (f: Stack, drop: boolean): Staging => f.manual ? (drop ? 'now' : 'hold') : 'dry'
+
+// whether a stage drops, dry or not
+const DROPS: Record<Staging, (dry: boolean) => boolean> = { dry: dry => dry, now: () => true, hold: () => false }
 
 export function full(f: Stack): Tanks {
 	return { stage: 0, fuel: f.stages[0]?.fuel ?? 0, boost: f.boosters?.fuel ?? 0, strapped: f.boosters !== null }
@@ -41,8 +50,8 @@ export type Burned = {
 	dropped: boolean   // the boosters did
 }
 
-// dt of burning at a throttle (only a stage that throttles follows it)
-export function burn(f: Stack, s: Tanks, throttle: number, dt: number): Burned {
+// dt of burning at a throttle (only a stage that throttles follows it), staging as told
+export function burn(f: Stack, s: Tanks, throttle: number, dt: number, when: Staging): Burned {
 	const stage = f.stages[s.stage]
 	let thrust = 0
 	let fuel = s.fuel
@@ -64,7 +73,7 @@ export function burn(f: Stack, s: Tanks, throttle: number, dt: number): Burned {
 	}
 	let next = s.stage
 	let staged = false
-	if ((fuel <= 0 || dead(stage)) && next < f.stages.length - 1) {
+	if (DROPS[when](fuel <= 0 || dead(stage)) && next < f.stages.length - 1) {
 		next++
 		fuel = f.stages[next].fuel
 		staged = true
@@ -85,7 +94,7 @@ export function vacuum(f: Stack): number[] {
 	const dt = 0.02
 	for (let i = 0; i < 2_000_000 && !spent(f, s); i++) {
 		const m = mass(f, s)
-		const b = burn(f, s, 1, dt)
+		const b = burn(f, s, 1, dt, 'dry')
 		// a stage with fuel and no engine never empties: it gives nothing more
 		if (b.thrust === 0 && !b.staged && !b.dropped) break
 		legs[s.stage] += b.thrust / m * dt

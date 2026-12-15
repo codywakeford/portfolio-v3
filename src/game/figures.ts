@@ -35,6 +35,10 @@ export type Figures = {
 	turret: { ammo: number, rate: number } | null         // a turret: shots a flight, a second
 	dash: { reach: number, dashes: number, recharge: number } | null  // jets: m a dash moves it, dashes held, s each takes to come back
 	rail: number            // m the pad's rail holds it straight
+	vector: number          // °/s more turn while burning, its path following the nose at any height (0: fins only)
+	ram: number             // rad either side of the nose what's met is smashed aside (0: no ram)
+	flap: number            // × drag falling belly-first; above 0 it comes back down to land rather than ending dry
+	manual: boolean         // stages wait for Space to drop
 	throttle: boolean       // some stage throttles
 	mass: number            // kg on the pad
 	fuel: number            // kg, every tank
@@ -105,6 +109,11 @@ export function figures(ship: Ship, owned: Owned, opts: { laws: Laws, feel: Feel
 		// the jets are one of a kind too; a reaction wheel brings them back sooner
 		dash: gadgets.filter(g => g.dash).map(g => ({ reach: g.dash ?? 0, dashes: g.dashes ?? 0, recharge: (g.recharge ?? 0) * (1 - Math.min(0.9, sum('quick'))) }))[0] ?? null,
 		rail: pad.rail ?? 0,
+		// engines that swing (the best of any stage's), and vanes in the fire of any
+		vector: Math.max(0, ...ship.stages.map(st => st.engine ? s(st.engine).vector ?? 0 : 0)) + gadgets.reduce((v, g) => v + (g.vector ?? 0), 0),
+		ram: (nose.ram ?? 0) * Math.PI / 180,
+		flap: fins?.flap ?? 0,
+		manual: ship.rig ? part(ship.rig).stats.manual ?? false : false,
 		throttle: stages.some(st => st.throttle),
 	}
 	const weight = mass(base, full(base))

@@ -7,7 +7,8 @@ import { noise } from '../../world/random'
 import type { Figures } from '../figures'
 import { GRACE } from '../predict'
 import type { Laws } from '../tune'
-import { burn, current, full, mass, spent, type Tanks } from './stack'
+import { burn, current, full, mass, spent, staging, type Tanks } from './stack'
+import { LANDING, lie, type Ground } from './landing'
 
 // The nose is arcade, not aerodynamics: A/D set the turn rate the nose works up to. Off the rail a
 // rocket topples: it leans one way and keeps falling that way, harder the further over it is, so left
@@ -43,8 +44,9 @@ export type Craft = { figures: Figures, lengths: number[], seed: number, laws: L
 
 export type Input = { up: boolean, down: boolean, left: boolean, right: boolean }
 
-// how a flight ends, when it does; one broken up in the air says what by
-export type End = { kind: 'spent' | 'crashed' | 'stuck', speed: number, by?: string }
+// how a flight ends, when it does; one broken up in the air says what by. A ship with flaps never
+// ends spent: it falls back, and touching down gently is landed, where it came down saying how well
+export type End = { kind: 'spent' | 'crashed' | 'stuck' | 'landed', speed: number, by?: string, on?: Ground }
 
 // what happened to the stack in a step
 export type Events = { staged: boolean, dropped: boolean }
@@ -58,33 +60,42 @@ export const length = (b: Body, c: Craft) => c.lengths[b.tanks.stage]
 // how high the rocket's foot is: what's reported and paid for, as the prediction counts it
 export const altitude = (b: Body, c: Craft) => b.y - length(b, c) / 2
 
-export function step(b: Body, c: Craft, input: Input, dt: number): { body: Body, end: End | null, events: Events } {
+// drop: the word to drop a stage, for a ship staged by hand
+export function step(b: Body, c: Craft, input: Input, dt: number, drop: boolean): { body: Body, end: End | null, events: Events } {
 	const f = c.figures
 	const laws = c.laws
 	const G = laws.gravity
 	const m = mass(f, b.tanks)
 	const alt = altitude(b, c)
-	// solids burn flat out until they're spent; liquids follow the throttle
-	const throttle = current(f, b.tanks)?.throttle ? clamp(b.throttle + ((input.up ? 1 : 0) - (input.down ? 1 : 0)) * 1.5 * dt, 0, 1) : 1
-	const burned = burn(f, b.tanks, throttle, dt)
+	// solids burn flat out until they're spent; liquids follow the throttle. A ship that comes back
+	// shuts down going up once it's down to the fuel it lands on, and stays shut until it's lit again
+	const stage = current(f, b.tanks)
+	const falling = f.flap > 0 && b.left && b.vy < 0
+	const keeping = f.flap > 0 && !falling && b.tanks.fuel <= LANDING.reserve * (stage?.fuel ?? 0)
+	const throttle = keeping ? 0 : stage?.throttle ? clamp(b.throttle + ((input.up ? 1 : 0) - (input.down ? 1 : 0)) * 1.5 * dt, 0, 1) : 1
+	const burned = burn(f, b.tanks, throttle, dt, staging(f, drop))
 	const burning = burned.thrust > 0
 	const thrust = burned.thrust * (f.stable ? 1 : laws.unstable.thrust)
 	const speed = Math.hypot(b.vx, b.vy)
 	const rho = laws.air * Math.exp(-Math.max(0, alt) / laws.thin)
 
 	// the nose: the rate it works towards, and how quickly it gets there
-	const turn = f.turn * Math.PI / 180
+	// engines that swing turn it harder, but only while they're burning
+	const turn = (f.turn + (burning ? f.vector : 0)) * Math.PI / 180
 	const steer = ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * turn
 	let target = steer
 	if (f.stable && !burning && speed > 2 && steer === 0) target = wrap(Math.atan2(b.vx, b.vy) - b.angle) * VANE * Math.min(1, speed / 20)
-	if (f.lean > 0 && b.left) {
+	// falling back on flaps it lies flat, or swings upright lit, and A/D steer the glide, not the nose
+	const flop = falling && !burning
+	if (falling) target = wrap(lie(b.angle, burning) - b.angle) * LANDING.flip + (burning ? steer : 0)
+	else if (f.lean > 0 && b.left) {
 		// which way it falls: the way it's tipped, or straight up, the way its seed leans
 		const way = Math.abs(b.angle) > 0.002 ? Math.sign(b.angle) : (noise(0, c.seed) < 0.5 ? -1 : 1)
 		const over = Math.min(1, TIP + (1 - TIP) * Math.abs(b.angle) / OVER)
 		const gust = 1 + (noise(b.t * laws.gusts, c.seed + 7) - 0.5) * 0.6
 		target += way * f.lean * over * gust
 	}
-	const grip = (1.5 + f.turn / 15) * f.response
+	const grip = (1.5 + (f.turn + f.vector) / 15) * f.response
 	// on the pad's rail it can't turn: it leaves pointing straight up
 	const railed = !b.left || alt < f.rail
 	const spin = railed ? 0 : b.spin + (target - b.spin) * grip * dt
@@ -94,8 +105,9 @@ export function step(b: Body, c: Craft, input: Input, dt: number): { body: Body,
 	const push = railed ? 0 : angle + gimbal
 
 	// forces
-	const drag = 0.5 * rho * speed * speed * f.cd * (f.stable ? 1 : laws.unstable.drag) * f.area
-	let ax = (thrust * Math.sin(push) - (speed > 0 ? drag * b.vx / speed : 0)) / m
+	const drag = 0.5 * rho * speed * speed * f.cd * (f.stable ? 1 : laws.unstable.drag) * f.area * (flop ? f.flap : 1)
+	const glide = flop ? Math.sign(steer) * LANDING.glide * G * Math.min(1, rho / laws.air * 4) : 0
+	let ax = (thrust * Math.sin(push) - (speed > 0 ? drag * b.vx / speed : 0)) / m + glide
 	let ay = (thrust * Math.cos(push) - (speed > 0 ? drag * b.vy / speed : 0)) / m - G
 	// on the deck until thrust beats weight
 	if (!b.left && ay <= 0) {
@@ -112,7 +124,9 @@ export function step(b: Body, c: Craft, input: Input, dt: number): { body: Body,
 	if (b.left && burning && v > 1 && Math.abs(off) < Math.PI / 2) {
 		const heading = Math.atan2(vx, vy)
 		const toward = off
-		const k = (f.stable ? laws.follow : laws.slide) * (rho / laws.air) * Math.min(1, v / 15)
+		// swinging engines push the path round themselves, so thin air doesn't loosen it
+		const air = f.vector > 0 ? 1 : rho / laws.air
+		const k = (f.stable ? laws.follow : laws.slide) * air * Math.min(1, v / 15)
 		const turned = heading + toward * Math.min(1, k * dt)
 		vx = Math.sin(turned) * v
 		vy = Math.cos(turned) * v
@@ -139,9 +153,10 @@ export function step(b: Body, c: Craft, input: Input, dt: number): { body: Body,
 	if (!b.left && !left) body.y = long / 2
 	if (left && low <= 0) {
 		const hit = Math.hypot(vx, vy)
-		return { body: { ...body, y: y - low, vx: 0, vy: 0 }, end: { kind: 'crashed', speed: hit }, events: events }
+		const gentle = f.flap > 0 && hit <= LANDING.soft && Math.abs(angle) <= LANDING.upright
+		return { body: { ...body, y: y - low, vx: 0, vy: 0, angle: gentle ? angle : body.angle }, end: { kind: gentle ? 'landed' : 'crashed', speed: hit }, events: events }
 	}
-	if (left && body.dry >= GRACE) return { body: body, end: { kind: 'spent', speed: Math.hypot(vx, vy) }, events: events }
+	if (left && body.dry >= GRACE && f.flap === 0) return { body: body, end: { kind: 'spent', speed: Math.hypot(vx, vy) }, events: events }
 	if (!left && empty && body.t > 0.5) return { body: body, end: { kind: 'stuck', speed: 0 }, events: events }
 	return { body: body, end: null, events: events }
 }

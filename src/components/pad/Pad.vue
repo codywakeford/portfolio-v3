@@ -134,7 +134,10 @@ const key = (e: KeyboardEvent) => {
 			e.preventDefault()
 			if (!e.repeat) launch()
 		}
-		else if (phase === 'flight') e.preventDefault()
+		else if (phase === 'flight') {
+			e.preventDefault()
+			if (!e.repeat) game.stage()
+		}
 		else if (phase === 'result') {
 			e.preventDefault()
 			if (!e.repeat) back()

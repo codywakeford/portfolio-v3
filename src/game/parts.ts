@@ -42,6 +42,10 @@ export type Stats = {
 	dash?: number      // m a dash (Q, E) moves it sideways (jets)
 	dashes?: number    // dashes it holds; each comes back after its recharge
 	quick?: number     // the share off the jets' recharge (a reaction wheel)
+	vector?: number    // °/s more turn while burning, from engines that swing (engines); and the path follows the nose at any height
+	ram?: number       // degrees either side of the nose what's met is smashed aside, costing no hull (noses)
+	flap?: number      // × the drag falling belly-first (fins): with flaps it doesn't end when dry, it comes back down
+	manual?: boolean   // rigging: a stage that runs dry waits for Space to drop it and light the next
 }
 
 // extras of which only one is fitted at a time: one computer flies it, one defence, one set of jets
@@ -49,7 +53,7 @@ export type Group = 'computer' | 'defence' | 'dash'
 
 // what an upgrade level improves, and by how much a level
 export type Step = {
-	stat: 'fuel' | 'thrust' | 'cd' | 'turn' | 'magnet' | 'health' | 'rail' | 'radar' | 'response' | 'steady' | 'reach' | 'can' | 'scoop' | 'coins' | 'cover' | 'fill' | 'discount' | 'deflect' | 'recharge' | 'ammo' | 'dash' | 'quick'
+	stat: 'fuel' | 'thrust' | 'cd' | 'turn' | 'magnet' | 'health' | 'rail' | 'radar' | 'response' | 'steady' | 'reach' | 'can' | 'scoop' | 'coins' | 'cover' | 'fill' | 'discount' | 'deflect' | 'recharge' | 'ammo' | 'dash' | 'quick' | 'vector' | 'ram' | 'flap'
 	by: number
 }
 
@@ -81,6 +85,11 @@ export const PARTS: Part[] = [
 	{ id: 'fibreglass', name: 'Fibreglass airframe', slot: 'body', art: 'fibreglass', cost: 1800, stats: { mass: 40, fuel: 100, diameter: 0.7, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'Wound glass and epoxy: light, slim, and it cracks.' },
 	{ id: 'steel', name: 'Welded steel', slot: 'body', art: 'steel', cost: 1500, stats: { mass: 95, fuel: 100, diameter: 0.8, health: 6 }, step: { stat: 'fuel', by: 0.15 }, note: 'Heavy, but takes a beating: the airways hold no fears.' },
 	{ id: 'carbon', name: 'Carbon composite', slot: 'body', art: 'carbon', cost: 8000, stats: { mass: 80, fuel: 240, diameter: 0.8, health: 3 }, step: { stat: 'fuel', by: 0.15 }, note: 'Stiff, light and big: what reaches the edge of space.' },
+	// the second tier's own: each brought by its rocket, its trick in it
+	{ id: 'black-carbon', name: 'Black carbon', slot: 'body', art: 'black-carbon', cost: 9000, stats: { mass: 70, fuel: 200, diameter: 0.7, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'Thin black carbon: light, slim, and no more armour than paint.' },
+	{ id: 'iron-hull', name: 'Iron hull', slot: 'body', art: 'iron-hull', cost: 12_000, stats: { mass: 140, fuel: 130, diameter: 0.9, health: 9 }, step: { stat: 'health', by: 1 }, note: 'Riveted iron plate: nine knocks, and it flies like it.' },
+	{ id: 'stainless', name: 'Stainless steel', slot: 'body', art: 'stainless', cost: 14_000, stats: { mass: 160, fuel: 420, diameter: 0.9, health: 6 }, step: { stat: 'fuel', by: 0.15 }, note: 'Stacked steel rings, tiled down one side for the way back.' },
+	{ id: 'moon-tank', name: 'White and black stage', slot: 'body', art: 'moon-tank', cost: 10_000, stats: { mass: 70, fuel: 210, diameter: 0.8, health: 3 }, step: { stat: 'fuel', by: 0.15 }, note: 'Painted in quarters so the cameras below can see it roll. One in every stage.' },
 
 	// engines: thrust gets you off the ground, isp gets you far. A level adds a fifth more push, more
 // than a tank's level adds fuel, so an engine kept up keeps up
@@ -95,6 +104,8 @@ export const PARTS: Part[] = [
 	{ id: 'pressure-fed', name: 'Pressure-fed engine', slot: 'engine', art: 'pressure-bell', cost: 2200, stats: { mass: 28, thrust: 5200, isp: 250, throttle: true, exhaust: 'kerosene' }, step: { stat: 'thrust', by: 0.2 }, note: 'Kerosene pushed by a bottle of gas: it throttles, so you can ease off where the air is thick.' },
 	{ id: 'kerosene', name: 'Kerosene engine', slot: 'engine', art: 'kerosene-bell', cost: 6000, stats: { mass: 56, thrust: 8400, isp: 310, throttle: true, exhaust: 'kerosene' }, step: { stat: 'thrust', by: 0.2 }, note: 'Liquid fuel: pumps, a bell, a real plume, and a throttle.' },
 	{ id: 'hydrolox', name: 'Hydrogen engine', slot: 'engine', art: 'hydrolox-bell', cost: 12000, stats: { mass: 60, thrust: 9000, isp: 455, throttle: true, exhaust: 'hydrogen' }, step: { stat: 'thrust', by: 0.2 }, note: 'Less push, far more reach.' },
+	{ id: 'nine', name: 'Nine-engine ring', slot: 'engine', art: 'nine-ring', cost: 9000, stats: { mass: 34, thrust: 10_500, isp: 310, throttle: true, exhaust: 'kerosene', vector: 40 }, step: { stat: 'thrust', by: 0.2 }, note: 'Nine small engines, each swinging: it steers by its fire, as hard in thin air as thick.' },
+	{ id: 'full-flow', name: 'Methane engine', slot: 'engine', art: 'full-flow-bell', cost: 14_000, stats: { mass: 70, thrust: 16_000, isp: 330, throttle: true, exhaust: 'methane' }, step: { stat: 'thrust', by: 0.2 }, note: 'Three big bells that light again on the way down.' },
 	// past chemistry: what they push out isn't burnt, so the fitted fuel doesn't touch them
 	{ id: 'nerva', name: 'Nuclear thermal', slot: 'engine', art: 'nuclear-bell', cost: 60_000, stats: { mass: 70, thrust: 11_000, isp: 550, throttle: true, exhaust: 'nuclear' }, step: { stat: 'thrust', by: 0.2 }, note: 'A reactor heats hydrogen white-hot: past any chemical engine\'s reach.' },
 	{ id: 'fusion', name: 'Fusion drive', slot: 'engine', art: 'fusion-ring', cost: 150_000, stats: { mass: 90, thrust: 14_000, isp: 800, throttle: true, exhaust: 'fusion' }, step: { stat: 'thrust', by: 0.2 }, note: 'A star in a magnetic bottle, its plasma let out the back.' },
@@ -106,9 +117,11 @@ export const PARTS: Part[] = [
 	{ id: 'ogive', name: 'Ogive', slot: 'nose', art: 'ogive', cost: 400, stats: { mass: 3.4, cd: 0.32 }, step: { stat: 'cd', by: -0.06 }, note: 'A curve that pushes the air aside gently.' },
 	{ id: 'karman', name: 'Von Kármán nose', slot: 'nose', art: 'karman', cost: 1200, stats: { mass: 2.5, cd: 0.24 }, step: { stat: 'cd', by: -0.04 }, note: 'The least drag for its length: what goes fast through air wears one.' },
 	// past the ogive: the least drag, or a nose to hit things with
-	// TEMP(2026-12-14): the spike and the ram are drawn as the Kármán and the fairing until they have art
+	// TEMP(2026-12-14): the spike is drawn as the Kármán until it has art
 	{ id: 'spike', name: 'Needle spike', slot: 'nose', art: 'karman', cost: 1200, stats: { mass: 2.2, cd: 0.25 }, step: { stat: 'cd', by: -0.04 }, note: 'Long and sharp: the air barely knows it\'s there.' },
-	{ id: 'ram', name: 'Ram nose', slot: 'nose', art: 'fairing', cost: 1500, stats: { mass: 14, cd: 0.4 }, step: null, note: 'Blunt steel: what it hits from below costs no hull.', planned: true },
+	{ id: 'ram', name: 'Ram nose', slot: 'nose', art: 'ram', cost: 1500, stats: { mass: 14, cd: 0.4, ram: 20 }, step: { stat: 'ram', by: 0.25 }, note: 'Blunt steel: what it meets nose-on is knocked aside and paid for, costing no hull.' },
+	{ id: 'iron-ram', name: 'Iron ram', slot: 'nose', art: 'iron-ram', cost: 12_000, stats: { mass: 30, cd: 0.36, ram: 35 }, step: { stat: 'ram', by: 0.2 }, note: 'A hardened wedge: anything it meets nose-on is smashed aside and pays, at a little speed.' },
+	{ id: 'lander', name: 'Lander', slot: 'nose', art: 'lander', cost: 40_000, stats: { mass: 40, cd: 0.3 }, step: null, note: 'Legs, a little engine and room for one: to touch down on the Moon.', planned: true },
 	{ id: 'fairing', name: 'Fairing', slot: 'nose', art: 'fairing', cost: 2000, stats: { mass: 28, cd: 0.25 }, step: { stat: 'cd', by: -0.06 }, note: 'Room for a payload, and smooth at speed.' },
 
 	// boosters: a pair strapped beside the first stage, burning with it from the pad, each a tank
@@ -123,6 +136,7 @@ export const PARTS: Part[] = [
 	// rigging: a decoupler under each stage above the first, firing when the stage below runs dry
 	{ id: 'decoupler', name: 'Decoupler', slot: 'rig', art: null, cost: 400, stats: { mass: 0, stages: 2 }, step: null, note: 'A second stage: when the first runs dry it drops away and the next lights.' },
 	{ id: 'third-stage', name: 'Third stage', slot: 'rig', art: null, cost: 3000, stats: { mass: 0, stages: 3 }, step: null, note: 'Room for one more stage on top.' },
+	{ id: 'moon-rig', name: 'Stage by hand', slot: 'rig', art: null, cost: 4000, stats: { mass: 0, stages: 3, manual: true }, step: null, note: 'Three stages, and each waits for you: Space drops it and lights the next, so you choose when.' },
 
 	// fins: without them, a rocket topples harder and can barely be steered
 	{ id: 'planks', name: 'Nailed planks', slot: 'fins', art: 'planks', cost: 60, stats: { mass: 3.4, cd: 0.08, turn: 30 }, step: { stat: 'turn', by: 0.15 }, note: 'Nailed on. Mostly straight.' },
@@ -131,6 +145,7 @@ export const PARTS: Part[] = [
 	{ id: 'swept', name: 'Swept fins', slot: 'fins', art: 'carbon-fins', cost: 1200, stats: { mass: 4.5, cd: 0.04, turn: 60 }, step: { stat: 'turn', by: 0.15 }, note: 'Raked back: quick to turn, quick to fall over. The way to the Dart.' },
 	{ id: 'carbon-fins', name: 'Carbon fins', slot: 'fins', art: 'carbon-fins', cost: 1400, stats: { mass: 4, cd: 0.04, turn: 70 }, step: { stat: 'turn', by: 0.15 }, note: 'Swept and thin: sharp turns for little drag.' },
 	{ id: 'grid-fins', name: 'Grid fins', slot: 'fins', art: 'grid-fins', cost: 1500, stats: { mass: 28, cd: 0.12, turn: 90 }, step: { stat: 'turn', by: 0.15 }, note: 'Steer hard at any speed, at a cost in drag.' },
+	{ id: 'flaps', name: 'Flaps', slot: 'fins', art: 'flaps', cost: 12_000, stats: { mass: 30, cd: 0.06, turn: 55, flap: 8 }, step: { stat: 'flap', by: 0.2 }, note: 'Broad hinged flaps: it falls back belly-first, slow enough to steer home and land.' },
 
 	// the computer: how quickly the nose answers, and holding it up
 	{ id: 'timer', name: 'Kitchen timer', slot: 'extra', art: null, cost: 80, stats: { mass: 1, response: 1.15 }, step: { stat: 'response', by: 0.05 }, note: 'Wound up and taped on: it knows roughly when.', group: 'computer' },
@@ -159,12 +174,15 @@ export const PARTS: Part[] = [
 	{ id: 'turret', name: 'Turret', slot: 'extra', art: null, cost: 2000, stats: { mass: 15, ammo: 24, rate: 5 }, step: { stat: 'ammo', by: 0.5 }, note: 'Hold the mouse button to fire at the pointer: what it hits is knocked clear.', group: 'defence' },
 	{ id: 'bubble', name: 'Shield bubble', slot: 'extra', art: null, cost: 2000, stats: { mass: 10, charges: 1, recharge: 8 }, step: { stat: 'recharge', by: -0.2 }, note: 'A weak shield all round: takes one knock from anywhere, then charges back up.', group: 'defence' },
 	{ id: 'armour', name: 'Armour plate', slot: 'extra', art: null, cost: 700, stats: { mass: 30, health: 2 }, step: { stat: 'health', by: 1 }, note: 'Steel bolted over the tanks: two more knocks, at a price in weight.' },
+	{ id: 'reactive', name: 'Reactive plate', slot: 'extra', art: null, cost: 15_000, stats: { mass: 35, health: 3 }, step: { stat: 'health', by: 1 }, note: 'Plate that bangs outward when it\'s hit: three more knocks.' },
+	{ id: 'tiles', name: 'Heat tiles', slot: 'extra', art: null, cost: 9000, stats: { mass: 20, health: 2 }, step: { stat: 'health', by: 1 }, note: 'Black tiles down the belly: two more knocks, and it comes home in one piece.' },
 
 	// manoeuvring: Q and E dash it sideways, rolling
 	{ id: 'vents', name: 'Side vents', slot: 'extra', art: null, cost: 150, stats: { mass: 1, dash: 6, dashes: 1, recharge: 4 }, step: { stat: 'dash', by: 0.25 }, note: 'Holes in the side that puff: Q and E hop it sideways, rolling.', group: 'dash' },
 	{ id: 'cold-gas', name: 'Cold gas jets', slot: 'extra', art: null, cost: 600, stats: { mass: 4, dash: 10, dashes: 2, recharge: 3 }, step: { stat: 'recharge', by: -0.15 }, note: 'A bottle of air and four jets: a proper dash, twice over.', group: 'dash' },
 	{ id: 'rcs', name: 'RCS quads', slot: 'extra', art: null, cost: 1800, stats: { mass: 8, dash: 14, dashes: 3, recharge: 2 }, step: { stat: 'recharge', by: -0.15 }, note: 'Thrusters at every corner: dash after dash.', group: 'dash' },
 	{ id: 'wheel', name: 'Reaction wheel', slot: 'extra', art: null, cost: 1800, stats: { mass: 10, quick: 0.3 }, step: { stat: 'quick', by: 0.3 }, note: 'Spins up to roll it back fast: the jets come back sooner.' },
+	{ id: 'vanes', name: 'Jet vanes', slot: 'extra', art: null, cost: 11_000, stats: { mass: 3, vector: 15 }, step: { stat: 'vector', by: 0.3 }, note: 'Paddles in the fire: any engine steers harder while it burns.' },
 
 	// economy: getting paid
 	{ id: 'magnet', name: 'Coin magnet', slot: 'extra', art: null, cost: 150, stats: { mass: 8.4, magnet: 6 }, step: { stat: 'magnet', by: 0.3 }, note: 'Coins nearby come to you.' },

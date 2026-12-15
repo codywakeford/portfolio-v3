@@ -67,11 +67,17 @@ export const TREE: Node[] = [
 	on('karman', 'dart'),
 	on('fibreglass', 'dart'), on('carbon', 'fibreglass'), on('edge', 'carbon'),
 	on('hp-solid', 'dart'), on('electron', 'hp-solid'),
+	// the Black needle: steering by fire
+	on('nine', 'electron'), on('vanes', 'nine'), on('black-carbon', 'electron'),
 	on('carbon-fins', 'dart'),
 
 	// the Brute: plate, and engines that lift it
 	on('steel', 'can'), on('armour', 'steel'), on('ironclad', 'armour'),
+	// the Ironclad: through, not round
+	on('iron-ram', 'ironclad'), on('iron-hull', 'ironclad'), on('reactive', 'iron-hull'),
 	on('pressure-fed', 'can'), on('steelship', 'pressure-fed'),
+	// the Steel ship: there and back
+	on('stainless', 'steelship'), on('full-flow', 'stainless'), on('flaps', 'steelship'), on('tiles', 'flaps'),
 
 	// the Stack: more burning, longer
 	on('srb', 'two-step'),
@@ -80,6 +86,8 @@ export const TREE: Node[] = [
 	// the Heavy: past chemistry
 	on('nerva', 'heavy'), on('fusion', 'nerva'), on('antimatter', 'fusion'),
 	on('third-stage', 'two-step'), on('moonshot', 'third-stage'),
+	// the Moonshot: staged by hand, and the Moon to come
+	on('moon-rig', 'moonshot'), on('moon-tank', 'moonshot'), on('lander', 'moon-tank'),
 
 	// the pad, and what's built round it
 	on('dirt', null), on('timber', 'dirt'), side('workshop', 'timber'),

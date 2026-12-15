@@ -101,7 +101,8 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 			return { kind: 'upgrade', level: level, cost: cost, afford: state.coins >= cost, on: on }
 		}
 		const missing = needs(id).find(n => !done(n, state.owned, state.rockets))
-		if (missing) return { kind: 'locked', needs: name(missing) }
+		// owned but not yet at the top of its levels says so, or it reads as not owned at all
+		if (missing) return { kind: 'locked', needs: missing in state.owned ? `${name(missing)} at level ${LEVELS}` : name(missing) }
 		if (isRocket(id) && !(rocket(id).pad in state.owned)) return { kind: 'locked', needs: name(rocket(id).pad) }
 		const cost = price(isRocket(id) ? rocket(id).cost : part(id).cost)
 		return { kind: 'buy', cost: cost, afford: state.coins >= cost }
