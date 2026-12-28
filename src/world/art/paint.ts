@@ -54,12 +54,14 @@ export function line(ctx: CanvasRenderingContext2D, points: [number, number][], 
 	ctx.stroke()
 }
 
-// a light: a bright core in a soft halo, which the renderer turns into a glowing knot of glyphs
+// a light: a bright core in a soft halo, which the renderer turns into a glowing knot of glyphs.
+// k is how strong it is: it thins the halo, never darkens it, since the bake makes faint art a dither
+// of full-colour pixels, and a darkened halo would come out as a ring of dark ones
 export function light(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c: Rgb, k = 1) {
 	const g = ctx.createRadialGradient(x, y, 0, x, y, r)
-	g.addColorStop(0, rgb(c, 1.4 * k))
-	g.addColorStop(0.25, rgb(c, 0.9 * k, 0.8))
-	g.addColorStop(1, rgb(c, 0.5 * k, 0))
+	g.addColorStop(0, rgb(c, 1.4, Math.min(1, k)))
+	g.addColorStop(0.25, rgb(c, 1, 0.8 * Math.min(1, k)))
+	g.addColorStop(1, rgb(c, 1, 0))
 	ctx.fillStyle = g
 	ctx.beginPath()
 	ctx.arc(x, y, r, 0, Math.PI * 2)

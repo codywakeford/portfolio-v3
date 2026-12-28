@@ -42,6 +42,21 @@ const index = computed(() => order.findIndex(p => p.path === route.path))
 const prev = computed(() => order[index.value - 1])
 const next = computed(() => order[index.value + 1])
 
+// a page's links sit beside its title as icon buttons, the icon read from what the link is
+type Glyph = 'github' | 'book' | 'play' | 'store' | 'paper' | 'box' | 'shield' | 'map' | 'globe'
+function glyph(link: { label: string, href: string }): Glyph {
+	const label = link.label.toLowerCase()
+	if (link.href.includes('github.com') && label === 'source') return 'github'
+	if (label === 'docs') return 'book'
+	if (label.startsWith('play')) return 'play'
+	if (label === 'marketplace') return 'store'
+	if (label.includes('paper')) return 'paper'
+	if (label === 'registry' || label.includes('cognet')) return 'box'
+	if (label === 'escalations') return 'shield'
+	if (label.includes('planning')) return 'map'
+	return 'globe'
+}
+
 const body = ref<HTMLElement | null>(null)
 
 useHead({
@@ -64,7 +79,14 @@ useHead({
 					<template v-else-if="page"><b>{{ group?.label }}</b> <i>//</i> {{ page.title }}</template>
 					<template v-else><b>Overview</b></template>
 				</p>
-				<h1 class="title">{{ title }}</h1>
+				<div class="titled">
+					<h1 class="title">{{ title }}</h1>
+					<nav v-if="page?.links.length" class="links" aria-label="Links">
+						<a v-for="link in page.links" :key="link.href" :href="link.href" target="_blank" rel="noopener" class="hit link" :aria-label="link.label" :data-label="link.label">
+							<Icon :name="glyph(link)" />
+						</a>
+					</nav>
+				</div>
 				<Viewer v-if="shown.length" :key="route.path" :items="shown" />
 				<p class="summary">{{ summary }}</p>
 
@@ -73,15 +95,7 @@ useHead({
 						<dt class="eyebrow">{{ f.label }}</dt>
 						<dd>{{ f.value }}</dd>
 					</div>
-					<div v-if="page?.links.length" class="fact">
-						<dt class="eyebrow">Links</dt>
-						<dd class="links">
-							<a v-for="link in page.links" :key="link.href" :href="link.href" target="_blank" rel="noopener">
-								{{ link.label }}<Icon name="out" />
-							</a>
-						</dd>
-					</div>
-				</dl>
+</dl>
 			</header>
 
 			<div ref="body" class="body" @click="follow">
@@ -134,9 +148,20 @@ useHead({
 .fact { min-width: 0; }
 .fact dt { margin-bottom: 6px; font-size: 10.5px; }
 .fact dd { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--ink); }
-.links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.links a { display: inline-flex; align-items: center; gap: 3px; color: var(--accent); text-decoration: none; white-space: nowrap; }
-.links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.titled { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.links { display: flex; flex: none; gap: 2px; margin: 8px -8px 0 0; }
+.link { position: relative; display: grid; place-items: center; width: 38px; height: 38px; font-size: 19px; color: var(--ink-soft); }
+.link:hover { color: var(--accent); }
+@media (max-width: 640px) { .titled { flex-direction: column; gap: 12px; } .links { margin: 0 0 0 -8px; } }
+/* the name of the link, shown under it on hover or focus */
+.link::after {
+	content: attr(data-label);
+	position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+	padding: 3px 8px; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--night); color: var(--ink);
+	font-size: 11.5px; font-weight: 500; white-space: nowrap; pointer-events: none;
+	opacity: 0; transition: opacity 120ms;
+}
+.link:hover::after, .link:focus-visible::after { opacity: 1; }
 
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--rule); }
 .step { display: flex; flex-direction: column; gap: 8px; text-decoration: none; min-width: 0; }

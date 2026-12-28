@@ -4,7 +4,8 @@ summary: "A home-assistant network I designed as a teenager, before Alexa: one c
 years: Teens
 role: Tinkering
 group: small
-order: 10
+draft: true
+order: 14
 ---
 
 <Callout label="Placeholder">Stand-in text.</Callout>

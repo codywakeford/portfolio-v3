@@ -8,8 +8,20 @@ import Menu from '~icons/ri/menu-line'
 import Close from '~icons/ri/close-line'
 import Out from '~icons/ri/arrow-right-up-line'
 import Info from '~icons/ri/information-line'
+import Phone from '~icons/ri/phone-line'
+import Pin from '~icons/ri/map-pin-line'
+import Copy from '~icons/ri/file-copy-line'
+import Check from '~icons/ri/check-line'
+import Globe from '~icons/ri/global-line'
+import Book from '~icons/ri/book-open-line'
+import Play from '~icons/ri/play-line'
+import Store from '~icons/ri/store-2-line'
+import Paper from '~icons/ri/file-text-line'
+import Box from '~icons/ri/box-3-line'
+import Shield from '~icons/ri/shield-check-line'
+import Map from '~icons/ri/road-map-line'
 
-const ICONS = { github: Github, x: X, linkedin: Linkedin, mail: Mail, menu: Menu, close: Close, out: Out, info: Info }
+const ICONS = { github: Github, x: X, linkedin: Linkedin, mail: Mail, menu: Menu, close: Close, out: Out, info: Info, phone: Phone, pin: Pin, copy: Copy, check: Check, globe: Globe, book: Book, play: Play, store: Store, paper: Paper, box: Box, shield: Shield, map: Map }
 
 defineProps<{ name: keyof typeof ICONS }>()
 </script>

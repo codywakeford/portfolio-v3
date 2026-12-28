@@ -7,14 +7,7 @@ const CRATERS: [number, number, number][] = [[-0.3, -0.25, 0.22], [0.25, 0.1, 0.
 // a full-ish moon of radius r centred at (0, -r), lit from the right
 export function moon(ctx: CanvasRenderingContext2D, r: number) {
 	const cy = -r
-	// a faint halo in the air, behind the disc
-	const halo = ctx.createRadialGradient(0, cy, r * 0.9, 0, cy, r * 2.2)
-	halo.addColorStop(0, rgb(C.moon, 0.16))
-	halo.addColorStop(1, rgb(C.moon, 0, 0))
-	ctx.fillStyle = halo
-	ctx.beginPath()
-	ctx.arc(0, cy, r * 2.2, 0, Math.PI * 2)
-	ctx.fill()
+	// its halo in the air isn't painted here: the sky adds it as light (Picture.glow), which only brightens
 
 	const g = ctx.createRadialGradient(r * 0.35, cy - r * 0.2, r * 0.1, 0, cy, r)
 	g.addColorStop(0, rgb(C.moon, 1.15))

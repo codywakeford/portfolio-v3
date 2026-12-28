@@ -22,10 +22,11 @@ export type Page = {
 	media: Media[]
 }
 
+// in the sidebar's order: the work first, then the lab it came from, then before it
 const GROUPS: Record<Group, string> = {
-	arclabs: 'ArcLabs',
 	axon: 'Axon',
 	terraverse: 'Terraverse',
+	arclabs: 'ArcLabs',
 	earlier: 'Earlier',
 	small: 'Smaller things',
 }
@@ -34,7 +35,9 @@ const GROUPS: Record<Group, string> = {
 type Module = Record<string, unknown> & { default: Component }
 const modules = import.meta.glob<Module>('./projects/*.md', { eager: true })
 
+// a page marked `draft: true` is unwritten: seen under bun dev, left out of the build
 export const projects: Page[] = Object.entries(modules)
+	.filter(([, data]) => import.meta.env.DEV || data.draft !== true)
 	.map(([file, data]) => parse(file, data))
 	.sort((a, b) => a.order - b.order)
 

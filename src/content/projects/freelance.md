@@ -4,10 +4,8 @@ summary: "How I learned software: websites and dashboards for paying clients, bu
 years: 2023–25
 role: Freelance
 group: earlier
-order: 8
+order: 11
 ---
-
-<Figure caption="TODO: one or two client dashboards." />
 
 ## Learning by shipping
 
@@ -17,11 +15,11 @@ I came to software from engineering in 2023 and learned it by building for peopl
 - **A Spanish estate agency's site**, with a dashboard for managing properties.
 - **A dashboard for a business running on WordPress.**
 
-TypeScript, Vue, Nuxt and Firebase throughout. Modest commercial success, and a fast education in finishing things for someone else.
+TypeScript, Vue, Nuxt and Firebase throughout. It was a fast education in finishing things for someone else: requirements that change, a deadline, and a client who has to be able to run what you built after you hand it over.
 
 <!-- EDIT: anything you want to add or cut from the client list. -->
 
-I also tried teaming up, twice, thinking a company would reach a different part of the market than one freelancer. Neither partnership lasted.
+I also tried teaming up, twice, thinking a company would reach a different part of the market than one freelancer. In the one that went furthest, I built and my partner was to do the outreach; when the agreed outreach wasn't happening, I ended it. Neither lasted, and both taught me to agree who does what, and how we'll know it's working, before starting.
 
 ## The AI project
 

@@ -66,7 +66,9 @@ export function Sky(opts: { level: Level, theme: Theme }) {
 			}
 
 			// the Moon, high and to the right, over the dusk, sliding a touch slower than the stars
-			p.sprite('moon', { w: MOON * 4.6, h: MOON * 4.6, x: MOON * 2.3, y: MOON * 3.3 }, ctx => moon(ctx, MOON), w * 0.86, h * 0.14 + slide * 0.3)
+			const moonY = h * 0.14 + slide * 0.3
+			p.glow(w * 0.86, moonY - MOON, MOON * 2.4, [0.75, 0.72, 0.6], 0.22)
+			p.sprite('moon', { w: MOON * 4.6, h: MOON * 4.6, x: MOON * 2.3, y: MOON * 3.3 }, ctx => moon(ctx, MOON), w * 0.86, moonY)
 		},
 	}
 }

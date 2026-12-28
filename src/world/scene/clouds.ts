@@ -16,6 +16,9 @@ const STREAKS = { count: 9, depth: 0.08 }
 const BEHIND = 0.85   // the sky's clouds behind the rocket
 const AHEAD = 1.3     // and in front of it
 const UP_SKY = 0.85   // clouds up the sky are further from the light than the streaks: dimmer
+// Over the page, the sky's clouds sit behind the writing: smaller, further off, and in the night's
+// colours rather than the sunset's, so they never compete with the text. In flight they're the sunset's.
+const PAGE = { size: 0.55, depth: 0.45, light: 0.28, night: 0.45 }
 
 export function Clouds(opts: { seed: number, theme: Theme }) {
 	const random = Random(opts.seed + 400)
@@ -34,6 +37,8 @@ export function Clouds(opts: { seed: number, theme: Theme }) {
 	// up the sky they're further from the glow: their shade lifted toward their middle so they don't
 	// read as holes in the sky, and all a little dimmer
 	const dim = (k: number): [Rgb, Rgb, Rgb] => [scale(mixed(c.shade, c.mid, 0.55), k), scale(c.mid, k), scale(mixed(c.mid, c.lit, 0.6), k)]
+	const night = dim(UP_SKY).map(col => mixed(scale(col, PAGE.light), opts.theme.sky.zenith, PAGE.night)) as [Rgb, Rgb, Rgb]
+	const small = sky.map(cloud => ({ ...cloud, w: cloud.w * PAGE.size, h: cloud.h * PAGE.size }))
 
 	return {
 		// the streaks over the far horizon, lit from under by the afterglow, mirrored in the lake
@@ -46,15 +51,32 @@ export function Clouds(opts: { seed: number, theme: Theme }) {
 				p.sprite(`streak:${s.seed}`, { w: s.w + 8, h: s.h * 2 + 8, x: s.w / 2 + 4, y: s.h + 4, soft: true }, ctx => streak(ctx, s, c.mid, c.lit, mixed(c.lit, [1, 0.95, 0.85], 0.35)), at.centre + s.x * cam.view.w * 0.5, y)
 			}
 		},
-		// the clouds up the sky behind the rocket, or (ahead) in front of it
-		sky(p: Picture, cam: Camera, ahead: boolean) {
+		// the clouds up the sky behind the rocket, or (ahead) in front of it. `page` is how far the page's
+		// small night clouds have taken over from the flight's: 1 over the page, 0 in flight, between as one
+		// fades into the other
+		sky(p: Picture, cam: Camera, ahead: boolean, page = 0) {
 			const at = cam.depth(ahead ? AHEAD : BEHIND)
 			const [shade, mid, lit] = dim(UP_SKY)
-			for (const cloud of sky) {
-				if (cloud.thin !== ahead) continue
-				const y = at.y(cloud.alt)
+			if (page < 1) {
+				for (const cloud of sky) {
+					if (cloud.thin !== ahead) continue
+					const y = at.y(cloud.alt)
+					if (y < -cloud.h || y - cloud.h > cam.view.h) continue
+					p.sprite(`cloud:${cloud.seed}:${cloud.thin}`, { w: cloud.w + 8, h: cloud.h * 2 + 8, x: cloud.w / 2 + 4, y: cloud.h * 1.6 + 4, soft: true }, ctx => puffs(ctx, cloud, shade, mid, lit, light), at.x(cloud.x), y, 1 - page)
+				}
+			}
+			if (ahead || page <= 0) return
+			const far = cam.depth(PAGE.depth)
+			// dark against the night, they'd be holes in the sunset: they thin away as the sky brightens
+			// toward the horizon
+			const foot = horizon(cam)
+			const span = cam.view.h * opts.theme.sky.span
+			for (const cloud of small) {
+				const y = far.y(cloud.alt)
 				if (y < -cloud.h || y - cloud.h > cam.view.h) continue
-				p.sprite(`cloud:${cloud.seed}:${cloud.thin}`, { w: cloud.w + 8, h: cloud.h * 2 + 8, x: cloud.w / 2 + 4, y: cloud.h * 1.6 + 4, soft: true }, ctx => puffs(ctx, cloud, shade, mid, lit, light), at.x(cloud.x), y)
+				const clear = Math.min(1, Math.max(0, (foot - y - span * 0.55) / (span * 0.3)))
+				if (clear <= 0) continue
+				p.sprite(`cloud:page:${cloud.seed}`, { w: cloud.w + 8, h: cloud.h * 2 + 8, x: cloud.w / 2 + 4, y: cloud.h * 1.6 + 4, soft: true }, ctx => puffs(ctx, cloud, night[0], night[1], night[2], light), far.x(cloud.x), y, page * clear)
 			}
 		},
 	}

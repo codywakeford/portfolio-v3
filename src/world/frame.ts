@@ -8,6 +8,10 @@ import type { Scene } from './scene'
 import type { Play, Point, Sight } from './play'
 
 const HOLD = 0.72   // how far down the screen a flying rocket is held: in the bottom third, the sky ahead in view
+// How far below the window the ground can be and still move the sky, in windows. Further down than this,
+// the world takes it as this far: every page, however long, shows the same sky until its ground is near,
+// so following a link doesn't move the stars and the Moon. Past the land's tallest ridge, so none shows.
+const REACH = 1.5
 
 export function Frame(opts: { renderer: Renderer, scene: Scene, play: Play, ground: () => number | null, still: boolean }) {
 	let view = { w: 0, h: 0 }
@@ -27,7 +31,8 @@ export function Frame(opts: { renderer: Renderer, scene: Scene, play: Play, grou
 				opts.renderer.size(view.w, view.h)
 			}
 			// with no ground on the page, it's far below: the sky alone
-			const base = opts.ground() ?? view.h + 100_000
+			const line = opts.ground()
+			const base = line === null ? view.h + 100_000 : Math.min(line, view.h * (1 + REACH))
 			let ground = base
 			let centre = view.w / 2
 			const ppm = opts.play.ppm()

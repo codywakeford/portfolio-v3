@@ -4,16 +4,19 @@ summary: "An engine for minds, the way a game engine is an engine for games. A m
 years: 2025–
 role: Designer, solo
 group: axon
-order: 4
+order: 3
 links:
   - label: Docs
-    href: https://axon.arclabs.it
+    href: https://axon.arclabs.it/docs/v2/cognets
+  - label: Source
+    href: https://github.com/artificial-cognition-laboratories/axon/tree/main/libs/axon/cognet
+  - label: The default cognet
+    href: https://github.com/artificial-cognition-laboratories/axon/tree/main/registry/cognets/zero
 media:
   - video: fleet-braitenberg
     caption: "A Braitenberg vehicle: two light sensors, two wheels, steering towards the light. No language model anywhere; the mind is arithmetic."
 ---
 
-<Figure caption="TODO: a cognet's folder beside Fleet's graph of the same systems." />
 
 ## What it is
 
@@ -41,26 +44,41 @@ Games use ECS for cache locality. That's not why it's here. It's here because yo
 - Every piece of logic is a small **system** that declares what it reads and what it writes.
 - From those declarations the engine works out the order, and runs a system when what it reads has changed, or on a beat it names.
 
-Nobody wires the call graph by hand. It falls out of the declarations. That also gives **multi-rate cognition** for free: different parts of the mind run at their own speeds.
+Nobody wires the call graph by hand. It falls out of the declarations. The same declarations give **multi-rate cognition**: different parts of the mind run at their own speeds, and the scheduler works out the order.
 
 In Terry, the experimental embodied agent, a `rhythm` system written in Rust strikes each beat at its own rate, and attention caps the rates. When the scene is mapped and quiet, perception slows; when something changes or moves, it speeds up.
 
 ```ts
-// a system says what it reads and writes; the engine decides when it runs
-export const focus = defineSystem({
-	reads: [Salience],
-	writes: [Focus],
-	run(world) {
-		// look closely where it's most worth looking, and not looked at lately
-	},
+// Terry's inner ear: a reading this far from gravity is a jolt, not motion
+const SETTINGS = { jolt: 1.5 }
+
+export default defineSystem({
+    reads: ["inertia", "gravity"],
+    writes: ["acceleration", "impact"],
+
+    run() {
+        const [sensed] = ecs.query({ components: ["inertia", "gravity"] })
+        if (!sensed) return
+
+        const next = ear.jolt(sensed.inertia.accel, sensed.gravity.value, SETTINGS)
+
+        // written every run, zero between jolts, so a reader never has to ask whether it's stale
+        ecs.set({
+            id: sensed.id,
+            components: {
+                acceleration: cue.of(sensed.inertia, next.acceleration, 1),
+                impact: cue.of(sensed.inertia, next.impact, 1),
+            },
+        })
+    },
 })
 ```
 
-<!-- EDIT: the snippet shows the shape, not the exact API. Swap in a real system from Terry. -->
+A real system from Terry, the experimental embodied agent: it declares the two beliefs it reads and the two it writes, and the engine schedules it from that alone. Each value it writes is stamped with the sensor sample it was measured from and how far it can be believed (`cue.of`), so nothing downstream has to guess how old or how sure a belief is.
 
 ### Three languages, one API
 
-Any part of a mind can be written in TypeScript, Rust or Python: not three APIs, one, spoken three ways. Types are declared once, in whichever language you like, and the other two are generated, so every system sees the same components natively. The engine runs each where it belongs: Python in its own process, so a slow model never holds up a tick; Rust in-process, its arrays crossing as memory, not copies. The debugger answers the same questions whatever a system is written in.
+Any part of a mind can be written in TypeScript, [Rust](https://github.com/artificial-cognition-laboratories/axon/tree/main/libs/axon/cognet/rust) or [Python](https://github.com/artificial-cognition-laboratories/axon/tree/main/libs/axon/cognet/python): not three APIs, one, spoken three ways. Types are declared once, in whichever language you like, and the other two are generated, so every system sees the same components natively. The engine runs each where it belongs: Python in its own process, so a slow model never holds up a tick; Rust in-process, its arrays crossing as memory, not copies. The debugger answers the same questions whatever a system is written in.
 
 ### Checked before the first tick, enforced every run
 
@@ -80,7 +98,7 @@ The answer ended up looking like drivers:
 
 - **A cognet names roles, not models.** It asks for a class of model ("a fast one that sees", say), never a particular one. Which model fills a role is decided at boot, from the providers the user declared.
 - **The agent says what's allowed:** which providers, which hardware, what permissions.
-- **The kernel is the only door out.** Every call to the outside goes through it. A machine's profile sets the ceiling, an agent can only narrow within it, and the operating system confines the process too (namespaces and cgroups).
+- **[The kernel](https://axon.arclabs.it/docs/v2/concepts/kernel-and-policy) is the only door out.** Every call to the outside goes through it. A machine's profile sets the ceiling, an agent can only narrow within it, and the operating system confines the process too (namespaces and cgroups).
 
 I call it a kernel because it does a kernel's job a level up: it mediates access to resources for programs it doesn't trust, and uses the Linux kernel to do it.
 

@@ -1,13 +1,15 @@
 ---
-title: The terminal, and vterm
+title: Terminal
 summary: "Axon's terminal client: every tool call visible, every conversation navigable, nearly everything retheme-able. It runs on vterm, a renderer I designed so terminal apps could be written in Vue and CSS."
 years: 2025–
 role: Creator, solo
 group: axon
-order: 6
+order: 4
 links:
   - label: Docs
-    href: https://axon.arclabs.it
+    href: https://axon.arclabs.it/docs/v2/tui
+  - label: Escalations
+    href: https://axon.arclabs.it/docs/v2/tui/escalations
 media:
   - image: terminal-first-reply
     caption: "A first conversation: the six-line header, the reply, the status bar."
@@ -17,6 +19,8 @@ media:
     caption: "Models from every provider, with context size and whether a key is set."
   - image: terminal-module-install
     caption: "Installing a module from the registry."
+  - image: terminal-escalation
+    caption: "An agent asking before it acts, because its policy says so."
   - image: terminal-open-debug
     caption: "Opening this conversation's log, flame graph or engine view in Fleet."
   - image: terminal-theme-gruvbox
@@ -33,9 +37,9 @@ When Axon needed a front door, coding agents in the terminal were how developers
 
 The header is the terminal's whole state in six lines: which agent you're talking to, the model behind it, and how many modules and tools it loaded and how long that took. The bar at the bottom holds the working directory and the conversation's token count. Every tool call is shown as it happens, and any model from any provider is a few keystrokes away.
 
-Everything else goes through one palette: commands, models, modules, agents, themes. Type to narrow, and each level says what it does before you commit to it.
+Everything else goes through [one palette](https://axon.arclabs.it/docs/v2/tui/anatomy): commands, models, modules, agents, themes. Type to narrow, and each level says what it does before you commit to it.
 
-Each user has a profile: a folder with their own plugins, keys, commands, themes and settings, so nearly everything on screen can be changed.
+Each user has a profile: a folder with their own plugins, keys, commands, themes and settings, so nearly everything on screen can be changed. Themes are published to the registry like anything else ([ember](https://axon.arclabs.it/@axon/ember-theme), [and its source](https://github.com/artificial-cognition-laboratories/axon/tree/main/registry/extensions/ember-theme)).
 
 ## Asking before acting
 
@@ -60,4 +64,3 @@ vterm wasn't a hard problem so much as a large one. The hard part was building a
 
 I chose the architecture and technology and set the boundaries: the parser, the layout engine, the renderer, the CLI. Agents (an early Haiku model) wrote it, against the CSS spec. The code is rough in places. But because it implements a spec, it was clear what correct meant, the bugs could be found and fixed, and it's been stable since. It doesn't need to change.
 
-<!-- EDIT: measure boot time and a long list's frame rate in the production build, then add them here. -->

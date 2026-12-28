@@ -53,7 +53,7 @@ function spy() {
 </template>
 
 <style scoped>
-.toc { position: sticky; top: 72px; display: flex; flex-direction: column; margin: 0 -9px; }
+.toc { position: sticky; top: 36px; display: flex; flex-direction: column; margin: 0 -9px; }
 .eyebrow { margin: 0 9px 10px; font-size: 10.5px; }
 .entry {
 	margin: 1px 0;

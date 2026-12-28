@@ -4,27 +4,21 @@ summary: "An agent runtime with a terminal on the front. An agent is a folder; i
 years: 2025–
 role: Creator, solo
 group: axon
-order: 3
+order: 1
 links:
   - label: axon.arclabs.it
     href: https://axon.arclabs.it
+  - label: Docs
+    href: https://axon.arclabs.it/docs
   - label: Source
     href: https://github.com/artificial-cognition-laboratories/axon
 media:
+  - image: axon-site-hero
+    caption: "axon.arclabs.it: docs, the registry and accounts."
   - image: terminal-first-reply
     caption: "Axon on first launch: Zeno, a real agent cloned from the registry."
   - image: fleet-overview
     caption: "Fleet, the debugger: a running agent and its event log."
-  - image: terminal-command-palette
-    caption: "The terminal's command palette."
-  - image: terminal-escalation
-    caption: "An agent asking before it acts, because its policy says so."
-  - image: fleet-io
-    caption: "A simulated robot's sensors and outputs on one clock."
-  - image: fleet-engine
-    caption: "Exactly what the model was sent."
-  - image: terminal-module-install
-    caption: "Installing a module from the registry."
 ---
 
 ## Why it exists
@@ -39,15 +33,13 @@ To reach people, it comes with things any developer can pick up: install it, and
 
 | Piece | What it is |
 |---|---|
-| **Agent** | A folder Axon knows how to read. You write the identity, tools, scripts and policy; the loop, context, tool dispatch and sessions are Axon's. It runs the same in the terminal, in CI or in a container. |
+| **[Agent](https://axon.arclabs.it/docs/v2/agent)** | A folder Axon knows how to read. You write the identity, tools, scripts and policy; the loop, context, tool dispatch and sessions are Axon's. It runs the same in the terminal, in CI or in a container. |
 | **[Cognet](/projects/cognet)** | The agent's mind: another folder, compiled, versioned and swappable. Change it and the agent thinks differently without a line of the agent changing. |
-| **Kernel** | The trusted core. Each agent is its own OS process; the kernel mediates every call to the outside and enforces policy. |
+| **[Kernel](https://github.com/artificial-cognition-laboratories/axon/tree/main/libs/axon/kernel)** | The trusted core. Each agent is its own OS process; the kernel mediates every call to the outside and enforces policy. |
 | **[Terminal](/projects/terminal)** | The client people actually use, on a terminal renderer I built for it. |
 | **[Fleet](/projects/fleet)** | A debugger, in VS Code, for any running agent. |
-| **Registry** | Where agents, cognets, modules, prompts and terminal extensions are published, and installed with one command. |
-| **CLI** | One tool for every kind of project: `axon init`, `axon cognet init`, `axon module init`. |
-
-<Figure caption="TODO: a diagram of how the pieces sit. The body, the agent folder, the cognet inside, the kernel around it, Fleet watching." />
+| **[Registry](https://axon.arclabs.it/registry)** | Where agents, cognets, modules, prompts and terminal extensions are published, and installed with one command. |
+| **[CLI](https://axon.arclabs.it/docs/v2/cli)** | One tool for every kind of project: `axon init`, `axon cognet init`, `axon module init`. |
 
 ## Decisions
 
@@ -63,7 +55,7 @@ What the model sees follows from it. Every call renders a context from the agent
 
 Early on the runtime broke often and failed quietly. I couldn't see what it was doing, so I couldn't tell why it stopped.
 
-Researching that, I found event-driven systems and rebuilt the runtime around them, by hand: one event map covering the boot sequence, the run loop and every call out. I built a small table to watch the events arrive live. From then on, every failure left an event behind, and the runtime went from working sometimes to working all the time. That table is the ancestor of [Fleet](/projects/fleet).
+Researching that, I found event-driven systems and rebuilt the runtime around them, by hand: one event map covering the boot sequence, the run loop and every call out. I built a small table to watch the events arrive live. From then on, every failure left an event behind, and the runtime stopped failing in ways I couldn't see, and the failures got fixed. That table is the ancestor of [Fleet](/projects/fleet).
 
 For a while the events were also the source of truth (event sourcing), with replay and stepping through a run in mind. I never built those far enough to pay for the discipline, so it went back to plain events.
 
@@ -77,7 +69,7 @@ Most agent safety is a system prompt asking the model to behave: instructions it
 
 There are two layers, driven by one policy. The mediator runs everywhere: it gates every tool call and command, returns typed denials, and can pause to ask a person. On Linux the operating system is the wall behind it: a path you didn't grant doesn't exist inside the box (a forbidden read fails as "no such file", not "permission denied"), the network is a namespace that drops what isn't allowed, and resource limits cover the whole process tree, so spawning helpers can't multiply the budget. Where the two overlap, the OS is the truth and the mediator is the polite error in front of it.
 
-A single request can narrow the policy further, never widen it. That's the standard move for anything handling untrusted input.
+A single request can narrow the policy further, never widen it.
 
 ### An agent never stops without seeing its results
 
@@ -91,21 +83,15 @@ Agents act by writing TypeScript against an API, with the shell reached through 
 
 The runtime's core, the event map and the early engine were written by hand. Later pieces, the terminal renderer in particular, were written by agents to a design and spec I set, and reviewed by me. The repository holds the brief I give them.
 
-Size, as tracked in git: the kernel about 5,000 lines, the cognet engine about 13,000, the runtime core about 16,000, the terminal about 53,000, Fleet about 58,000, the renderer about 72,000.
-
-<!-- EDIT: say roughly which of these you wrote by hand. -->
-
 ## What happened
 
 The first plan was to sell minds: a terminal through which ArcLabs would offer its engines as "models", models plus classical code, swappable by name. Later it was `axon deploy`, a managed agent in the cloud for $10 a month.
 
 Neither found a market. About a dozen people used Axon, two or three in a typical week, me included.
 
-<!-- EDIT: what you learned about why. Your words, not mine. -->
+Looking back, the distinctive part (a runtime that holds a mind's state where you can see it) sat behind products anyone could have built, and I built for a year before putting it in front of the people who'd need it. [ArcLabs](/projects/arclabs) has the longer version.
 
 ## What I'd do differently
-
-<!-- EDIT: the first is my guess at the lesson. Keep it only if it's yours. -->
 
 - Put it in front of users before building the platform around it.
 - Give agents a shell before building a typed API for them.

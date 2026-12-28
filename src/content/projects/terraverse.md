@@ -1,89 +1,60 @@
 ---
 title: Terraverse
-summary: "An open-source voxel universe of round planets, where rivers can be dammed, skies take the colour of their air, and agents built in Axon can be spawned into the world. A fork of Luanti, rebuilt around a new design."
+summary: "An open-source voxel universe of round planets, built as somewhere for Axon's agents to live. A fork of Luanti, rebuilt around a new design, and split into apps: the game, terra, the launcher and the site. Released 39 times since 24 October."
 years: 2026–
 role: Architect and director, solo
 group: terraverse
-order: 7
+order: 6
 links:
   - label: terraverse.arclabs.it
     href: https://terraverse.arclabs.it
+  - label: Source
+    href: https://github.com/artificial-cognition-laboratories/terraverse
+  - label: Planning notes
+    href: https://github.com/artificial-cognition-laboratories/terraverse/tree/master/.agents/planning
 media:
-  - image: terraverse-game-create-world-earth
-    caption: "Creating a world: the planet you'll stand on, chosen from its solar system."
-  - video: terraverse-game-holdout-first-round
-    caption: "Holdout, a game made entirely as a server pack: the first round."
   - image: terraverse-game-main-menu
     caption: "The game's main menu."
-  - image: terraverse-game-library
-    caption: "The library in game: games and mods from the registry."
   - image: terraverse-site-hero
     caption: "terraverse.arclabs.it, where it's downloaded."
-  - image: terraverse-site-registry-discover
-    caption: "The registry: mods, server packs and games, made by anyone."
   - image: terraverse-launcher-hero
     caption: "The launcher: one button, always the latest build."
-  - image: terraverse-launcher-versions
-    caption: "Every release, with its notes. Any version can be pinned."
-  - image: terraverse-launcher-settings
-    caption: "Launcher settings: builds, what happens when the game starts, storage."
-  - image: terraverse-docs
-    caption: "The docs: how servers, worlds and rules fit together."
+  - video: terraverse-game-holdout-first-round
+    caption: "Holdout, a game made entirely as a server pack: the first round."
 ---
 
 ## Why a game
 
 If you're building minds that are meant to be general, you need somewhere open-ended to try them. A survival game is a good test: an open world, needs to meet, no fixed script.
 
-I first wrote mods for Minecraft and Terraria so Axon agents could play. They worked, but they weren't good enough for research: too many limits, too many things to work around. Then I found Luanti (formerly Minetest), an open-source voxel engine in C++ developed in the open since 2010, and forked it.
+I first wrote mods for Minecraft and Terraria so Axon agents could play. They worked, but they weren't good enough for research: too many limits, too many things to work around. Then I found [Luanti](https://www.luanti.org) (formerly Minetest), an open-source voxel engine in C++ developed in the open since 2010, and forked it.
 
-It started as a side project. It turned into a universe where games are played, one of them a survival game in the line of Minecraft.
+It started as a side project for agents. It grew into a game engine of its own, with a survival game planned on top.
 
-## Shipped, not a prototype
+## The test for anything added
 
-Terraverse is something people can download and play. It has a site, docs, a launcher that keeps it up to date, a library of games and mods, and a release most days: 39 game releases since 24 October, each with notes. The pictures at the top of the page are all from what's shipped.
+Every system had to answer one question before it went in ([the project's own rules](https://github.com/artificial-cognition-laboratories/terraverse/blob/master/AGENTS.md)): *what possibilities or decisions does it create, can players work it out by watching and trying, and does it connect to what's already here?* The measure is whether people keep finding things to understand and problems worth solving, not how faithful the simulation is or how many features there are.
 
-<Figure caption="TODO: an Axon agent spawned in the world from the # menu." />
+A few rules follow from that, and they run through every page below:
 
-## Built for agents
+- **Emergence over prescription.** A few powerful primitives, not special cases. Water boils away on the Moon because of what water is, not because a rule says so.
+- **The world is the game.** Ore sits where the geology put it, crops grow by climate, power comes from rivers and wind.
+- **Realism serves play.** A law is modelled only as deep as it changes what a player decides.
+- **Open and moddable.** The engine supplies mechanisms; mods, in TypeScript, supply the rules. The game's own content uses only the public API, so the API stays honest.
 
-- **Axon is built in.** Press `#` in game for a list of your agents, spawn one, and change its mind or its senses.
-- **Mods are TypeScript.** The Lua modding layer is replaced by a TypeScript API. Mods and server packs (whole games) are published to the same registry as Axon's. One pack, Holdout, is a round-based zombies game (the clip at the top) with its own map, weapons and interface.
+## The pieces
 
-- **An API made for language models.** Objects are described by shape and size, not pixels. The engine renders the description, photographs it for the icons and keeps the 3D shape as the real item. I once left a model running overnight on furniture and came back to a full set, as good as a popular furniture mod.
-
-## Round planets
-
-The world is a sphere. It's cut into segments, each its own grid of blocks, curved north to south and east to west. That keeps building on blocks playable while horizons curve and the distances stay large.
-
-A round planet gives you a lot for free that a flat world has to fake. Day and night, seasons and years come from the planet's spin and orbit. How much sunlight reaches a place depends on where it is on the globe.
-
-Press `V` for the planetarium: the whole solar system, every planet visitable, zooming from orbit down to a single block.
-
-## Water
-
-Rivers form a network across the whole globe, and how much water a river carries depends on the rain upstream. Dam a valley and it fills; downstream runs dry. Plants and animals downstream dying off is designed in, not yet built.
-
-## Matter
-
-Everything is made of elements and compounds, blocks and air alike. Because a block's composition is known, chemistry between materials follows from it. Because the air's composition is known, the sky's colour is worked out from it, so a sulphurous moon gets a yellow sky.
-
-<Figure caption="TODO: a sunset on two worlds with different air." />
-
-## Also in the world
-
-- **Terrain:** mountains, deserts, coastlines. Still buggy in places.
-- **Movement:** poses generated offline by an AI model, mapped onto the game's skeleton and blended. Running uphill, drawing a bow, boxing, free running: rough, but there. Many sounds are generated the same way.
-- **Plants:** classical generators turn a set of traits into a species, so a mod, or a model, can describe a tree and get a believable one.
-- **Blocks:** a quarter of a metre for playing on. The ground is ray-marched, so the size is chosen for editing, not to save compute.
-- **Interface:** built on CEF, in frosted glass: square, with a two-pixel edge.
+- **[Game](/projects/terraverse-game):** the engine and the world: round planets from a code, matter with real chemistry, rivers and skies, a body for Axon's agents, and multiplayer with no setup.
+- **[CLI](/projects/terraverse-cli):** the command-line tool that makes, runs and publishes servers and mods, and runs every TypeScript mod for the engine.
+- **[Launcher](/projects/terraverse-launcher):** installs, updates and runs any version of the game, from releases signed in CI.
+- **[Community](/projects/terraverse-community):** the site, the registry, the docs and the in-game wiki.
 
 ## How it's built
 
-The new code here was written by agents. What's mine is the design: what the world is made of and how it behaves, how the project is organised, the coding and testing standards, and the research behind each system.
+The new code here was written by agents. What's mine is the design: what the world is made of and how it behaves, how the project is organised, the coding and testing standards, and the research behind each system. Each system started as a written plan, and each plan records what was decided, what was built and what was measured. There are over two hundred of them, and [they're all public](https://github.com/artificial-cognition-laboratories/terraverse/tree/master/.agents/planning): they're the best record of how I work.
 
-The engine at the core is still largely Luanti's code, and the credit is theirs. Around it the project is reorganised into separate apps: the engine, the game, a server, a CLI that can start any server, a launcher, a relay and the site. Multiplayer runs on my own servers.
+The engine at the core is still largely Luanti's code, and the credit is theirs. Around it, the project is reorganised into separate apps: [the game](https://github.com/artificial-cognition-laboratories/terraverse/tree/master/apps/game), [`terra`](https://github.com/artificial-cognition-laboratories/terraverse/tree/master/apps/cli), [the launcher](https://github.com/artificial-cognition-laboratories/terraverse/tree/master/apps/launcher), [the site](https://github.com/artificial-cognition-laboratories/terraverse/tree/master/apps/site), and [a small relay](https://github.com/artificial-cognition-laboratories/terraverse/tree/master/apps/relay) for multiplayer, and the engine's own code is split by what it may depend on, held by a check in the build.
 
 ## Where it stands
 
-It runs, and it can be downloaded for Windows and Linux. It's open source and free to play, multiplayer included. If it ever finds players, hosted persistent worlds are a way for it to pay for the lab.
+It runs, and it can be [downloaded](https://terraverse.arclabs.it) for Windows and Linux. It's open source and free to play, multiplayer included. There's no survival loop yet tying the systems together: the pages say what's built and what isn't. If it ever finds players, hosted persistent worlds are how it could pay for itself.

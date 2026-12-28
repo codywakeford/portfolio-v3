@@ -1,10 +1,10 @@
 ---
 title: Fleet
-summary: "A debugger for agents and the minds inside them, in VS Code. Every agent on the machine, every process running, every run on disk, read six ways, from what the model was sent to what a robot's sensors were feeling at a given millisecond."
+summary: "A debugger for agents and the minds inside them, in VS Code. Every agent on the machine, every process running, every run on disk, read six ways, from what the model was sent to what a simulated robot's sensors were feeling at a given millisecond."
 years: 2025–
 role: Creator, solo
 group: axon
-order: 5
+order: 2
 links:
   - label: Docs
     href: https://axon.arclabs.it/docs/v2/fleet/management
@@ -25,6 +25,10 @@ media:
     caption: "An event opened: its full payload."
   - image: fleet-trace
     caption: "Trace: where the seconds went, and what nested inside what."
+  - image: fleet-engine
+    caption: "Exactly what the model was sent."
+  - image: fleet-io
+    caption: "A simulated robot's sensors and outputs on one clock."
   - image: fleet-registry
     caption: "The registry in the sidebar: agents, modules, cognets, benches."
 ---
@@ -88,7 +92,7 @@ Hover a video channel and the frame from that instant appears, with its timestam
 
 <Figure image="fleet-io-frame" caption="Hovering a video channel: the frame the agent received at 09:49:47.844." />
 
-The view is only possible because of a decision in the runtime. Channels are typed by **data type**, not by intent: a closed set of four kinds, so four renderers cover every mind anyone will write. Had the interface been typed by intent ("chat message", "tool result"), the debugger would need to know what kind of agent it was looking at.
+The view is only possible because of a decision in the runtime. Channels are typed by **data type**, not by intent: a closed set of four kinds, so four renderers cover every mind written so far, whoever wrote it. Had the interface been typed by intent ("chat message", "tool result"), the debugger would need to know what kind of agent it was looking at.
 
 ## Watching beliefs change
 
@@ -101,9 +105,7 @@ For a [cognet](/projects/cognet), the logs above aren't enough. The interesting 
 
 Two small rules matter here. The chains are observed, not inferred, and they claim exactly what was recorded: the runtime knows what a run read, not which read produced which write, so "caused" means "made by a run that read this", never more. And a log entry Fleet can't read is counted and shown, not skipped, because a debugger that quietly drops what it can't read is showing a different mind from the one that ran.
 
-<Figure caption="TODO: the world pane: lanes of beliefs over time, coloured by writer, with a why-chain open." />
 
-<!-- EDIT: confirm the world pane, the chains and the declared-vs-observed check have shipped, and how they're used on the robotics work. -->
 
 ## The circuit diagram
 
@@ -113,8 +115,6 @@ Fleet draws that wiring as a graph. You don't have to look at the whole brain at
 
 Feedback is drawn apart. A system that reads last tick's value closes a loop, and those edges are kept out of the layout, so a loop can never reorder the pipeline on screen.
 
-<Figure caption="TODO: the circuit diagram of a cognet, firing live." />
 
 It's my favourite piece of the project, and it exists because of a decision made for another reason. The reads and writes were there to schedule the systems. They turned out to describe the mind as well.
 
-<!-- EDIT: your part versus agents' part in Fleet. -->

@@ -71,13 +71,15 @@ void main() {
 	}
 	vec3 col = shaded(c.rgb / max(c.a, 1e-4), b);
 
-	// the rim: a solid pixel beside an empty one
+	// the rim: a solid pixel beside an empty one. Only where the art itself is solid: a halo or a glow is
+	// faint art dithered into scattered pixels, nearly all beside an empty one, and outlined they'd read
+	// as a dark ring round the light
 	float open = 0.0;
 	open = max(open, step(art(a + vec2(1, 0)).a, 0.5));
 	open = max(open, step(art(a - vec2(1, 0)).a, 0.5));
 	open = max(open, step(art(a + vec2(0, 1)).a, 0.5));
 	open = max(open, step(art(a - vec2(0, 1)).a, 0.5));
-	outColor = vec4(col * (1.0 - open * uOutline), 1.0);
+	outColor = vec4(col * (1.0 - open * uOutline * step(0.75, c.a)), 1.0);
 }`,
 }
 

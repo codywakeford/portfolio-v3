@@ -1,63 +1,48 @@
 ---
-title: I build engines for AI agents
-summary: "The program around the model: it holds what the agent believes, runs models and ordinary code side by side at their own speeds, decides what the agent may touch, and lets you watch it think. I've spent since 2025 building one on my own, because I think this is how general machines will have to be built if we want them safe."
+title: I build the runtime around AI agents
+summary: "Self-taught engineer. Since 2025 I've built Axon on my own, an open-source agent runtime: the agent's state lives outside the model where you can read it, a kernel decides what the agent may touch, and a debugger shows every step. Before software, five years as an engineer on commercial kitchen equipment, including running a service workshop. Now looking for a team to build with."
 ---
 
-## The case
+## What I built
 
-We don't yet have machines that are generally intelligent: that can learn almost anything, the way a young person can, and act on it in the world. But the pieces are arriving quickly. Models already read, see, write code and act through tools, and they're being put in charge of longer tasks and given bodies. How these machines are built is being decided now, while they're still small enough to change.
+**[Axon](/projects/axon)** is an agent runtime with a terminal on the front. An agent is a folder; Axon owns the loop, the context, tool dispatch, sessions and policy. The decisions I'd defend at a whiteboard:
 
-If we get it wrong, the most capable machines we build will be the ones we understand least. I think getting it right follows from what such a machine has to do. Take one step at a time.
+- **The model is untrusted.** Every call an agent makes goes through a kernel that checks it against policy before it runs. On Linux the operating system is the wall behind it: a path you didn't grant doesn't exist, so a forbidden read fails as "no such file", not "permission denied".
+- **Policy only narrows.** A single request can tighten what an agent may do, never widen it, and a denial can pause to ask a person.
+- **An agent never stops blind.** The loop ends only when the model has said it's finished *and* has seen the results of everything it ran.
+- **Events, not chats.** Everything an agent does is a typed event in one record. Once every failure left an event behind, the runtime stopped failing quietly.
+- **The mind is swappable.** An agent's reasoning is a separate, versioned package, so you can change how it thinks without touching the agent.
 
-### 1. A mind runs at many speeds
+Around it:
 
-A robot in a kitchen has to keep its balance every few milliseconds, track what it sees many times a second, choose its next grasp within a second, and remember the meal it's making over an hour. A single model in a single loop runs at one speed, the speed of the model. So the mind needs a **runtime that runs many parts at their own rates**, and lets the slow parts think without holding up the fast ones.
-
-### 2. Its state has to live outside the model
-
-What the machine believes, what it's doing and what it's been told not to touch: if all of that lives inside a model's context, nobody can read it, check it or correct it. Safety then comes down to asking the model to behave, and a model can ignore, forget or be talked out of an instruction. So the important state has to be **explicit and external**: data a program holds, that rules can be enforced on, outside the model's reach.
-
-### 3. You can't fix what you can't see
-
-When a machine like this does something wrong, the question is always why: what did it believe, where did that belief come from, what was it given? With state held explicitly, those questions have answers. So **observability isn't a tool added later**. It's a property of how the mind is built: every belief, who wrote it, and what it was made from.
-
-### 4. Behaviour needs fine-grained control
-
-You'll want to change one part of a mind without retraining all of it: swap the model behind one role, tighten what it may do for one task, replace a learned habit with a rule where a rule is safer. That needs a mind made of **separate parts with declared contracts**, not one opaque whole.
-
-### Where that leads
-
-Put the four together and you arrive at a hybrid: models where they're strongest (perception, language, judgement), classical code where it's stronger (control, memory, rules), and a runtime between them that holds the state, schedules the parts at their own rates, enforces what each may touch, and records everything. Games went through the same change decades ago, from one loop to an engine. Minds will need their engine too.
-
-There's a fair counter-argument: a fast enough model might need little around it. Models acting directly on vision are heading that way. But the more capable the machine, the more control and visibility matter, not less. I spent months trying to break this argument before building on it, and it held.
-
-## Why me
-
-I've been interested in minds and machines for as long as I can remember: how a brain works, how we'll eventually build one, and how we'll solve robotics. As a teenager, before Alexa, I designed a home-assistant network that signalled passive nodes over the house's mains wiring. Later I read my way into psychology and neuroscience, and spent five years as an engineer fault-finding commercial kitchen machinery, often mid-service, where the lesson is that a good machine tells you what it's doing.
-
-I moved to software in 2023, and learned it shipping websites and dashboards for clients. When language models arrived, the question I'd carried for years suddenly had a new part to work with. So I built the runtime to find out.
-
-## What I built to test it
-
-- **[ArcLabs](/projects/arclabs):** the one-person lab where this argument was worked out, and **[Locus](/projects/locus)**, a memory you can read.
-- **[Axon](/projects/axon):** the platform. An agent runtime with a terminal on the front, a kernel that enforces policy outside the model, and a registry. Open source, built alone.
-- **[Cognet](/projects/cognet):** the engine for minds inside it. Systems in TypeScript, Rust or Python, each declaring what it reads and writes, each running at its own rate.
-- **[Fleet](/projects/fleet):** the debugger. Every running agent, every event, a robot's sensors on one clock, and a live circuit diagram of the mind.
-- **[Terraverse](/projects/terraverse):** the sandbox. A voxel universe of round planets that agents can be dropped into.
+- **[Fleet](/projects/fleet):** a debugger for agents, in VS Code. Every agent on the machine, every run, read six ways, down to which part of a mind just fired.
+- **[Cognet](/projects/cognet):** the engine an agent's mind runs on. Parts in TypeScript, Rust or Python, each declaring what it reads and writes, checked before the first tick.
+- **[Terminal](/projects/terminal):** the client people use, where every tool call is visible and an agent can be made to ask before acting.
+- **[Terraverse](/projects/terraverse):** an open-source game of round planets, built as a world to put agents in, with bodies they lease and senses they choose. Released 39 times since October.
 
 ## How I work
 
-The early runtime was written by hand, line by line, before coding agents could carry much weight. That's where I learned how the parts fit: where the boundaries go, how a system fails, what it needs to tell you.
+**I write the plan first.** Every system starts as a written note: what's being decided, what's built, what was measured. For Terraverse there are over two hundred, and [they're public](https://github.com/artificial-cognition-laboratories/terraverse/tree/master/.agents/planning).
 
-Since then I mostly direct agents. I decide the architecture, the contracts between parts and the standards, and I review what comes back. Each page says plainly which parts I wrote and which I directed, because knowing where that line sits is now part of the job.
+**I wrote the core by hand, and now I mostly direct agents.** The runtime's core and its event map were written line by line, before coding agents could carry much weight; that's where I learned where boundaries go and how systems fail. Since then I set the architecture, the contracts and the standards, review what comes back, and hold it to tests.
 
-And I say what's true. Axon didn't find enough users to sustain it. The pages say so, and what I learned.
+**I ship.** Signed releases, a published VS Code extension, a registry, docs for each project, and the source [in the open](https://github.com/artificial-cognition-laboratories/axon).
+
+**I say what's true.** About a dozen people used Axon. Building the platform before finding the person with the problem was the expensive mistake, and the pages say so.
+
+## Before software
+
+I started as a trainee engineer at 16 and spent five years on commercial kitchen equipment: running a service workshop for over a year, training a colleague, and fault-finding live machines in busy kitchens, often mid-service, with a chef waiting. [The kitchen years](/projects/kitchens) have their own page. Then two years [freelancing](/projects/freelance), building sites and dashboards for clients, before agents.
+
+## Why agents
+
+Agents are being trusted with longer tasks, real tools and, soon, bodies. The more they can do, the more it matters what they believe, what they're allowed to touch, and why they did what they did. I don't think that can live inside a model's context, where nobody can read or correct it. It needs a runtime around the model: state you can see, limits the model can't talk its way past, and parts that run at their own speeds. [ArcLabs](/projects/arclabs) has the full argument.
 
 ## What I'm looking for
 
-A team building hard technical things: agents, developer tools, simulation, robotics. I'd like to own a system end to end and see it reach people.
+A role on a team building agents, developer tools or the software around robots. I'd like to work inside a team's codebase and standards, and see what we build reach people. ArcLabs is paused while I find that team.
 
-The fastest way to reach me is by email.
+I'm in Greater Manchester, open to remote or hybrid, and can start straight away. Email me at [codypwakeford@gmail.com](mailto:codypwakeford@gmail.com).
 
 ---
 

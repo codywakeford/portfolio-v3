@@ -4,10 +4,12 @@ summary: "A memory you can read. Every record sits at a point in a space of name
 years: 2026–
 role: Research, solo
 group: arclabs
-order: 2
+order: 10
 links:
   - label: The working paper
     href: https://arclabs.it/research/locus
+  - label: Source
+    href: https://github.com/artificial-cognition-laboratories/axon/tree/main/libs/axon/packages/locus
 media:
   - image: arclabs-site-research-locus
     caption: "The working paper, on arclabs.it."
@@ -58,9 +60,8 @@ distance(space, thisMorning, typical)    // 0.69: unlike a normal Monday
 difference(space, typical, thisMorning)  // [{ axis: "user:frustration", gap: -0.6 }, …]
 ```
 
-<Figure caption="TODO: a query's plan beside its results. Which clause narrowed what, and why the top hit matched, in words." />
 
-**One type does five jobs.** A *region* (a prototype and a radius) is a kind when it claims a point, novelty when no region claims it, a target when memories are merged into it, a goal when you measure distance to it (and the difference lists what's missing), and a precondition when containment decides whether a behaviour applies. Five uses of one thing is the argument that it's a primitive, not just a data structure.
+**One type does five jobs.** A *region* (a prototype and a radius) is a kind when it claims a point, novelty when no region claims it, a target when memories are merged into it, a goal when you measure distance to it (and the difference lists what's missing), and a precondition when containment decides whether a behaviour applies.
 
 **Merging degrades the right way.** Consolidation is arithmetic with one knob: an old episode collapses towards its region's centre. Precision is lost, but position is kept, so the detail fades while *something like this happened, here* survives. Episodes decaying into gist is what human memory does. Here it falls out of an average, not a design.
 
@@ -141,4 +142,3 @@ Three experiments, each written with what would count as failure:
 
 Meanwhile it runs as a memory for my own work: a hook into my coding agent that recalls relevant past sessions with every prompt, and shows me exactly what it injected.
 
-<!-- EDIT: your part vs agents' part in the code and the paper, in one or two lines. And the start year: the earliest version ("the archive") is older than 2026, isn't it? -->
