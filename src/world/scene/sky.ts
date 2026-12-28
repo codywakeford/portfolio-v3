@@ -8,7 +8,7 @@ import { moon } from '../art'
 import { sky as skyAt, type Level } from '../levels'
 import type { Theme } from '../themes'
 import type { Camera } from '../camera'
-import type { Picture, Rgb } from '../picture'
+import type { Picture, Rgb, Stir } from '../picture'
 import { horizon, shoreline } from './lake'
 import { squeeze } from '../squeeze'
 
@@ -32,7 +32,7 @@ export function Sky(opts: { level: Level, theme: Theme }) {
 	}))
 
 	return {
-		draw(p: Picture, cam: Camera, t: number) {
+		draw(p: Picture, cam: Camera, t: number, stir: Stir) {
 			const { w, h } = cam.view
 			const alt = squeeze.real(Math.max(0, (cam.top() + cam.bottom()) / 2))
 			const air = skyAt(opts.level, alt)
@@ -49,9 +49,9 @@ export function Sky(opts: { level: Level, theme: Theme }) {
 				horizon: far,
 				span: span,
 				air: air.air,
-				sun: { x: w * theme.sun.x, y: far + theme.sun.below, color: theme.sun.color, glow: theme.sun.glow, rays: theme.sun.rays },
+				sun: { x: w * theme.sun.x, y: far + theme.sun.below, color: theme.sun.color, glow: theme.sun.glow, rays: theme.sun.rays, disc: theme.sun.disc },
 				glow: glow !== null && glow > -60 && glow < h + 60 ? { y: glow, strength: 0.55 } : null,
-				water: shore < h ? { y: shore, tint: theme.water.tint, deep: theme.water.deep, glint: theme.water.glint } : null,
+				water: shore < h ? { y: shore, tint: theme.water.tint, deep: theme.water.deep, glint: theme.water.glint, stir: stir } : null,
 			})
 
 			// stars: as many as the air lets through, none in the glow low over the horizon, none on the water

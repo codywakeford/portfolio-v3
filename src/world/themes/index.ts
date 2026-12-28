@@ -19,7 +19,9 @@ export type Theme = {
 	}
 	sun: {
 		x: number        // across the screen, a share of its width
-		below: number    // px under the far horizon: set, it lights the sky from behind the peaks
+		below: number    // px under the line the sky's glow stands on: low, in the saddle between the peaks
+		disc: number     // px, its radius
+		haze: number     // how much of its light hangs in the air before the far land, 0 to 1
 		color: Rgb
 		glow: number     // px the glow reaches
 		rays: number     // how strong the rays fanning up from it are
@@ -28,7 +30,6 @@ export type Theme = {
 		shade: Rgb       // what a sprite's shadows lean to
 		key: Rgb         // and its lights
 		rim: Rgb         // the light's edge on whatever faces the sun
-		from: -1 | 1     // the side the light comes from: -1 the left
 	}
 	fog: Rgb           // what distant land fades into
 	water: { tint: Rgb, deep: Rgb, glint: Rgb }
@@ -38,6 +39,7 @@ export type Theme = {
 		range: Rgb       // the nearer mountains
 		hills: Rgb
 		forest: Rgb
+		near: Rgb        // the foreground's silhouettes
 		grass: Rgb
 		earth: Rgb
 		stone: Rgb

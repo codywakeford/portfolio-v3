@@ -25,7 +25,7 @@ export function Life(opts: { seed: number, fog: Rgb, dark: Rgb, glow: Rgb }) {
 			const span = cam.view.w * 1.6
 			for (const m of mists) {
 				const x = ((m.x * span + t * MIST.drift * m.speed) % span) - span / 2
-				p.sprite(`mist:${m.i}`, { w: MIST.w, h: MIST.h, x: MIST.w / 2, y: MIST.h / 2, soft: true }, ctx => wisp(ctx, opts.fog, m.i), centre + x, foot + m.y)
+				p.sprite(`mist:${m.i}`, { w: MIST.w, h: MIST.h, x: MIST.w / 2, y: MIST.h / 2, kind: 'soft' }, ctx => wisp(ctx, opts.fog, m.i), centre + x, foot + m.y)
 			}
 		},
 		// a flock now and then, far off over the hills, beating their wings

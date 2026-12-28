@@ -1,7 +1,8 @@
 // The few ways the art is painted. Everything is in metres, origin at the base, y up negative.
 // Shading matters more than outline: the renderer cuts it into bands, so a lit cylinder becomes a
 // bright stripe left of centre stepping down to dark edges, which is what makes it read as round.
-// Anything translucent (light, halos, pools) becomes a dither of full-colour pixels.
+// Light isn't painted: it's gathered as halos and added over the scene.
+import { grain, halo } from '../halo'
 import type { Rgb } from '../levels'
 
 export function rgb(c: Rgb, k = 1, a = 1) {
@@ -46,7 +47,7 @@ export function flat(ctx: CanvasRenderingContext2D, points: [number, number][], 
 
 export function line(ctx: CanvasRenderingContext2D, points: [number, number][], c: Rgb, width: number, k = 1) {
 	ctx.strokeStyle = rgb(c, k)
-	ctx.lineWidth = width
+	ctx.lineWidth = Math.max(width, grain(ctx) * 0.9)
 	ctx.lineCap = 'round'
 	ctx.lineJoin = 'round'
 	ctx.beginPath()
@@ -54,10 +55,20 @@ export function line(ctx: CanvasRenderingContext2D, points: [number, number][], 
 	ctx.stroke()
 }
 
-// a light: a bright core in a soft halo, which the renderer turns into a glowing knot of glyphs.
-// k is how strong it is: it thins the halo, never darkens it, since the bake makes faint art a dither
-// of full-colour pixels, and a darkened halo would come out as a ring of dark ones
+// a light: a small bright core, and a halo round it (halo.ts), which is light and not paint. k is how
+// strong it is
 export function light(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c: Rgb, k = 1) {
+	pool(ctx, x, y, r, c, k * 0.5)
+	const core = r * 0.22
+	ctx.fillStyle = rgb([c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.5, c[2] * 0.5 + 0.5], 1, Math.min(1, 0.45 + k))
+	ctx.beginPath()
+	ctx.arc(x, y, core, 0, Math.PI * 2)
+	ctx.fill()
+}
+
+// light with no lamp in it: what a lamp throws on the ground. Squash it with the canvas's own scale
+export function pool(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c: Rgb, k = 1) {
+	if (halo(ctx, x, y, r, c, k)) return
 	const g = ctx.createRadialGradient(x, y, 0, x, y, r)
 	g.addColorStop(0, rgb(c, 1.4, Math.min(1, k)))
 	g.addColorStop(0.25, rgb(c, 1, 0.8 * Math.min(1, k)))

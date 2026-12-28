@@ -1,85 +1,63 @@
 // The foreground: what stands between you and the lake at the screen's bottom corners, nearer than
-// the pad, so on a launch it slides away fastest. Dark shapes with the light on their sunward edges:
-// rocks in the water with grass, a low bush and reeds on them. In px, standing in the water.
+// the pad, so on a launch it slides away fastest. It frames the scene, so it's nearly a silhouette:
+// a grassy mound falling to the water, a bush on it, reeds and bulrushes at its foot, and only a thread
+// of light along what faces the sun. In px, standing in the water, painted in art pixels.
 import { noise } from '../../random'
 import { css, mixed } from './tiles'
 import type { Rgb } from '../../picture'
 
-export type Near = { dark: Rgb, rock: Rgb, grass: Rgb, rim: Rgb, from: -1 | 1, seed: number }
+export type Near = { dark: Rgb, rim: Rgb, seed: number }
 
-export const CORNERS = { left: { w: 300, h: 150 }, right: { w: 260, h: 150 } }
+export const CORNER = { w: 420, h: 190 }
+const PX = 2
 
-// the left corner, its right edge at x = 0, standing on y = 0
-export function leftCorner(ctx: CanvasRenderingContext2D, n: Near) {
-	rocks(ctx, [[-230, -20, 80, 50], [-150, -14, 64, 36], [-80, -6, 46, 22]], n)
-	blob(ctx, -250, -64, 36, n)
-	blob(ctx, -205, -52, 26, n)
-	blades(ctx, -270, -40, 150, n)
-	reeds(ctx, -120, 10, n)
-}
-
-// the right corner, its left edge at x = 0, standing on y = 0
-export function rightCorner(ctx: CanvasRenderingContext2D, n: Near) {
-	rocks(ctx, [[60, -8, 50, 26], [150, -16, 76, 42], [225, -10, 50, 28]], n)
-	blob(ctx, 190, -60, 34, n)
-	blob(ctx, 220, -48, 28, n)
-	blades(ctx, 20, 120, 110, n)
-	reeds(ctx, 30, 12, n)
-}
-
-// reeds standing in the water from x, `count` of them
-function reeds(ctx: CanvasRenderingContext2D, x0: number, count: number, n: Near) {
-	ctx.strokeStyle = css(n.dark)
-	ctx.lineWidth = 2
-	for (let i = 0; i < count; i++) {
-		const x = x0 + i * 8 + noise(i, n.seed) * 6
-		const tall = 40 + noise(i * 3 + x0, n.seed + 1) * 70
-		ctx.beginPath()
-		ctx.moveTo(x, 4)
-		ctx.quadraticCurveTo(x, -tall * 0.6, x - 6 + noise(i * 5, n.seed + 2) * 12, -tall)
-		ctx.stroke()
-	}
-}
-
-function rocks(ctx: CanvasRenderingContext2D, list: number[][], n: Near) {
-	for (const [x, y, w, h] of list) {
-		ctx.fillStyle = css(n.dark)
-		ctx.beginPath()
-		ctx.ellipse(x, y, w / 2, h / 2 + 6, 0, Math.PI, 0)
-		ctx.lineTo(x + w / 2, 8)
-		ctx.lineTo(x - w / 2, 8)
-		ctx.fill()
-		ctx.fillStyle = css(n.rock)
-		ctx.beginPath()
-		ctx.ellipse(x + n.from * w * 0.12, y - h * 0.12, w * 0.32, h * 0.3, 0, 0, Math.PI * 2)
-		ctx.fill()
-		ctx.fillStyle = css(mixed(n.rock, n.rim, 0.6))
-		ctx.fillRect(x + n.from * w * 0.28 - 4, y - h * 0.48, 8, 2)
-	}
-}
-
-// a mass of leaves: a dark body, a lighter middle, its sunward edge lit
-function blob(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, n: Near) {
-	for (const [dx, dy, k, color] of [[0, 0, 1, n.dark], [n.from * 0.18, -0.18, 0.7, mixed(n.dark, n.grass, 0.35)], [n.from * 0.45, -0.42, 0.3, mixed(n.grass, n.rim, 0.35)]] as const) {
-		ctx.fillStyle = css(color)
-		for (let i = 0; i < 5; i++) {
-			const a = i / 5 * Math.PI * 2
-			ctx.beginPath()
-			ctx.arc(x + dx * r + Math.cos(a) * r * 0.45, y + dy * r + Math.sin(a) * r * 0.3, r * k * 0.62, 0, Math.PI * 2)
-			ctx.fill()
+// a corner from the screen's edge at x = 0 inwards, standing on y = 0; the right one is drawn flipped
+export function corner(ctx: CanvasRenderingContext2D, n: Near) {
+	const back = mixed(n.dark, n.rim, 0.07)
+	const thread = mixed(n.dark, n.rim, 0.3)
+	reeds(ctx, back, 150, 250, 0.8, n.seed + 40)
+	// the mound: high at the edge, falling away to the water, and a bush standing on its shoulder
+	const mound = (x: number) => 92 * Math.pow(Math.max(0, 1 - x / 330), 1.5) + 7 * noise(x / 26, n.seed)
+	for (let x = 0; x < 345; x += PX) {
+		const ground = x > 330 ? 0 : mound(x)
+		let bush = 0
+		for (const [bx, r] of [[18, 46], [58, 38], [92, 28], [120, 19]]) {
+			const d = Math.abs(x - bx) / r
+			if (d < 1) bush = Math.max(bush, mound(bx) + r * 0.95 * Math.sqrt(1 - d * d) + (noise(x / 5, n.seed + 1) - 0.5) * 9)
 		}
+		const top = Math.max(ground, bush)
+		bar(ctx, n.dark, x, top)
+		// the light catches the leaves and the grass that lean inwards, to the sun
+		if (bush > ground && noise(x / 7, n.seed + 2) > 0.62) dot(ctx, thread, x, top - PX * (1 + Math.floor(noise(x, n.seed + 3) * 3)))
+		if (ground > 4 && bush <= ground) blade(ctx, noise(x / 3, n.seed + 4) > 0.8 ? thread : n.dark, x, ground, 5 + noise(x / 4, n.seed + 5) * 17, noise(x / 11, n.seed + 6) * 8 - 2)
 	}
+	reeds(ctx, n.dark, 205, 395, 1, n.seed + 60)
 }
 
-// grass along a run of the corner, from x for `long` px, over y
-function blades(ctx: CanvasRenderingContext2D, x0: number, y: number, long: number, n: Near) {
-	ctx.lineWidth = 2
-	for (let x = x0; x < x0 + long; x += 3) {
-		const tall = 8 + noise(x * 0.4, n.seed + 5) * 22
-		ctx.strokeStyle = css(noise(x * 0.9, n.seed + 6) > 0.75 ? mixed(n.grass, n.rim, 0.5) : mixed(n.dark, n.grass, 0.4))
-		ctx.beginPath()
-		ctx.moveTo(x, y + 6)
-		ctx.lineTo(x + (noise(x, n.seed + 7) - 0.5) * 8, y - tall)
-		ctx.stroke()
+function bar(ctx: CanvasRenderingContext2D, color: Rgb, x: number, top: number) {
+	ctx.fillStyle = css(color)
+	ctx.fillRect(x, -Math.round(top / PX) * PX, PX, Math.round(top / PX) * PX + 12)
+}
+
+function dot(ctx: CanvasRenderingContext2D, color: Rgb, x: number, y: number) {
+	ctx.fillStyle = css(color)
+	ctx.fillRect(x, -Math.round(y / PX) * PX, PX, PX)
+}
+
+// one blade from (x, y) up, leaning over as it goes
+function blade(ctx: CanvasRenderingContext2D, color: Rgb, x: number, y: number, tall: number, lean: number) {
+	for (let h = 0; h < tall; h += PX) dot(ctx, color, Math.round((x + lean * (h / tall) ** 2) / PX) * PX, y + h)
+}
+
+// reeds standing in the water between x0 and x1, fewer and shorter further out, some with a bulrush's head
+function reeds(ctx: CanvasRenderingContext2D, color: Rgb, x0: number, x1: number, k: number, seed: number) {
+	for (let x = x0, i = 0; x < x1; i++, x += 5 + noise(i * 2.3, seed) * 15) {
+		const out = (x - x0) / (x1 - x0)
+		const tall = (34 + noise(i * 3.1, seed + 1) * 74) * (1 - out * 0.55) * k
+		const lean = (noise(i * 4.7, seed + 2) - 0.35) * 22
+		blade(ctx, color, x, -10, tall + 10, lean)
+		if (noise(i * 5.9, seed + 3) < 0.6) continue
+		ctx.fillStyle = css(color)
+		ctx.fillRect(Math.round((x + lean * 0.8) / PX) * PX - PX, -Math.round(tall / PX) * PX + 4, PX * 3, 14)
 	}
 }

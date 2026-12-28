@@ -1,33 +1,33 @@
 // The land, back to front, each layer at its own depth so they part as the camera climbs: the far
-// snowy peaks against the afterglow, a nearer range, forested hills with mist at their feet, a flock
-// crossing now and then; the far shore's treeline; the spit the pad stands on, its big trees and
+// snowy peaks either side of the low sun, a nearer range, wooded hills with mist at their feet, a
+// flock crossing now and then; the far shore's treeline; the spit the pad stands on, its big trees and
 // lanterns, its grass swaying; and the foreground at the screen's corners, with fireflies over the
-// bank. Each layer fades into the theme's fog by its distance, and everything over the water is
-// mirrored in it.
+// bank. Each layer sinks into the theme's fog towards its foot, and the sun's light hangs in the air
+// between them, so the further off the paler. Everything over the water is mirrored in it.
 import { fractal, noise } from '../../random'
 import { BANK, FAR, SHORE, shoreline, waterline } from '../lake'
-import { tiles, mixed, times, scaled, fog, skirt } from './tiles'
-import { mountains, hills, type Range } from './mountains'
+import { tiles, mixed, scaled, fog, skirt } from './tiles'
+import { mountains, hills, peaks } from './mountains'
 import { treeline, bigPine, bigTree, type Tree } from './forest'
 import { bank, tufts, lantern, LANTERNS, LAMP, type Ground } from './bank'
-import { leftCorner, rightCorner, CORNERS, type Near } from './fore'
+import { corner, CORNER, type Near } from './fore'
 import { Life } from './life'
 import type { Level } from '../../levels'
 import type { Theme } from '../../themes'
 import type { Camera } from '../../camera'
 import type { Picture } from '../../picture'
 
-// the far layers: their depth, how high they rise over their foot and reach under it (px), and how
-// far into the fog they are at their top and at their foot
+// the far layers: their depth, how high they rise over their foot (px), how far into the fog they are
+// at their top and at their foot, and how much of the sun's haze hangs in front of them
 const BACK = [
-	{ id: 'peaks', depth: FAR, rise: 380, fog: [0.42, 0.8] },
-	{ id: 'range', depth: 0.12, rise: 250, fog: [0.16, 0.6] },
-	{ id: 'hills', depth: 0.3, rise: 150, fog: [0.06, 0.45] },
+	{ id: 'peaks', depth: FAR, rise: 340, fog: [0.22, 0.86], haze: 0.75 },
+	{ id: 'range', depth: 0.12, rise: 210, fog: [0.1, 0.72], haze: 0.5 },
+	{ id: 'hills', depth: 0.3, rise: 120, fog: [0.02, 0.55], haze: 0.3 },
 ] as const
-const SKIRT = 24           // px of each far layer baked under its foot; a rect carries it on
-const WOODS = { depth: SHORE.depth, tall: 34 }
+const SKIRT = 4            // px of each far layer baked under its foot, down to the shore; a rect carries it on
+const WOODS = { depth: SHORE.depth, tall: 40 }
 const NEAR = 1.35          // the foreground's depth
-const SWAY = { frames: 6, rate: 2.5 }   // the grass's frames, and frames a second
+const SWAY = { frames: 16, rate: 5 }   // the grass's frames, and frames a second
 const TREES: { x: number, tall: number, kind: 'pine' | 'bloom' }[] = [
 	{ x: -52, tall: 27, kind: 'pine' },
 	{ x: -61, tall: 19, kind: 'pine' },
@@ -38,38 +38,25 @@ const TREES: { x: number, tall: number, kind: 'pine' | 'bloom' }[] = [
 export function Land(opts: { level: Level, theme: Theme }) {
 	const seed = opts.level.seed
 	const th = opts.theme
-	const light = th.light
+	const rim = th.light.rim
 	const land = th.land
 	const life = Life({ seed: seed, fog: mixed(th.fog, th.sky.horizon, 0.3), dark: scaled(land.range, 0.6), glow: th.glow })
-	const ridged = (x: number, s: number) => 1 - Math.abs(2 * fractal(x, s, 5) - 1)
-	// where the land masses stand: big massifs with lower country between, so the range isn't a wall
-	const massif = (x: number, s: number) => 0.3 + 0.7 * Math.min(1, Math.max(0, (fractal(x / 1100, s + 50, 2) - 0.3) * 2.2))
-	const range = (base: typeof land.peaks, s: number, height: (x: number) => number, snow: number | null): Omit<Range, 'px'> => ({
-		height: height,
-		color: base,
-		lit: mixed(base, light.rim, 0.42),
-		shade: times(base, [0.72, 0.66, 0.95]),
-		rim: mixed(base, light.rim, 0.8),
-		snow: snow === null ? null : { line: snow, lit: land.snow, shade: mixed(land.snow, base, 0.6) },
-		from: light.from,
-		ridges: 3,
-		below: SKIRT,
-		seed: s,
-	})
+	const far = peaks({ seed: seed + 1, gap: 300, every: 270, low: 120, high: 320 })
+	const nearer = peaks({ seed: seed + 2, gap: 360, every: 210, low: 90, high: 200 })
 	const PAINT = {
-		peaks: (px: number) => mountains({ ...range(land.peaks, seed + 1, x => 40 + ridged(x / 300, seed + 1) ** 1.7 * 320 * massif(x, seed + 1), 210), px: px }),
-		range: (px: number) => mountains({ ...range(land.range, seed + 2, x => 30 + ridged(x / 220, seed + 2) ** 1.4 * 200 * massif(x + 700, seed + 2), 175), px: px }),
-		hills: (px: number) => hills({ ...range(land.hills, seed + 3, x => 26 + fractal(x / 170, seed + 3, 4) * 100, null), px: px, crown: 7 }),
+		peaks: (px: number) => mountains({ peaks: far, foot: 70, color: land.peaks, lit: mixed(land.peaks, rim, 0.4), snow: { line: 205, lit: land.snow, shade: mixed(land.snow, land.peaks, 0.6) }, below: SKIRT, seed: seed + 1, px: px }),
+		range: (px: number) => mountains({ peaks: nearer, foot: 46, color: land.range, lit: mixed(land.range, rim, 0.24), snow: null, below: SKIRT, seed: seed + 2, px: px }),
+		hills: (px: number) => hills({ color: land.hills, back: mixed(land.hills, land.range, 0.45), height: x => 16 + fractal(x / 260, seed + 3, 3) * 74, teeth: 9, below: SKIRT, seed: seed + 3, px: px }),
 	}
 	// each far layer's colour under its foot: its land as deep in the fog as its foot is
 	const under = { peaks: mixed(land.peaks, th.fog, BACK[0].fog[1]), range: mixed(land.range, th.fog, BACK[1].fog[1]), hills: mixed(land.hills, th.fog, BACK[2].fog[1]) }
-	const ground: Ground = { grass: land.grass, earth: land.earth, stone: land.stone, rim: light.rim, shade: times(land.earth, light.shade), bloom: land.bloom, wood: mixed(land.earth, land.forest, 0.4), from: light.from, seed: seed + 40 }
-	// a pine's needles, or a tree in blossom all pink, dark under and lit on its sunward side
-	const blossom = land.bloom[0]
-	const tree = (bloom: boolean, s: number): Tree => bloom
-		? { trunk: scaled(land.earth, 0.7), leaf: mixed(blossom, land.forest, 0.45), dark: mixed(blossom, land.forest, 0.75), lit: mixed(blossom, light.rim, 0.2), rim: blossom, bloom: mixed(blossom, [1, 1, 1], 0.4), from: light.from, seed: s }
-		: { trunk: mixed(land.earth, land.forest, 0.5), leaf: mixed(land.forest, land.grass, 0.45), dark: land.forest, lit: mixed(land.grass, light.rim, 0.45), rim: mixed(land.grass, light.rim, 0.55), bloom: null, from: light.from, seed: s }
-	const near: Near = { dark: scaled(land.forest, 0.7), rock: mixed(land.stone, land.forest, 0.55), grass: land.grass, rim: light.rim, from: light.from, seed: seed + 90 }
+	const ground: Ground = { grass: land.grass, earth: land.earth, stone: land.stone, rim: rim, dark: land.near, bloom: land.bloom, wood: mixed(land.earth, land.near, 0.5), seed: seed + 40 }
+	// a pine's needles, or a tree in blossom, dark under and lit on the side to the sun, which is over the pad
+	const blossom = scaled(land.bloom[0], 0.8)
+	const tree = (bloom: boolean, x: number, s: number): Tree => bloom
+		? { trunk: land.near, leaf: mixed(blossom, land.forest, 0.42), dark: mixed(blossom, land.forest, 0.72), lit: blossom, rim: mixed(blossom, rim, 0.4), from: x < 0 ? 1 : -1, seed: s }
+		: { trunk: land.near, leaf: mixed(land.near, land.grass, 0.6), dark: mixed(land.near, land.forest, 0.3), lit: land.grass, rim: mixed(land.near, rim, 0.42), from: x < 0 ? 1 : -1, seed: s }
+	const near: Near = { dark: land.near, rim: rim, seed: seed + 90 }
 
 	return {
 		// the far layers, mirrored in the lake, mist at the hills' feet, a flock now and then
@@ -78,15 +65,16 @@ export function Land(opts: { level: Level, theme: Theme }) {
 			const shore = shoreline(cam)
 			for (const layer of BACK) {
 				const at = cam.depth(layer.depth)
-				const foot = at.ground - SHORE.behind + 4
+				const foot = at.ground - SHORE.behind - SKIRT
 				const paint = PAINT[layer.id](px)
 				p.mirror(shore)
 				tiles(p, `land:${layer.id}:${px}`, cam.view, { centre: at.x(0), foot: foot, rise: layer.rise, below: SKIRT }, (ctx, left, right) => {
 					paint(ctx, left, right)
 					fog(ctx, left, right, layer.rise, SKIRT, th.fog, layer.fog[0], layer.fog[1], under[layer.id])
 				})
+				skirt(p, cam.view, foot + SKIRT, shore, under[layer.id])
+				p.glow(cam.view.w * th.sun.x, at.ground - 150, 620, th.sun.color, th.sun.haze * layer.haze, 0.62)
 				p.mirror(null)
-				skirt(p, cam.view, foot + SKIRT, Math.min(shore, cam.view.h), under[layer.id])
 				if (layer.id === 'hills') life.mist(p, cam, at.x(0), foot - 8, t)
 			}
 			life.birds(p, cam, t)
@@ -99,8 +87,8 @@ export function Land(opts: { level: Level, theme: Theme }) {
 			const shore = shoreline(cam)
 			if (shore - 60 < cam.view.h) {
 				const at = cam.depth(WOODS.depth)
-				p.mirror(shore + 4)
-				tiles(p, `land:woods:${px}`, cam.view, { centre: at.x(0), foot: shore + 4, rise: WOODS.tall + 8, below: 6 }, treeline({ color: land.forest, rim: mixed(land.forest, light.rim, 0.28), from: light.from, seed: seed + 5, px: px, tall: WOODS.tall }))
+				p.mirror(shore + 2)
+				tiles(p, `land:woods:${px}`, cam.view, { centre: at.x(0), foot: shore, rise: WOODS.tall * 1.3, below: 4 }, treeline({ color: land.forest, back: mixed(land.forest, land.hills, 0.6), seed: seed + 5, px: px, tall: WOODS.tall }))
 			}
 			if (cam.ground - 40 * m > cam.view.h) {
 				p.mirror(null)
@@ -108,29 +96,32 @@ export function Land(opts: { level: Level, theme: Theme }) {
 			}
 			p.mirror(waterline(cam))
 			for (const [i, tr] of TREES.entries()) {
-				const box = { w: tr.tall * 0.9 * m, h: (tr.tall + 2) * m, x: tr.tall * 0.45 * m, y: (tr.tall + 1) * m }
+				const box = { w: tr.tall * 0.9 * m, h: (tr.tall + 2) * m, x: tr.tall * 0.45 * m, y: (tr.tall + 1) * m, kind: 'land' as const }
 				p.sprite(`tree:${i}:${m}`, box, ctx => {
 					ctx.scale(m, m)
-					if (tr.kind === 'pine') bigPine(ctx, tr.tall, tree(false, seed + i))
-					else bigTree(ctx, tr.tall, tree(true, seed + i))
+					if (tr.kind === 'pine') bigPine(ctx, tr.tall, tree(false, tr.x, seed + i), px / m)
+					else bigTree(ctx, tr.tall, tree(true, tr.x, seed + i), px / m)
 				}, cam.x(tr.x), cam.ground)
 			}
 			for (const [i, x] of LANTERNS.entries()) {
-				p.sprite(`lantern:${m}`, { w: 3 * m, h: 6 * m, x: 1 * m, y: 5 * m }, ctx => {
+				p.sprite(`lantern:${m}`, { w: 3 * m, h: 6 * m, x: 1 * m, y: 5 * m, kind: 'land' }, ctx => {
 					ctx.scale(m, m)
 					lantern(ctx, ground, th.glow)
 				}, cam.x(x), cam.ground)
-				p.glow(cam.x(x + 0.95), cam.y(LAMP + 0.15), 16 * m, th.glow, 0.32 + 0.06 * Math.sin(t * 3.1 + i * 2) + 0.04 * noise(t * 6, i))
+				// a lamp breathes, slowly
+				const lit = 1 + 0.1 * Math.sin(t * 1.3 + i * 2) + 0.08 * (noise(t * 2.2, i) - 0.5)
+				p.glow(cam.x(x + 0.95), cam.y(LAMP + 0.15), 15 * m, th.glow, 0.42 * lit)
+				p.glow(cam.x(x + 0.95), cam.y(LAMP + 0.15), 3.2 * m, th.glow, 0.6 * lit)
 			}
 			const span = 156
-			p.sprite(`bank:${m}`, { w: span * m, h: (BANK + 2) * m, x: span / 2 * m, y: 1 * m }, ctx => {
+			p.sprite(`bank:${m}`, { w: span * m, h: (BANK + 2) * m, x: span / 2 * m, y: 1 * m, kind: 'land' }, ctx => {
 				ctx.scale(m, m)
-				bank(ctx, ground)
+				bank(ctx, ground, px / m)
 			}, cam.x(0), cam.ground)
 			const frame = Math.floor(t * SWAY.rate) % SWAY.frames
-			p.sprite(`tufts:${m}:${frame}`, { w: span * m, h: 8 * m, x: span / 2 * m, y: 5 * m }, ctx => {
+			p.sprite(`tufts:${m}:${frame}`, { w: span * m, h: 13 * m, x: span / 2 * m, y: 5 * m, kind: 'land' }, ctx => {
 				ctx.scale(m, m)
-				tufts(ctx, ground, Math.sin(frame / SWAY.frames * Math.PI * 2) * 0.8)
+				tufts(ctx, ground, frame / SWAY.frames, px / m)
 			}, cam.x(0), cam.ground)
 			p.mirror(null)
 		},
@@ -139,11 +130,16 @@ export function Land(opts: { level: Level, theme: Theme }) {
 			if (cam.ground - 40 * cam.ppm > cam.view.h) return
 			life.fireflies(p, cam, t)
 			const at = cam.depth(NEAR)
-			const foot = waterline(at) + 110
-			if (foot - CORNERS.left.h > cam.view.h) return
-			const w = cam.view.w
-			p.sprite('corner:left', { w: CORNERS.left.w, h: CORNERS.left.h + 12, x: CORNERS.left.w, y: CORNERS.left.h }, ctx => leftCorner(ctx, near), at.centre - w / 2 + CORNERS.left.w - 40, foot)
-			p.sprite('corner:right', { w: CORNERS.right.w, h: CORNERS.right.h + 12, x: 0, y: CORNERS.right.h }, ctx => rightCorner(ctx, near), at.centre + w / 2 - CORNERS.right.w + 30, foot)
+			const foot = waterline(at) + 104
+			if (foot - CORNER.h > cam.view.h) return
+			// on a narrow screen they draw back, so there's a scene left between them
+			const back = Math.max(0, 1100 - cam.view.w) * 0.3
+			for (const side of [-1, 1]) {
+				p.sprite(`corner:${side}`, { w: CORNER.w, h: CORNER.h + 12, x: side < 0 ? 0 : CORNER.w, y: CORNER.h, kind: 'land' }, ctx => {
+					ctx.scale(-side, 1)
+					corner(ctx, { ...near, seed: near.seed + side })
+				}, at.centre + side * (cam.view.w / 2 + back), foot)
+			}
 		},
 	}
 }

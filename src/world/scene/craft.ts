@@ -57,7 +57,7 @@ export function Craft() {
 			// the billows over the rocket's foot, a blast's fire and smoke
 			for (const b of view.puffs) {
 				const r = b.r * m
-				p.sprite(`puff:${b.r}:${b.thick}:${b.heat}:${b.smoke}:${b.fire}:${m}`, { w: r * 2 + 4, h: r * 2 + 4, x: r + 2, y: r + 2, soft: true }, ctx => puff(ctx, r, b), cam.x(b.x), cam.y(b.y))
+				p.sprite(`puff:${b.r}:${b.thick}:${b.heat}:${b.smoke}:${b.fire}:${m}`, { w: r * 2 + 4, h: r * 2 + 4, x: r + 2, y: r + 2, kind: 'soft' }, ctx => puff(ctx, r, b), cam.x(b.x), cam.y(b.y))
 			}
 			for (const f of view.flashes) p.glow(cam.x(f.x), cam.y(f.y), f.r * m, f.color, f.alpha)
 		},

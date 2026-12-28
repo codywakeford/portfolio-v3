@@ -14,7 +14,7 @@ export function tiles(p: Picture, key: string, view: { w: number, h: number }, a
 		const left = Math.floor((i * w - w / 2 - 8) / 6) * 6
 		const right = left + w + 18
 		if (at.centre + right < 0 || at.centre + left > w) continue
-		p.sprite(`${key}:${w}:${h}:${i}`, { w: right - left, h: at.rise + at.below, x: -left, y: at.rise }, ctx => draw(ctx, left, right), at.centre, at.foot)
+		p.sprite(`${key}:${w}:${h}:${i}`, { w: right - left, h: at.rise + at.below, x: -left, y: at.rise, kind: 'land' }, ctx => draw(ctx, left, right), at.centre, at.foot)
 	}
 }
 

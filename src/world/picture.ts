@@ -14,11 +14,14 @@ export type SkyLook = {
 	horizon: number                                 // the far horizon's y
 	span: number                                    // px from the horizon to the zenith's colour
 	air: number                                     // 1 at the ground, 0 in space
-	sun: { x: number, y: number, color: Rgb, glow: number, rays: number }
+	sun: { x: number, y: number, color: Rgb, glow: number, rays: number, disc: number }
 	glow: { y: number, strength: number } | null    // the airglow line, when it's on screen
 	// a lake from this y down, mirroring the sky, the sun's light on it under the sun
-	water: { y: number, tint: Rgb, deep: Rgb, glint: Rgb } | null
+	water: { y: number, tint: Rgb, deep: Rgb, glint: Rgb, stir: Stir } | null
 }
+
+// an engine's blast on the water: where it meets it, and how hard, 0 to 1
+export type Stir = { x: number, y: number, k: number }
 
 export type Picture = {
 	// CSS pixels to an art pixel: what art finer than that can't show
@@ -30,9 +33,10 @@ export type Picture = {
 	sprite(key: string, box: Box, draw: Draw, x: number, y: number, alpha?: number): void
 	// a square of art pixels, size across
 	dot(x: number, y: number, size: number, color: Rgb, alpha?: number): void
-	// light added over what's drawn: r px round (x, y), falling off in dithered bands
-	glow(x: number, y: number, r: number, color: Rgb, alpha?: number): void
-	// a plain rectangle of colour, never reflected: what a layer's land is under where it's drawn
+	// light added over what's drawn: r px round (x, y), falling away smoothly; `flat` squashes it, for
+	// light lying on the ground
+	glow(x: number, y: number, r: number, color: Rgb, alpha?: number, flat?: number): void
+	// a plain rectangle of colour: what a layer's land is under where it's drawn
 	rect(x: number, y: number, w: number, h: number, color: Rgb): void
 }
 

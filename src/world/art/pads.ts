@@ -3,7 +3,7 @@
 // enough to need one; the beacon blinks, so it's drawn apart.
 import { C } from './palette'
 import type { Rgb } from '../picture'
-import { ball, cylinder, flat, light, line, rgb } from './paint'
+import { ball, cylinder, flat, light, line, pool as glowing, rgb } from './paint'
 
 export type Pad = {
 	id: string
@@ -95,18 +95,12 @@ function concrete(ctx: CanvasRenderingContext2D) {
 	}
 }
 
-// lit ground under a lamp: light, not paint, so it fades out as a scatter of warm pixels
+// lit ground under a lamp, lying flat
 function pool(ctx: CanvasRenderingContext2D, x: number, r: number, k: number) {
 	ctx.save()
 	ctx.translate(x, 0)
 	ctx.scale(1, 0.3)
-	const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r)
-	g.addColorStop(0, rgb(C.lamp, 0.9, 0.45 * k))
-	g.addColorStop(1, rgb(C.lamp, 0.9, 0))
-	ctx.fillStyle = g
-	ctx.beginPath()
-	ctx.arc(0, 0, r, 0, Math.PI * 2)
-	ctx.fill()
+	glowing(ctx, 0, 0, r, C.lamp, 0.4 * k)
 	ctx.restore()
 }
 

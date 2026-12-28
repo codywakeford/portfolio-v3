@@ -99,3 +99,23 @@ Each step is judged from real screenshots and moving captures, before and after,
 - Someone hiring can read any page without the background getting in the way.
 - A new player understands the tree without being told, and a phone can fly.
 - `bun run typecheck` and `bun run build` pass.
+
+## Built
+
+### Step 1: light and the launch scene (2026-12-28, waiting on Cody's eye)
+
+- **Lights are light** (`world/halo.ts`): art still says where its lamps are (`paint.light`), but the
+  bake gathers their halos and the renderer adds them as smooth glows wherever the sprite is placed.
+- **Three kinds of sprite** (`Box.kind`): a thing (banded, outlined), land (its painter's colours, no
+  outline, which also ended the lines round the scenery tiles) and soft (cloud, mist and smoke, really
+  see-through). Sprites no longer dither; the sky does, too finely to see.
+- **The water is its own pass** (WATER shader): the sky and everything mirrored are drawn upside down
+  into a small texture, which is then bent and lit by ripples that are smooth in time. An engine near
+  the lake sends rings out.
+- **The scene**: a low sun behind the pad, two ranges of peaks either side of a saddle, wooded hills,
+  a two-deep treeline, a new spit, pines, blossom tree, corners, streak clouds and coins.
+- The page's own clouds are gone: they only lay under the words. A flight's clouds come in as it lifts.
+
+Learned: without dither, a line thinner than an art pixel vanishes, so `line` is never thinner than one.
+
+Left for step 2: the flight's clouds still show their circles; the flying things need redrawing.

@@ -2,19 +2,27 @@
 import { C } from './palette'
 import { flat, light, line, rgb } from './paint'
 
+// a coin turning: a dark rim, a bright face, a notch of light on its upper left that crosses as it turns
 export function coin(ctx: CanvasRenderingContext2D, t: number) {
-	// spinning: its width follows the turn, and it shines face-on
 	const turn = Math.cos(t * 3)
-	const w = Math.max(0.35, Math.abs(turn)) * 1.8
-	light(ctx, 0, -1.8, 3.2, C.gold, 0.25 + 0.3 * Math.abs(turn))
-	ctx.fillStyle = rgb(C.gold, 0.55 + 0.6 * Math.abs(turn))
-	ctx.beginPath()
-	ctx.ellipse(0, -1.8, w, 1.8, 0, 0, Math.PI * 2)
-	ctx.fill()
-	ctx.fillStyle = rgb(C.gold, 1.2)
-	ctx.beginPath()
-	ctx.ellipse(0, -1.8, w * 0.55, 1.05, 0, 0, Math.PI * 2)
-	ctx.fill()
+	const w = Math.max(0.28, Math.abs(turn)) * 1.8
+	const disc = (x: number, k: number, y: number, r: number) => {
+		ctx.fillStyle = rgb(C.gold, k)
+		ctx.beginPath()
+		ctx.ellipse(x, y, Math.max(0.2, w * r), 1.8 * r, 0, 0, Math.PI * 2)
+		ctx.fill()
+	}
+	disc(0, 0.62, -1.8, 1)
+	disc(0, 1, -1.85, 0.74)
+	if (Math.abs(turn) < 0.4) {
+		// edge on: a bright sliver
+		ctx.fillStyle = rgb(C.gold, 1.05)
+		ctx.fillRect(-0.3, -3.2, 0.6, 2.8)
+		return
+	}
+	disc(0, 0.72, -1.8, 0.36)
+	ctx.fillStyle = rgb([1, 0.97, 0.8])
+	ctx.fillRect(-w * 0.62 + turn * 0.12, -2.95, 0.5, 0.5)
 }
 
 export function fuel(ctx: CanvasRenderingContext2D) {

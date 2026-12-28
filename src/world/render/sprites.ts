@@ -4,11 +4,13 @@
 import type { Atlas } from './atlas'
 import type { Program } from './gl'
 import { texture } from './gl'
+import { gather, type Halo } from '../halo'
 
 // the art to bake, in CSS pixels: its size, and where its anchor sits from the top left; a ring traced
-// round it, if it's hovered or chosen (its key must say so); and soft, for what has no hard edge
-// (cloud, mist, smoke): no darker rim
-export type Box = { w: number, h: number, x: number, y: number, ring?: [number, number, number], soft?: boolean }
+// round it, if it's hovered or chosen (its key must say so); and its kind. A thing (the default) is
+// shaded in bands and outlined; land keeps its painter's colours and has no outline, so it stays back;
+// soft is what has no hard edge (cloud, mist, smoke) and can be seen through
+export type Box = { w: number, h: number, x: number, y: number, ring?: [number, number, number], kind?: 'land' | 'soft' }
 export type Draw = (ctx: CanvasRenderingContext2D) => void
 
 export type Sprite = {
@@ -17,6 +19,7 @@ export type Sprite = {
 	h: number
 	ax: number                            // the anchor, in art pixels from the top left
 	ay: number
+	halos: Halo[]                         // the light round its lamps, in CSS pixels from the anchor
 }
 
 export type Bake = { pixel: number, levels: number, dither: number, outline: number, shade: [number, number, number], key: [number, number, number] }
@@ -78,6 +81,7 @@ export function Sprites(opts: { gl: WebGL2RenderingContext, atlas: Atlas, pass: 
 		canvas.width = w * SUPER
 		canvas.height = h * SUPER
 		ctx.setTransform(SUPER / px, 0, 0, SUPER / px, ax * SUPER, ay * SUPER)
+		const lights = gather(ctx, SUPER)
 		ctx.save()
 		draw(ctx)
 		ctx.restore()
@@ -100,7 +104,8 @@ export function Sprites(opts: { gl: WebGL2RenderingContext, atlas: Atlas, pass: 
 		gl.uniform1f(pass.u('uLod'), Math.log2(SUPER) - 0.5)
 		gl.uniform1f(pass.u('uLevels'), opts.look.levels)
 		gl.uniform1f(pass.u('uDither'), opts.look.dither)
-		gl.uniform1f(pass.u('uOutline'), box.soft ? 0 : opts.look.outline)
+		gl.uniform1f(pass.u('uOutline'), opts.look.outline)
+		gl.uniform1i(pass.u('uKind'), box.kind === 'land' ? 1 : box.kind === 'soft' ? 2 : 0)
 		gl.uniform3f(pass.u('uShade'), ...opts.look.shade)
 		gl.uniform3f(pass.u('uKey'), ...opts.look.key)
 		const ring = box.ring ?? [0, 0, 0]
@@ -109,9 +114,11 @@ export function Sprites(opts: { gl: WebGL2RenderingContext, atlas: Atlas, pass: 
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null)
 		count++
 
+		const k = px / SUPER
+		const halos = lights.map(l => ({ ...l, x: l.x * k - ax * px, y: l.y * k - ay * px, rx: l.rx * k, ry: l.ry * k }))
 		// the atlas is stored bottom up: the sprite's top row is its region's last
 		const s = atlas.size
-		return { uv: [region.x / s, (region.y + h) / s, (region.x + w) / s, region.y / s], w: w, h: h, ax: ax, ay: ay }
+		return { uv: [region.x / s, (region.y + h) / s, (region.x + w) / s, region.y / s], w: w, h: h, ax: ax, ay: ay, halos: halos }
 	}
 }
 
