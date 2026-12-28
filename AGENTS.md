@@ -9,6 +9,11 @@ bun run build    # pre-render every page into dist/
 bun run typecheck
 ```
 
+A push to `master` puts the site online (`.github/workflows/site.yml`): checked, built, deployed to Cloud Run
+with no visitors, checked again at its own address (`deploy/check.sh`), then given the traffic. Work on a branch
+to have it only checked. To go back: `gcloud run services update-traffic portfolio --region europe-west1
+--to-revisions <an earlier one>=100`. The repository is public: private notes don't go in it.
+
 - A page is a markdown file. Projects live in `src/content/projects/`, one file each; their frontmatter
   (title, summary, years, role, group, order, links) is checked in `src/content/index.ts` and drives the
   sidebar, the routes and the page's head. A bad field fails the build by name.

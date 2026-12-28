@@ -1,0 +1,4 @@
+*
+!deploy/Caddyfile
+!dist
+dist/.vite

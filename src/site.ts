@@ -1,4 +1,4 @@
-// Who the site is about, and where else to find him. TODO: the real LinkedIn and domain.
+// Who the site is about, and where else to find him. TODO: the real LinkedIn.
 export const site = {
 	first: 'Cody',
 	last: 'Wakeford',
@@ -10,7 +10,7 @@ export const site = {
 	// as it should read; clicking it in the sidebar copies it as written
 	mobile: '07570 068765',
 	place: 'Greater Manchester, UK',
-	url: 'https://example.com',
+	url: 'https://codywakeford.arclabs.it',
 	// the overview's facts strip, as a project page shows its role and years
 	facts: [
 		{ label: 'Based', value: 'Greater Manchester · remote or hybrid' },

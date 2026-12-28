@@ -1,0 +1,89 @@
+# The site: checked on every push and pull request, and put online from master.
+name: site
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PROJECT: axon-487515
+  REGION: europe-west1
+  SERVICE: portfolio
+
+jobs:
+  # The build is the test: it fails on a page's bad frontmatter, or a game that can't be played through.
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run build
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/master'
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  # A new revision goes up with no visitors, is checked at its own address, and only then takes over.
+  # A failure anywhere leaves the old one serving.
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # one at a time, and never stopped halfway
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # to prove to Google which repository and branch this is: no key is stored
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/912692927845/locations/global/workloadIdentityPools/github/providers/portfolio
+          service_account: portfolio-deploy@axon-487515.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build and push the image
+        run: |
+          image="$REGION-docker.pkg.dev/$PROJECT/portfolio/site:$GITHUB_SHA"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -t "$image" .
+          docker push "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: Deploy it, with no visitors yet
+        run: |
+          revision="$SERVICE-${GITHUB_SHA::8}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
+            --revision-suffix "${revision#"$SERVICE-"}" --no-traffic --tag next --quiet
+          echo "REVISION=$revision" >> "$GITHUB_ENV"
+
+      - name: Check it
+        run: |
+          url=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format json \
+            | jq -r '.status.traffic[] | select(.tag == "next") | .url')
+          ./deploy/check.sh "$url"
+
+      - name: Send visitors to it
+        run: |
+          gcloud run services update-traffic "$SERVICE" --project "$PROJECT" --region "$REGION" \
+            --to-revisions "$REVISION=100" --quiet
+          ./deploy/check.sh "$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')"
