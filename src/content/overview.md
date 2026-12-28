@@ -1,70 +1,64 @@
 ---
-title: Cody Wakeford
-summary: "I build complex systems and the tools to see inside them. Placeholder copy; this page also shows every style a page can use."
+title: I build engines for AI agents
+summary: "The program around the model: it holds what the agent believes, runs models and ordinary code side by side at their own speeds, decides what the agent may touch, and lets you watch it think. I've spent since 2025 building one on my own, because I think this is how general machines will have to be built if we want them safe."
 ---
 
-<Callout label="Placeholder">
-Everything on this page is stand-in text, written to exercise the layout. The real overview comes once the structure is settled.
-</Callout>
+## The case
 
-I spent five years fault-finding commercial kitchen machinery, often mid-service, before I wrote software for a living. I still think of code as building machines: parts with clear contracts, joined so you can see what each one is doing.
+We don't yet have machines that are generally intelligent: that can learn almost anything, the way a young person can, and act on it in the world. But the pieces are arriving quickly. Models already read, see, write code and act through tools, and they're being put in charge of longer tasks and given bodies. How these machines are built is being decided now, while they're still small enough to change.
 
-## Who I am
+If we get it wrong, the most capable machines we build will be the ones we understand least. I think getting it right follows from what such a machine has to do. Take one step at a time.
 
-Self-taught, from Greater Manchester. Left school at sixteen to train as an engineer, and moved to software in 2023. Since then: freelance web work, an agency, and a year building **ArcLabs**, a lab for machines you can understand.
+### 1. A mind runs at many speeds
 
-> Readable in seconds, deep if you dig.
+A robot in a kitchen has to keep its balance every few milliseconds, track what it sees many times a second, choose its next grasp within a second, and remember the meal it's making over an hour. A single model in a single loop runs at one speed, the speed of the model. So the mind needs a **runtime that runs many parts at their own rates**, and lets the slow parts think without holding up the fast ones.
 
-That line started as a design rule for a game. It's become how I judge most things I build.
+### 2. Its state has to live outside the model
 
-## How I think
+What the machine believes, what it's doing and what it's been told not to touch: if all of that lives inside a model's context, nobody can read it, check it or correct it. Safety then comes down to asking the model to behave, and a model can ignore, forget or be talked out of an instruction. So the important state has to be **explicit and external**: data a program holds, that rules can be enforced on, outside the model's reach.
 
-### Purpose first
+### 3. You can't fix what you can't see
 
-I work from a tree: a north star at the top, the goals that serve it underneath, and the next thing to do at the leaves. When I'm unsure what to do, I do the highest thing not yet covered.
+When a machine like this does something wrong, the question is always why: what did it believe, where did that belief come from, what was it given? With state held explicitly, those questions have answers. So **observability isn't a tool added later**. It's a property of how the mind is built: every belief, who wrote it, and what it was made from.
 
-### Make it visible
+### 4. Behaviour needs fine-grained control
 
-- Every system should be able to explain what it's doing.
-- Failures should say why, in words a person can act on.
-- Tools to see inside come early, not after the first outage.
+You'll want to change one part of a mind without retraining all of it: swap the model behind one role, tighten what it may do for one task, replace a learned habit with a rule where a rule is safer. That needs a mind made of **separate parts with declared contracts**, not one opaque whole.
 
-1. Find the contract between two parts.
-2. Write it down as a type.
-3. Build the tool that shows it being kept, or broken.
+### Where that leads
 
-## What I've built
+Put the four together and you arrive at a hybrid: models where they're strongest (perception, language, judgement), classical code where it's stronger (control, memory, rules), and a runtime between them that holds the state, schedules the parts at their own rates, enforces what each may touch, and records everything. Games went through the same change decades ago, from one loop to an engine. Minds will need their engine too.
 
-| Project | Years | What it is |
-|---|---|---|
-| ArcLabs | 2025– | A lab for intelligent machines built to be understood |
-| Axon | 2025– | An open framework for agents and the minds inside them |
-| Terraverse | 2026– | A voxel universe on real planets |
+There's a fair counter-argument: a fast enough model might need little around it. Models acting directly on vision are heading that way. But the more capable the machine, the more control and visibility matter, not less. I spent months trying to break this argument before building on it, and it held.
 
-A short example, because some pages will show code:
+## Why me
 
-```ts
-// a system declares what it reads and writes; the scheduler works out the order
-export const steer = system({
-	reads: [Pose, Goal],
-	writes: [Command],
-	rate: 50,
-	run(world) {
-		for (const [pose, goal, command] of world.query(Pose, Goal, Command)) {
-			command.heading = bearing(pose, goal)
-		}
-	},
-})
-```
+I've been interested in minds and machines for as long as I can remember: how a brain works, how we'll eventually build one, and how we'll solve robotics. As a teenager, before Alexa, I designed a home-assistant network that signalled passive nodes over the house's mains wiring. Later I read my way into psychology and neuroscience, and spent five years as an engineer fault-finding commercial kitchen machinery, often mid-service, where the lesson is that a good machine tells you what it's doing.
 
-Inline code like `axon init` sits in a sentence without shouting.
+I moved to software in 2023, and learned it shipping websites and dashboards for clients. When language models arrived, the question I'd carried for years suddenly had a new part to work with. So I built the runtime to find out.
 
-<Figure caption="A figure: a screenshot, a diagram, or later a live scene from the project itself." />
+## What I built to test it
 
-## Get in touch
+- **[ArcLabs](/projects/arclabs):** the one-person lab where this argument was worked out, and **[Locus](/projects/locus)**, a memory you can read.
+- **[Axon](/projects/axon):** the platform. An agent runtime with a terminal on the front, a kernel that enforces policy outside the model, and a registry. Open source, built alone.
+- **[Cognet](/projects/cognet):** the engine for minds inside it. Systems in TypeScript, Rust or Python, each declaring what it reads and writes, each running at its own rate.
+- **[Fleet](/projects/fleet):** the debugger. Every running agent, every event, a robot's sensors on one clock, and a live circuit diagram of the mind.
+- **[Terraverse](/projects/terraverse):** the sandbox. A voxel universe of round planets that agents can be dropped into.
 
-The fastest way to reach me is by email. I'm looking for a team doing hard technical work.
+## How I work
+
+The early runtime was written by hand, line by line, before coding agents could carry much weight. That's where I learned how the parts fit: where the boundaries go, how a system fails, what it needs to tell you.
+
+Since then I mostly direct agents. I decide the architecture, the contracts between parts and the standards, and I review what comes back. Each page says plainly which parts I wrote and which I directed, because knowing where that line sits is now part of the job.
+
+And I say what's true. Axon didn't find enough users to sustain it. The pages say so, and what I learned.
+
+## What I'm looking for
+
+A team building hard technical things: agents, developer tools, simulation, robotics. I'd like to own a system end to end and see it reach people.
+
+The fastest way to reach me is by email.
 
 ---
 
-Scroll to the bottom. There's a launch pad down there, and one day it'll have a rocket on it.
+Scroll to the bottom. There's a launch pad down there.

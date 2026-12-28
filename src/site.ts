@@ -3,12 +3,12 @@ export const site = {
 	first: 'Cody',
 	last: 'Wakeford',
 	name: 'Cody Wakeford',
-	line: 'Engineer. I build machines and the tools to see inside them.',
+	line: 'Engineer. I build engines for AI agents.',
 	url: 'https://example.com',
 	// the overview's facts strip, as a project page shows its role and years
 	facts: [
 		{ label: 'Based', value: 'Greater Manchester, UK' },
-		{ label: 'Now', value: 'ArcLabs' },
+		{ label: 'Work', value: 'Agent runtimes' },
 		{ label: 'Open to', value: 'Engineering roles' },
 	],
 	socials: [

@@ -4,6 +4,7 @@ import World from './components/World.vue'
 import { Game } from './game'
 import Sidebar from './components/Sidebar.vue'
 import Ground from './components/Ground.vue'
+import Lightbox from './components/Lightbox.vue'
 
 // the world draws the land where the page's ground is
 const ground = ref<InstanceType<typeof Ground> | null>(null)
@@ -30,13 +31,14 @@ watch(game.phase, phase => {
 		</main>
 	</div>
 	<Ground ref="ground" />
+	<Lightbox />
 </template>
 
 <style scoped>
 .shell {
 	max-width: var(--shell);
 	margin: 0 auto;
-	padding: 72px var(--gutter) 0;
+	padding: 36px var(--gutter) 0;
 	display: grid;
 	grid-template-columns: var(--nav) minmax(0, 1fr);
 	gap: 64px;

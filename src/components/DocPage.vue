@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useHead } from '@unhead/vue'
 import Toc from './Toc.vue'
 import Icon from './Icon.vue'
-import { groups, projects } from '../content'
+import Viewer from './Viewer.vue'
+import { groups, media, projects } from '../content'
 import { site } from '../site'
 
 // Every markdown page renders inside this: its header, the writing, the way on, and what's on the page.
@@ -16,6 +17,19 @@ const page = computed(() => projects.find(p => p.path === route.path))
 const group = computed(() => groups.find(g => g.group === page.value?.group))
 const title = computed(() => props.frontmatter.title as string)
 const summary = computed(() => props.frontmatter.summary as string)
+// a project's pictures were checked with the rest of its frontmatter; the overview's are checked here
+const shown = computed(() => page.value?.media ?? media('overview.md', props.frontmatter.media))
+
+// a link in the writing to another page of the site moves within the app, as the sidebar's do, so the
+// world and the game carry on rather than the whole site loading again
+const router = useRouter()
+function follow(event: MouseEvent) {
+	if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+	const link = (event.target as HTMLElement).closest('a')
+	if (!link || link.target || link.origin !== window.location.origin) return
+	event.preventDefault()
+	router.push(link.pathname + link.hash)
+}
 
 // a project shows its role and years; the overview shows who and where
 const facts = computed(() => page.value
@@ -46,10 +60,12 @@ useHead({
 		<article class="article">
 			<header class="header">
 				<p class="eyebrow">
-					<template v-if="page"><b>{{ group?.label }}</b> <i>//</i> {{ page.title }}</template>
+					<template v-if="page && page.title === group?.label"><b>{{ group.label }}</b></template>
+					<template v-else-if="page"><b>{{ group?.label }}</b> <i>//</i> {{ page.title }}</template>
 					<template v-else><b>Overview</b></template>
 				</p>
 				<h1 class="title">{{ title }}</h1>
+				<Viewer v-if="shown.length" :key="route.path" :items="shown" />
 				<p class="summary">{{ summary }}</p>
 
 				<dl class="facts">
@@ -68,7 +84,7 @@ useHead({
 				</dl>
 			</header>
 
-			<div ref="body" class="body">
+			<div ref="body" class="body" @click="follow">
 				<slot />
 			</div>
 
@@ -105,7 +121,7 @@ useHead({
 .header { margin-bottom: 64px; }
 .header > .eyebrow { margin: 0 0 22px; }
 .title { margin: 0; font-size: 52px; line-height: 1.04; font-weight: 560; letter-spacing: -0.035em; color: var(--ink); }
-.summary { margin: 20px 0 0; font-size: 19px; line-height: 1.6; color: var(--ink-soft); max-width: 36em; }
+.summary { margin: 24px 0 0; font-size: 19px; line-height: 1.6; color: var(--ink-soft); max-width: 36em; }
 
 .facts {
 	display: grid;

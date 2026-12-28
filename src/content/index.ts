@@ -2,9 +2,12 @@
 // This is the seam: a page with a missing or wrong field fails the build here, by name.
 import type { Component } from 'vue'
 
-export type Group = 'primary' | 'earlier' | 'small'
+export type Group = 'axon' | 'terraverse' | 'arclabs' | 'earlier' | 'small'
 
 export type Link = { label: string, href: string }
+
+// what a page shows at its top, in the viewer: a picture or a clip from media/, named without the extension
+export type Media = { image: string, caption: string } | { video: string, caption: string }
 
 export type Page = {
 	slug: string
@@ -16,10 +19,13 @@ export type Page = {
 	group: Group
 	order: number
 	links: Link[]
+	media: Media[]
 }
 
 const GROUPS: Record<Group, string> = {
-	primary: 'Projects',
+	arclabs: 'ArcLabs',
+	axon: 'Axon',
+	terraverse: 'Terraverse',
 	earlier: 'Earlier',
 	small: 'Smaller things',
 }
@@ -68,5 +74,19 @@ function parse(file: string, data: Record<string, unknown>): Page {
 			if (typeof link?.label !== 'string' || typeof link?.href !== 'string') throw new Error(`${file}: every link needs a label and an href`)
 			return { label: link.label, href: link.href }
 		}),
+		media: media(file, data.media),
 	}
+}
+
+// the viewer's list, as a page's frontmatter gives it: each entry an image or a video, with a caption
+export function media(file: string, value: unknown): Media[] {
+	if (value === undefined) return []
+	if (!Array.isArray(value)) throw new Error(`${file}: frontmatter "media" must be a list`)
+	return value.map((entry, i) => {
+		const caption = entry?.caption
+		if (typeof caption !== 'string' || caption === '') throw new Error(`${file}: media ${i + 1} needs a caption`)
+		if (typeof entry.image === 'string') return { image: entry.image, caption: caption }
+		if (typeof entry.video === 'string') return { video: entry.video, caption: caption }
+		throw new Error(`${file}: media ${i + 1} needs an image or a video`)
+	})
 }

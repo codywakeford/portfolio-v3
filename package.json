@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite-ssg build",
     "preview": "vite preview",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit",
+    "media": "bun scripts/media.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

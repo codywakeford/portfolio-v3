@@ -3,6 +3,8 @@ import App from './App.vue'
 import DocPage from './components/DocPage.vue'
 import Callout from './components/Callout.vue'
 import Figure from './components/Figure.vue'
+import Gallery from './components/Gallery.vue'
+import Clip from './components/Clip.vue'
 import Overview from './content/overview.md'
 import { routes } from './content'
 
@@ -30,5 +32,7 @@ export const createApp = ViteSSG(
 		app.component('DocPage', DocPage)
 		app.component('Callout', Callout)
 		app.component('Figure', Figure)
+		app.component('Gallery', Gallery)
+		app.component('Clip', Clip)
 	},
 )

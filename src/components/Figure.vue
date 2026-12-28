@@ -1,18 +1,53 @@
 <script setup lang="ts">
-// A picture or a live scene in the writing, with its caption. TEMP: an empty frame stands in until there's media.
-defineProps<{ caption: string, src?: string, alt?: string }>()
+// A picture in the writing, with its caption. Click it to see it full size. Name the picture by its file
+// in media/, without the extension (`image="terraverse-launcher-hero"`); with no image an empty frame
+// stands in, so a page can mark where a picture is still to come.
+import { computed, onMounted, onUnmounted } from 'vue'
+import { add, show, url, type Shot } from './shots'
+
+const props = defineProps<{ caption: string, image?: string, alt?: string }>()
+
+const shot = computed<Shot | null>(() => props.image
+	? { image: props.image, caption: props.caption, alt: props.alt ?? props.caption }
+	: null)
+
+let leave = () => {}
+onMounted(() => { if (shot.value) leave = add(shot.value) })
+onUnmounted(() => leave())
 </script>
 
 <template>
 	<figure class="figure">
-		<img v-if="src" :src="src" :alt="alt ?? caption">
+		<button v-if="shot" type="button" class="frame" :aria-label="`Enlarge: ${caption}`" @click="show(shot)">
+			<img
+				:src="url(shot.image, 1600)"
+				:srcset="`${url(shot.image, 800)} 800w, ${url(shot.image, 1600)} 1600w`"
+				sizes="(max-width: 700px) 100vw, 700px"
+				:alt="shot.alt"
+				loading="lazy"
+				decoding="async"
+			>
+		</button>
 		<div v-else class="empty">figure</div>
 		<figcaption>{{ caption }}</figcaption>
 	</figure>
 </template>
 
 <style scoped>
-.figure { margin: 8px 0 24px; }
+.figure { margin: 8px 0 28px; }
+.frame {
+	display: block;
+	width: 100%;
+	padding: 0;
+	border: 1px solid var(--rule);
+	border-radius: var(--radius);
+	background: none;
+	overflow: hidden;
+	cursor: zoom-in;
+	transition: border-color 0.2s;
+}
+.frame:hover, .frame:focus-visible { border-color: var(--rule-strong); }
+.frame img { display: block; width: 100%; height: auto; }
 .empty {
 	aspect-ratio: 16 / 9;
 	border: 1px dashed var(--glass-edge);
