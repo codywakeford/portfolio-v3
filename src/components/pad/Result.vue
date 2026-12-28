@@ -3,20 +3,21 @@ import { computed } from 'vue'
 import type { Game } from '../../game'
 import { format } from './format'
 
-// How the flight went, in the sky over the pad: how it ended (and what by, if the sky brought it
-// down), the height, what it earned, and one button back; or, returned to the pad already (Esc), only
-// how to go again, staying until the next launch or a tree opened. The site's glass, in the game's pixel face.
+// How the flight went: how it ended (and what by, if the sky brought it down), the height, what it
+// earned, and how to go again. It's up as soon as there's nothing left to fly: over a glide with the
+// tanks dry (and away again if a fuel can's caught), over a wreck, and on the pad after a return, until
+// the next launch or a tree opened. The site's glass, in the game's pixel face.
 const props = defineProps<{ game: Game }>()
-const emit = defineEmits<{ back: [] }>()
+const gliding = computed(() => props.game.phase.value === 'flight')
 
-const TITLE = { spent: 'Out of fuel', crashed: 'Crashed', stuck: 'Never left the pad', returned: 'Returned', landed: 'Landed', home: 'Landed on the pad' }
+const TITLE = { spent: 'Out of fuel', crashed: 'Crashed', returned: 'Returned', landed: 'Landed', home: 'Landed on the pad' }
 // what bringing it down whole is worth, shown as the crash's half is
 const BONUS: Partial<Record<keyof typeof TITLE, string>> = { landed: '×1.5', home: '×2' }
 const r = computed(() => props.game.result.value)
 </script>
 
 <template>
-	<section v-if="r" class="result glass" :class="{ docked: game.phase.value === 'pad' }" @click.stop>
+	<section v-if="r" class="result glass clear" :class="{ docked: game.phase.value === 'pad' }" @click.stop>
 		<p class="label" :class="r.kind">{{ r.by ? `Hit by ${r.by}` : TITLE[r.kind] }} <i>· {{ format.time(r.time) }}</i></p>
 		<p class="height">{{ format.height(r.apogee) }} <b v-if="r.best">New best</b></p>
 		<dl class="coins">
@@ -26,11 +27,9 @@ const r = computed(() => props.game.result.value)
 			<template v-if="BONUS[r.kind]"><dt>Brought back</dt><dd class="won">{{ BONUS[r.kind] }}</dd></template>
 			<dt class="total">Banked</dt><dd class="total">{{ format.coins(r.total) }}</dd>
 		</dl>
-		<template v-if="game.phase.value === 'result'">
-			<button class="back" type="button" @click="emit('back')">Back to the pad <kbd>Enter</kbd></button>
-			<p class="hint">then <kbd>Space</kbd> to launch</p>
-		</template>
-		<p v-else class="hint"><kbd>Space</kbd> to launch again</p>
+		<p class="hint"><kbd>Space</kbd> to launch again</p>
+		<p v-if="gliding" class="hint quiet">or glide to a fuel can</p>
+		<p v-if="game.phase.value !== 'pad'" class="hint quiet"><kbd>Enter</kbd> for the pad</p>
 	</section>
 </template>
 
@@ -52,9 +51,8 @@ dd { margin: 0; padding-left: 12px; text-align: right; color: var(--coin); }
 .won { color: #8fe0a0; }
 .total { padding-top: 6px; border-top: 1px solid var(--rule); color: var(--ink); }
 dd.total { color: var(--coin); }
-.back { width: 100%; padding: 10px 0; font: 13px var(--pixel); letter-spacing: 0.06em; color: var(--ink); background: var(--accent-lo); border: 1px solid var(--accent); border-radius: var(--radius); cursor: pointer; }
-.back:hover { background: rgba(106, 169, 255, 0.28); }
 kbd { margin-left: 8px; padding: 1px 5px; font: 10px var(--pixel); color: var(--ink-soft); border: 1px solid var(--rule-strong); border-radius: 2px; }
 .hint { margin: 10px 0 0; font: 11px var(--pixel); color: var(--ink-mute); }
+.hint.quiet { margin-top: 6px; opacity: 0.75; }
 .hint kbd { margin: 0 2px; }
 </style>

@@ -6,12 +6,15 @@ import { SPIT } from '../../world/scene/lake'
 
 export const LANDING = {
 	reserve: 0.18,          // the share of the stage's fuel kept to land on
-	glide: 0.55,            // × g it slides sideways on its flaps, in thick air
+	gravity: 26,            // drawn m/s² it's pulled down at
+	push: 90,               // drawn m/s² its engine gives, lit on the way down
+	fall: 70,               // drawn m/s it falls at, flat on its first flaps
+	glide: 0.8,             // × gravity it slides sideways on its flaps
 	flip: 3,                // 1/s it swings flat on its flaps, or upright when lit
 	soft: 9,                // m/s it can touch down at
 	upright: 20 * Math.PI / 180,   // rad off upright it can touch down at
 	pad: 20,                // m either side of the pad's middle that's the pad
-	warp: { above: 1500, by: 6 },  // falling unlit above this, the fall plays this many times quicker
+	warp: { above: 1500, by: 8 },  // falling unlit above this, the fall plays this many times quicker
 } as const
 
 // where a touchdown was: the pad, the spit round it, or the lake

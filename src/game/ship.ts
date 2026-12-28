@@ -18,12 +18,11 @@ export type Ship = {
 }
 
 // why the ship can't fly as it is, or null
-export function refusal(ship: Ship, twr: number): { socket: string | null, reason: string } | null {
+export function refusal(ship: Ship): { socket: string | null, reason: string } | null {
 	for (const [i, s] of ship.stages.entries()) {
 		if (!s.engine) return { socket: `s${i}.engine`, reason: `Stage ${i + 1} needs an engine` }
 		if (!s.tank) return { socket: `s${i}.tank`, reason: `Stage ${i + 1} needs a tank` }
 	}
-	if (twr <= 1) return { socket: null, reason: `Too heavy to lift off: thrust / weight ${twr.toFixed(2)}` }
 	return null
 }
 

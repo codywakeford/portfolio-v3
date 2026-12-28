@@ -1,7 +1,7 @@
 // Every piece of art, in one catalogue: what the dev pages show, and what the game looks up.
 import { blink, drawBeacon, pads } from './pads'
 import { moon } from './bodies'
-import { FLIERS, debris, satellite, station } from './hazards'
+import { FLIERS } from './hazards'
 import { FLIERS as KINDS, type FlierId } from '../levels/fliers'
 import { earth } from '../levels/earth'
 import { coin, crate, fuel } from './pickups'
@@ -65,7 +65,7 @@ export const catalogue: Art[] = [
 	})),
 	...(Object.keys(KINDS) as FlierId[]).map(id => {
 		const k = KINDS[id]
-		const band = earth.zones.find(z => z.fliers.some(f => f.id === id))?.name ?? 'nowhere yet'
+		const band = earth.zones.find(z => Object.values(z.cast).some(ids => ids.includes(id)))?.name ?? 'nowhere yet'
 		// the kite's line hangs below it; the rest are shown in the room round them they're drawn in
 		const h = id === 'kite' ? 30 : k.size.h + k.room.h
 		return {
@@ -77,9 +77,6 @@ export const catalogue: Art[] = [
 			},
 		}
 	}),
-	{ id: 'satellite', name: 'Satellite', group: 'Hazards', note: 'Low orbit', size: { w: 30, h: 11 }, draw: satellite },
-	{ id: 'station', name: 'Space station', group: 'Hazards', note: 'Low orbit', size: { w: 64, h: 30 }, draw: station },
-	{ id: 'debris', name: 'Debris', group: 'Hazards', note: 'Low and high orbit', size: { w: 10, h: 10 }, draw: (ctx, t) => { ctx.translate(0, -4); debris(ctx, t) } },
 	{ id: 'coin', name: 'Coin', group: 'Pickups', size: { w: 8, h: 6 }, draw: coin },
 	{ id: 'fuel', name: 'Fuel can', group: 'Pickups', size: { w: 6, h: 6 }, draw: fuel },
 	{ id: 'crate', name: 'Part crate', group: 'Pickups', note: 'Opens a branch of the tree', size: { w: 9, h: 8 }, draw: crate },

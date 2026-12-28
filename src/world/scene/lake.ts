@@ -1,7 +1,8 @@
 // Where the lake is: its far shore, where the treeline stands and the water begins, at the shore's
-// depth; and the waterline round the spit the pad stands on, a bank below the ground line.
+// depth; and the waterline round the headland the pad stands on, a bank below the ground line. The
+// headland runs out from the far shore towards you, so there's land behind the pad and water either side.
 
-export const SHORE = { depth: 0.7, behind: 26 }  // the far shore: its layer, and pixels above the ground line it sits
+export const SHORE = { depth: 0.7, behind: 24 }  // the far shore: its layer, and pixels above the ground line it sits
 export const BANK = 6.5                            // m from the spit's top down to the water
 export const SPIT = { flat: 56, end: 74 }          // m: the spit is level to here either side, and ends here
 

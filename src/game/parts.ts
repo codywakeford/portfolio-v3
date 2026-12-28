@@ -13,7 +13,8 @@ export type Stats = {
 	mass: number       // kg, dry
 	fuel?: number      // kg of propellant it holds (bodies)
 	diameter?: number  // m (bodies): what drag acts on
-	health?: number    // hits it takes (bodies, shields)
+	health?: number    // hits it takes (bodies); more it takes (plate: the best one on counts)
+	grace?: number     // s more nothing can hit it after something has (plate)
 	thrust?: number    // N (engines)
 	isp?: number       // s (engines): how far a kilo of propellant goes
 	cd?: number        // drag coefficient (noses), or what fins add to it
@@ -53,7 +54,7 @@ export type Group = 'computer' | 'defence' | 'dash'
 
 // what an upgrade level improves, and by how much a level
 export type Step = {
-	stat: 'fuel' | 'thrust' | 'cd' | 'turn' | 'magnet' | 'health' | 'rail' | 'radar' | 'response' | 'steady' | 'reach' | 'can' | 'scoop' | 'coins' | 'cover' | 'fill' | 'discount' | 'deflect' | 'recharge' | 'ammo' | 'dash' | 'quick' | 'vector' | 'ram' | 'flap'
+	stat: 'fuel' | 'thrust' | 'cd' | 'turn' | 'magnet' | 'grace' | 'rail' | 'radar' | 'response' | 'steady' | 'reach' | 'can' | 'scoop' | 'coins' | 'cover' | 'fill' | 'discount' | 'deflect' | 'recharge' | 'ammo' | 'dash' | 'quick' | 'vector' | 'ram' | 'flap'
 	by: number
 }
 
@@ -74,22 +75,22 @@ export const LEVELS = 3
 
 export const PARTS: Part[] = [
 	// bodies: what holds the propellant, and what holds you together
-	{ id: 'barrel', name: 'Wooden barrel', slot: 'body', art: 'barrel', cost: 0, stats: { mass: 14, fuel: 4.5, diameter: 0.6, health: 1 }, step: { stat: 'fuel', by: 0.15 }, note: 'A cider barrel, tarred inside.' },
-	{ id: 'drum', name: 'Oil drum', slot: 'body', art: 'drum', cost: 150, stats: { mass: 22, fuel: 11, diameter: 0.75, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'Steel, sealed, and holds twice as much.' },
+	{ id: 'barrel', name: 'Wooden barrel', slot: 'body', art: 'barrel', cost: 0, stats: { mass: 14, fuel: 7, diameter: 0.6, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'A cider barrel, tarred inside.' },
+	{ id: 'drum', name: 'Oil drum', slot: 'body', art: 'drum', cost: 150, stats: { mass: 22, fuel: 13, diameter: 0.75, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'Steel, sealed, and holds twice as much.' },
 	{ id: 'boiler', name: 'Water tank', slot: 'body', art: 'boiler', cost: 350, stats: { mass: 34, fuel: 28, diameter: 0.9, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'Made to hold pressure. Out of someone\'s loft.' },
-	{ id: 'plating', name: 'Bolted plating', slot: 'extra', art: null, cost: 900, stats: { mass: 20, health: 2 }, step: { stat: 'health', by: 1 }, note: 'Scrap steel bolted round the tank: heavy, and it takes a knock. The way to the Brute.' },
+	{ id: 'plating', name: 'Bolted plating', slot: 'extra', art: null, cost: 900, stats: { mass: 20, health: 2, grace: 0.4 }, step: { stat: 'grace', by: 0.5 }, note: 'Scrap steel bolted round the tank: two more knocks, and it turns like it. The way to the Brute.' },
 	{ id: 'repair', name: 'Repair kit', slot: 'extra', art: null, cost: 400, stats: { mass: 2 }, step: null, note: 'Wrenches in the sky mend a hull point.', planned: true },
-	{ id: 'aluminium', name: 'Aluminium tube', slot: 'body', art: 'aluminium', cost: 700, stats: { mass: 50, fuel: 67, diameter: 1.1, health: 3 }, step: { stat: 'fuel', by: 0.15 }, note: 'Light for its strength: the first real airframe.' },
+	{ id: 'aluminium', name: 'Aluminium tube', slot: 'body', art: 'aluminium', cost: 700, stats: { mass: 50, fuel: 67, diameter: 1.1, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'Light for its strength: the first real airframe.' },
 	// past aluminium, light and fragile (the Needle's) or heavy and tough (the Brute's). A tank here is
 	// slender for its mass, so it cuts the air: what makes bigger rockets go higher, not just more fuel
 	{ id: 'fibreglass', name: 'Fibreglass airframe', slot: 'body', art: 'fibreglass', cost: 1800, stats: { mass: 40, fuel: 100, diameter: 0.7, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'Wound glass and epoxy: light, slim, and it cracks.' },
-	{ id: 'steel', name: 'Welded steel', slot: 'body', art: 'steel', cost: 1500, stats: { mass: 95, fuel: 100, diameter: 0.8, health: 6 }, step: { stat: 'fuel', by: 0.15 }, note: 'Heavy, but takes a beating: the airways hold no fears.' },
-	{ id: 'carbon', name: 'Carbon composite', slot: 'body', art: 'carbon', cost: 8000, stats: { mass: 80, fuel: 240, diameter: 0.8, health: 3 }, step: { stat: 'fuel', by: 0.15 }, note: 'Stiff, light and big: what reaches the edge of space.' },
+	{ id: 'steel', name: 'Welded steel', slot: 'body', art: 'steel', cost: 1500, stats: { mass: 95, fuel: 100, diameter: 0.8, health: 3 }, step: { stat: 'fuel', by: 0.15 }, note: 'Heavy, but takes a beating: the airways hold no fears.' },
+	{ id: 'carbon', name: 'Carbon composite', slot: 'body', art: 'carbon', cost: 8000, stats: { mass: 80, fuel: 240, diameter: 0.8, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'Stiff, light and big: what reaches the edge of space.' },
 	// the second tier's own: each brought by its rocket, its trick in it
 	{ id: 'black-carbon', name: 'Black carbon', slot: 'body', art: 'black-carbon', cost: 9000, stats: { mass: 70, fuel: 200, diameter: 0.7, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'Thin black carbon: light, slim, and no more armour than paint.' },
-	{ id: 'iron-hull', name: 'Iron hull', slot: 'body', art: 'iron-hull', cost: 12_000, stats: { mass: 140, fuel: 130, diameter: 0.9, health: 9 }, step: { stat: 'health', by: 1 }, note: 'Riveted iron plate: nine knocks, and it flies like it.' },
-	{ id: 'stainless', name: 'Stainless steel', slot: 'body', art: 'stainless', cost: 14_000, stats: { mass: 160, fuel: 420, diameter: 0.9, health: 6 }, step: { stat: 'fuel', by: 0.15 }, note: 'Stacked steel rings, tiled down one side for the way back.' },
-	{ id: 'moon-tank', name: 'White and black stage', slot: 'body', art: 'moon-tank', cost: 10_000, stats: { mass: 70, fuel: 210, diameter: 0.8, health: 3 }, step: { stat: 'fuel', by: 0.15 }, note: 'Painted in quarters so the cameras below can see it roll. One in every stage.' },
+	{ id: 'iron-hull', name: 'Iron hull', slot: 'body', art: 'iron-hull', cost: 12_000, stats: { mass: 140, fuel: 130, diameter: 0.9, health: 3 }, step: { stat: 'fuel', by: 0.15 }, note: 'Riveted iron plate: as tough as they come, and it turns like it.' },
+	{ id: 'stainless', name: 'Stainless steel', slot: 'body', art: 'stainless', cost: 14_000, stats: { mass: 160, fuel: 420, diameter: 0.9, health: 3 }, step: { stat: 'fuel', by: 0.15 }, note: 'Stacked steel rings, tiled down one side for the way back.' },
+	{ id: 'moon-tank', name: 'White and black stage', slot: 'body', art: 'moon-tank', cost: 10_000, stats: { mass: 70, fuel: 210, diameter: 0.8, health: 2 }, step: { stat: 'fuel', by: 0.15 }, note: 'Painted in quarters so the cameras below can see it roll. One in every stage.' },
 
 	// engines: thrust gets you off the ground, isp gets you far. A level adds a fifth more push, more
 // than a tank's level adds fuel, so an engine kept up keeps up
@@ -167,15 +168,15 @@ export const PARTS: Part[] = [
 	{ id: 'methane', name: 'Methane and oxygen', slot: 'fuel', art: null, cost: 5000, stats: { mass: 0, exhaust: 'methane', burn: 1.05, reach: 1.45, throttle: true }, step: { stat: 'reach', by: 0.03 }, note: 'Clean and blue: the furthest a chemical rocket goes.' },
 
 	// defence: taking the knocks
-	{ id: 'shield', name: 'Bumper', slot: 'extra', art: null, cost: 200, stats: { mass: 11, health: 1 }, step: { stat: 'health', by: 1 }, note: 'One more knock before it breaks.' },
-	{ id: 'springs', name: 'Spring bumper', slot: 'extra', art: null, cost: 600, stats: { mass: 8, health: 2 }, step: { stat: 'health', by: 1 }, note: 'Sprung, so a knock bounces off.' },
+	{ id: 'shield', name: 'Bumper', slot: 'extra', art: null, cost: 200, stats: { mass: 11, health: 1, grace: 0.4 }, step: { stat: 'grace', by: 0.5 }, note: 'One more knock before it breaks.' },
+	{ id: 'springs', name: 'Spring bumper', slot: 'extra', art: null, cost: 600, stats: { mass: 8, health: 1, grace: 0.8 }, step: { stat: 'grace', by: 0.5 }, note: 'One more knock, and longer to get clear after it.' },
 	// past the springs, one of three ways to live with what's in the sky; only one is fitted at a time
 	{ id: 'deflector', name: 'Front shield', slot: 'extra', art: null, cost: 900, stats: { mass: 6, deflect: 30 }, step: { stat: 'deflect', by: 0.3 }, note: 'A strong shield over the nose: whatever it meets head-on glances off, costing nothing, every time. Nothing from the side. Fly straight at it.', group: 'defence' },
 	{ id: 'turret', name: 'Turret', slot: 'extra', art: null, cost: 2000, stats: { mass: 15, ammo: 24, rate: 5 }, step: { stat: 'ammo', by: 0.5 }, note: 'Hold the mouse button to fire at the pointer: what it hits is knocked clear.', group: 'defence' },
 	{ id: 'bubble', name: 'Shield bubble', slot: 'extra', art: null, cost: 2000, stats: { mass: 10, charges: 1, recharge: 8 }, step: { stat: 'recharge', by: -0.2 }, note: 'A weak shield all round: takes one knock from anywhere, then charges back up.', group: 'defence' },
-	{ id: 'armour', name: 'Armour plate', slot: 'extra', art: null, cost: 700, stats: { mass: 30, health: 2 }, step: { stat: 'health', by: 1 }, note: 'Steel bolted over the tanks: two more knocks, at a price in weight.' },
-	{ id: 'reactive', name: 'Reactive plate', slot: 'extra', art: null, cost: 15_000, stats: { mass: 35, health: 3 }, step: { stat: 'health', by: 1 }, note: 'Plate that bangs outward when it\'s hit: three more knocks.' },
-	{ id: 'tiles', name: 'Heat tiles', slot: 'extra', art: null, cost: 9000, stats: { mass: 20, health: 2 }, step: { stat: 'health', by: 1 }, note: 'Black tiles down the belly: two more knocks, and it comes home in one piece.' },
+	{ id: 'armour', name: 'Armour plate', slot: 'extra', art: null, cost: 700, stats: { mass: 30, health: 2, grace: 0.6 }, step: { stat: 'grace', by: 0.5 }, note: 'Steel bolted over the tanks: two more knocks, at a price in weight.' },
+	{ id: 'reactive', name: 'Reactive plate', slot: 'extra', art: null, cost: 15_000, stats: { mass: 35, health: 3, grace: 0.8 }, step: { stat: 'grace', by: 0.5 }, note: 'Plate that bangs outward when it\'s hit: three more knocks, the most there is.' },
+	{ id: 'tiles', name: 'Heat tiles', slot: 'extra', art: null, cost: 9000, stats: { mass: 20, health: 2, grace: 0.6 }, step: { stat: 'grace', by: 0.5 }, note: 'Black tiles down the belly: two more knocks, and it comes home in one piece.' },
 
 	// manoeuvring: Q and E dash it sideways, rolling
 	{ id: 'vents', name: 'Side vents', slot: 'extra', art: null, cost: 150, stats: { mass: 1, dash: 6, dashes: 1, recharge: 4 }, step: { stat: 'dash', by: 0.25 }, note: 'Holes in the side that puff: Q and E hop it sideways, rolling.', group: 'dash' },
@@ -217,11 +218,11 @@ export function at(p: Part, level: number): Stats {
 	const stats = { ...p.stats }
 	if (!p.step) return stats
 	const base = stats[p.step.stat]
-	if (base !== undefined) stats[p.step.stat] = p.step.stat === 'health' ? base + p.step.by * level : base * (1 + p.step.by * level)
+	if (base !== undefined) stats[p.step.stat] = base * (1 + p.step.by * level)
 	return stats
 }
 
-// what the next level costs: half the part's price a level, and something for the free ones
+// what the next level costs: a third or so of the part's price, more each level, and something for the free ones
 export function upgradeCost(p: Part, level: number) {
-	return Math.round(Math.max(p.cost, 12) * 0.5 * (level + 1))
+	return Math.round(Math.max(p.cost, 12) * 0.3 * (level + 1))
 }

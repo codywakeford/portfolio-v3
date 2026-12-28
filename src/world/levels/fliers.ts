@@ -5,9 +5,8 @@
 import type { Rgb } from '.'
 
 // how a kind moves: glide (a bird's slow bob across), flit (a bat's jinking), rise (straight up,
-// drifting), hang (a kite on its line), hover (a drone waiting, then darting), circle (a glider
-// thermalling), cross (straight over, fast), fall (down and forward, from above)
-export type Motion = 'glide' | 'flit' | 'rise' | 'hang' | 'hover' | 'circle' | 'cross' | 'fall'
+// drifting), hang (a kite on its line), hover (a drone waiting, then darting), cross (straight over, fast), fall (down and forward, from above)
+export type Motion = 'glide' | 'flit' | 'rise' | 'hang' | 'hover' | 'cross' | 'fall'
 
 export type Flier = {
 	name: string              // as the result says it: 'a gull'
@@ -40,7 +39,7 @@ export const FLIERS = {
 	lantern: { name: 'a sky lantern', size: { w: 1.4, h: 1.8 }, speed: [1.5, 3], motion: 'rise', flock: 1, knock: 1, bursts: true, light: [1, 0.7, 0.3], bits: [1, 0.75, 0.35], frames: 2, fps: 4 , room: { w: 4, h: 4 } },
 	hotair: { name: 'a hot-air balloon', size: { w: 14, h: 21 }, speed: [2, 4], motion: 'cross', flock: 1, knock: 10, bursts: false, light: [1, 0.6, 0.25], bits: [1, 0.8, 0.4], frames: 4, fps: 3 , room: { w: 4, h: 4 } },
 	plane: { name: 'a light aircraft', size: { w: 10, h: 3 }, speed: [26, 34], motion: 'cross', flock: 1, knock: 14, bursts: false, light: [1, 0.25, 0.2], bits: [1, 0.8, 0.4], frames: 4, fps: 10 , room: { w: 4, h: 4 } },
-	glider: { name: 'a glider', size: { w: 9, h: 2 }, speed: [20, 26], motion: 'circle', flock: 1, knock: 10, bursts: false, light: [1, 0.95, 0.85], bits: [1, 0.8, 0.4], frames: 2, fps: 1.5 , room: { w: 4, h: 4 } },
+	glider: { name: 'a glider', size: { w: 9, h: 2 }, speed: [20, 26], motion: 'cross', flock: 1, knock: 10, bursts: false, light: [1, 0.95, 0.85], bits: [1, 0.8, 0.4], frames: 2, fps: 1.5 , room: { w: 4, h: 4 } },
 	weather: { name: 'a weather balloon', size: { w: 4.4, h: 9 }, speed: [5, 7], motion: 'rise', flock: 1, knock: 3, bursts: true, light: [0.95, 0.95, 1], bits: [0.95, 0.95, 1], frames: 2, fps: 1 , room: { w: 4, h: 4 } },
 	heli: { name: 'a helicopter', size: { w: 13, h: 4 }, speed: [30, 45], motion: 'cross', flock: 1, knock: 15, bursts: false, light: [1, 0.25, 0.2], bits: [1, 0.8, 0.4], frames: 4, fps: 16 , room: { w: 4, h: 4 } },
 	airliner: { name: 'an airliner', size: { w: 30, h: 6 }, speed: [80, 100], motion: 'cross', flock: 1, knock: 25, bursts: false, light: [1, 1, 1], bits: [1, 0.8, 0.4], frames: 4, fps: 3 , room: { w: 4, h: 4 } },
@@ -52,4 +51,8 @@ export const FLIERS = {
 	meteor: { name: 'a meteor', size: { w: 1.6, h: 1.6 }, speed: [35, 55], motion: 'fall', flock: 1, knock: 18, bursts: true, light: [1, 0.75, 0.35], bits: [1, 0.75, 0.35], frames: 2, fps: 12, room: { w: 22, h: 28 } },
 	stage: { name: 'a falling stage', size: { w: 5, h: 5 }, speed: [15, 25], motion: 'fall', flock: 1, knock: 20, bursts: false, light: [0.95, 0.95, 1], bits: [1, 0.8, 0.4], frames: 8, fps: 3, room: { w: 8, h: 8 } },
 	junk: { name: 'burning junk', size: { w: 2.2, h: 2.2 }, speed: [25, 35], motion: 'fall', flock: 3, knock: 10, bursts: true, light: [1, 0.6, 0.3], bits: [1, 0.7, 0.35], frames: 6, fps: 8, room: { w: 8, h: 8 } },
+	// past the air
+	scrap: { name: 'space junk', size: { w: 4, h: 4 }, speed: [0, 0], motion: 'hang', flock: 1, knock: 8, bursts: true, light: [0.8, 0.86, 1], bits: [0.7, 0.74, 0.82], frames: 8, fps: 3, room: { w: 4, h: 4 } },
+	satellite: { name: 'a satellite', size: { w: 12, h: 3 }, speed: [22, 34], motion: 'cross', flock: 1, knock: 14, bursts: false, light: [1, 0.3, 0.25], bits: [0.5, 0.65, 1], frames: 4, fps: 3, room: { w: 4, h: 4 } },
+	station: { name: 'a space station', size: { w: 30, h: 10 }, speed: [4, 7], motion: 'cross', flock: 1, knock: 20, bursts: false, light: [1, 1, 1], bits: [0.8, 0.85, 1], frames: 4, fps: 2, room: { w: 6, h: 6 } },
 } satisfies Record<string, Flier>

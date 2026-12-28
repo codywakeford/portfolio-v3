@@ -1,26 +1,28 @@
-// What a ship adds up to, in real units: each stage's burn, the boosters', what rides on top, how it
-// meets the air and how it steers. An empty half of a stage counts as nothing, so a ship being put
+// What a ship adds up to: each stage's burn, the boosters', what rides on top, and how it steers. Its
+// pace is its rocket's own, lifted by what its engines, fuel and nose better its frame's by, and never
+// lowered by weight; weight costs it turning, and how long its fuel lasts. An empty half of a stage counts as nothing, so a ship being put
 // together still has figures to compare.
 import type { Feel, Laws } from './tune'
 import { at, part } from './parts'
 import { EXHAUST, type Exhaust } from './exhaust'
-import { full, mass, vacuum } from './flight/stack'
+import { full, mass } from './flight/stack'
+import { rocket } from './rockets'
 import type { Ship } from './ship'
 
 export type Owned = Record<string, number>  // part id → upgrade level
 
 // one thing that burns: a stage, or the pair of boosters
-// engines: how many nozzles it burns through, each with its own flame
-export type Burn = { dry: number, fuel: number, thrust: number, isp: number, throttle: boolean, exhaust: Exhaust, engines: number }
+// engines: how many nozzles it burns through, each with its own flame; burns: s it lasts flat out; pace:
+// drawn m/s it flies at, low down (the boosters': × what they add while they burn)
+export type Burn = { dry: number, fuel: number, thrust: number, isp: number, throttle: boolean, exhaust: Exhaust, engines: number, burns: number, pace: number }
 
 export type Figures = {
 	stages: Burn[]          // the bottom one first; fins count in the first's dry mass
 	boosters: Burn | null   // both of the pair
 	top: number             // kg that rides to the end: the nose and the gadgets
-	cd: number
-	area: number            // m², the frontal area drag acts on
 	turn: number            // °/s
 	health: number
+	grace: number           // s nothing can hit it after something has
 	magnet: number          // m
 	radar: number           // screens ahead things are warned of: 0, no radar, no warning
 	stable: boolean         // finned: fins hold its line in the air, and cost less to fly
@@ -42,18 +44,32 @@ export type Figures = {
 	throttle: boolean       // some stage throttles
 	mass: number            // kg on the pad
 	fuel: number            // kg, every tank
-	thrust: number          // N off the pad: the first stage and the boosters
-	twr: number             // thrust over weight on the pad
-	dv: number              // m/s, ideal
-	legs: number[]          // m/s of it each stage gives (the boosters' in the first)
+	pace: number            // drawn m/s off the pad, once its boosters are gone
+	burn: number            // s, every stage's
+	legs: number[]          // s of it each stage gives
 }
 
-// with no fins a rocket can still be nudged, barely
-const BARE_TURN = 18
+const BARE_TURN = 38        // °/s with no fins: it can be held up, and just about dodge
+const NIMBLE = 30           // °/s any fins turn it before their own
+const GRACE = 1.6           // s nothing can hit it after something has, before its plate's
+const LASTS = { by: 1.9, over: 0.6 }     // a stage's burn: its fuel's push over the weight it lifts, in s, flattened
+const BETTER = { engine: 0.12, nose: 0.15, boosters: 0.25 }  // how much of an improvement on its frame's reaches its pace
+const STAGED = 0.08         // more pace each stage dropped
+const HEFT = { by: 0.2, least: 0.75, most: 1.15 }  // how much of its weight against its frame's reaches its turning
 
-// laws: the world's; feel: the rocket's own, multipliers on what its parts give
-export function figures(ship: Ship, owned: Owned, opts: { laws: Laws, feel: Feel }): Figures {
+// a frame's dry weight, as it comes
+function bare(ship: Ship) {
+	const kg = (id: string | null) => id ? part(id).stats.mass : 0
+	return kg(ship.nose) + kg(ship.fins) + ship.stages.reduce((m, s, i) => m + kg(s.tank) + kg(s.engine) * (ship.stages.length - i), 0)
+}
+
+// rocket: whose frame it's measured against; laws: the world's; feel: the rocket's own, multipliers on
+// what its parts give
+export function figures(ship: Ship, owned: Owned, opts: { rocket: string, laws: Laws, feel: Feel }): Figures {
 	const k = opts.feel
+	const own = rocket(opts.rocket)
+	const frame = own.ship
+	if (!frame) throw new Error(`figures: "${opts.rocket}" is planned, so it has no frame`)
 	const s = (id: string) => at(part(id), owned[id] ?? 0)
 	const nose = s(ship.nose)
 	const fins = ship.fins ? s(ship.fins) : null
@@ -72,27 +88,27 @@ export function figures(ship: Ship, owned: Owned, opts: { laws: Laws, feel: Feel
 		const own: Exhaust = engine?.exhaust ?? 'sugar'
 		const fed = EXHAUST[own].chemical ? fuel : null
 		return {
-			dry: ((tank?.mass ?? 0) + (engine?.mass ?? 0) * engines + (i === 0 ? fins?.mass ?? 0 : 0)) * k.mass,
+			dry: ((tank?.mass ?? 0) + (engine?.mass ?? 0) * engines + (i === 0 ? fins?.mass ?? 0 : 0)),
 			fuel: (tank?.fuel ?? 0) * (1 + sum('fill')),
-			thrust: (engine?.thrust ?? 0) * engines * (fed?.burn ?? 1) * k.thrust,
+			thrust: (engine?.thrust ?? 0) * engines * (fed?.burn ?? 1),
 			isp: (engine?.isp ?? 0) * (fed?.reach ?? 1),
 			throttle: (engine?.throttle ?? false) || (fed?.throttle ?? false),
 			exhaust: fed?.exhaust ?? own,
 			engines: engines,
+			burns: 0,
+			pace: 0,
 		}
 	})
 	const b = ship.boosters ? s(ship.boosters) : null
-	const boosters: Burn | null = b ? { dry: b.mass * 2 * k.mass, fuel: (b.fuel ?? 0) * 2, thrust: (b.thrust ?? 0) * 2 * k.thrust, isp: b.isp ?? 0, throttle: false, exhaust: b.exhaust ?? 'powder', engines: 1 } : null
-	const r = Math.max(0.05, ...tanks.map(t => (t?.diameter ?? 0) / 2))
-	const br = b ? (b.diameter ?? 0.3) / 2 : 0
+	const boosters: Burn | null = b ? { dry: b.mass * 2, fuel: (b.fuel ?? 0) * 2, thrust: (b.thrust ?? 0) * 2, isp: b.isp ?? 0, throttle: false, exhaust: b.exhaust ?? 'powder', engines: 1, burns: 0, pace: 1 } : null
 	const base = {
 		stages: stages,
 		boosters: boosters,
-		top: (nose.mass + gadgets.reduce((m, g) => m + g.mass, 0)) * k.mass,
-		cd: ((nose.cd ?? 1) + (fins?.cd ?? 0)) * k.drag,
-		area: Math.PI * (r * r + 2 * br * br),
-		turn: (fins?.turn ?? BARE_TURN) * k.turn,
-		health: Math.max(1, ...tanks.map(t => t?.health ?? 1)) + gadgets.reduce((h, g) => h + (g.health ?? 0), 0),
+		top: (nose.mass + gadgets.reduce((m, g) => m + g.mass, 0)),
+		turn: (fins ? NIMBLE + (fins.turn ?? 0) : BARE_TURN) * k.turn,
+		// the best plate it has on, not all of them: a ship is one to six knocks from the end
+		health: Math.max(1, ...tanks.map(t => t?.health ?? 1)) + Math.max(0, ...gadgets.map(g => g.health ?? 0)),
+		grace: GRACE + Math.max(0, ...gadgets.map(g => g.grace ?? 0)),
 		magnet: Math.max(0, ...gadgets.map(g => g.magnet ?? 0)),
 		radar: Math.max(0, ...gadgets.map(g => g.radar ?? 0)),
 		stable: fins !== null,
@@ -116,16 +132,32 @@ export function figures(ship: Ship, owned: Owned, opts: { laws: Laws, feel: Feel
 		manual: ship.rig ? part(ship.rig).stats.manual ?? false : false,
 		throttle: stages.some(st => st.throttle),
 	}
+	// how long each stage lasts: what its fuel can push against the weight it's lit under
+	const lasts = (burn: Burn, kg: number) => LASTS.by * (burn.fuel * burn.isp / Math.max(1, kg)) ** LASTS.over * k.burn
+	const drag = (n: { cd?: number }, f: { cd?: number } | null) => (n.cd ?? 1) + (f?.cd ?? 0)
+	const slim = (drag(part(frame.nose).stats, frame.fins ? part(frame.fins).stats : null) / drag(nose, fins)) ** BETTER.nose
+	stages.forEach((st, i) => {
+		if (!st.fuel || !st.isp) return
+		st.burns = lasts(st, mass(base, { stage: i, fuel: st.fuel, boost: 0, strapped: false }))
+		const engine = frame.stages[Math.min(i, frame.stages.length - 1)].engine
+		const was = engine ? part(engine).stats.thrust ?? 0 : 0
+		const push = was > 0 ? Math.max(1, st.thrust / st.engines / was) ** BETTER.engine : 1
+		st.pace = own.pace * k.pace * push * slim * (1 + STAGED * i)
+	})
+	if (boosters && stages[0]) {
+		boosters.burns = Math.max(2, lasts(boosters, boosters.dry + boosters.fuel) * 0.4)
+		boosters.pace = ((stages[0].thrust + boosters.thrust) / Math.max(1, stages[0].thrust)) ** BETTER.boosters
+	}
 	const weight = mass(base, full(base))
-	const thrust = (stages[0]?.thrust ?? 0) + (boosters?.thrust ?? 0)
-	const legs = vacuum(base)
+	const dry = weight - stages.reduce((f, st) => f + st.fuel, 0) - (boosters?.fuel ?? 0)
+	const legs = stages.map(st => st.burns)
 	return {
 		...base,
+		turn: base.turn * Math.min(HEFT.most, Math.max(HEFT.least, (bare(frame) / dry) ** HEFT.by)),
 		mass: weight,
 		fuel: stages.reduce((f, st) => f + st.fuel, 0) + (boosters?.fuel ?? 0),
-		thrust: thrust,
-		twr: thrust / (weight * opts.laws.gravity),
-		dv: legs.reduce((a, l) => a + l, 0),
+		pace: stages[0]?.pace ?? 0,
+		burn: legs.reduce((a, l) => a + l, 0),
 		legs: legs,
 	}
 }

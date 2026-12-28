@@ -25,8 +25,9 @@ export type Look = {
 // the game's look: one object, which the dev pages' dials change in place, so the game shows it too
 export const LOOK: Look = { pixel: 2, levels: 11, dither: 0, outline: 0.5, shade: [...THEME.light.shade], key: [...THEME.light.key], night: [0.012, 0.016, 0.026] }
 
-// the sky's own bands: so many that they read as one smooth gradient, dithered only to hide the steps
-const SKY_LEVELS = 110
+// the sky is cut into bands wide enough to see, each dithered into the next: it's what makes the sunset
+// pixel art, where a smooth gradient would be a photograph behind it
+const BANDS = { levels: 13, dither: 0.55 }
 
 export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: boolean, atlas?: number }) {
 	const ratio = Math.min(window.devicePixelRatio || 1, 2)
@@ -133,8 +134,8 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 		under.push([rect[0], 2 * mirror - rect[1] - rect[3], rect[2], rect[3]], [uv[0], uv[3], uv[2], uv[1]], tint, [1, mirror, 0, 0])
 	}
 
-	function shine(x: number, y: number, r: number, color: Rgb, alpha = 1, flat = 1) {
-		const shape = [flat, 0, 0, 0] as const
+	function shine(x: number, y: number, r: number, color: Rgb, alpha = 1, flat = 1, steps = 0) {
+		const shape = [flat, steps, 0, 0] as const
 		batch.push([x - r, y - r * flat, r * 2, r * 2 * flat], shape, [color[0], color[1], color[2], alpha], [2, x, y, r])
 		// in the water, dimmer, under its light's reflection
 		if (mirror !== null) under.push([x - r, 2 * mirror - y - r * flat, r * 2, r * 2 * flat], shape, [color[0], color[1], color[2], alpha * 0.7], [2, x, 2 * mirror - y, r])
@@ -179,8 +180,8 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 		gl.uniform1f(u('uRatio'), scale)
 		gl.uniform1f(u('uHeight'), height)
 		gl.uniform1f(u('uPixel'), look.pixel)
-		gl.uniform1f(u('uLevels'), SKY_LEVELS)
-		gl.uniform1f(u('uDither'), 1)
+		gl.uniform1f(u('uLevels'), BANDS.levels)
+		gl.uniform1f(u('uDither'), BANDS.dither)
 		gl.uniform3fv(u('uStops'), s.stops.flat())
 		gl.uniform3f(u('uSpace'), ...s.space)
 		gl.uniform1f(u('uHorizon'), s.horizon)

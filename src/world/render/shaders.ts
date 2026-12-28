@@ -10,7 +10,7 @@ void main() {
 }`
 
 // shared: the ordered dither, and light cut into bands spaced by eye (fine in the dark). Dither is for
-// the sky, where it only hides the steps between close colours; a sprite's tones meet crisply
+// the sky, whose bands run into each other; a sprite's tones meet crisply
 const PIXEL = `
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 float bayer(vec2 a) {
@@ -148,7 +148,12 @@ void main() {
 	float y = (a.y + 0.5) * uPixel;
 	float x = (a.x + 0.5) * uPixel;
 	vec3 col = air(x, y <= uWater ? y : 2.0 * uWater - y);
-	outColor = vec4(banded(col, bayer(a)), 1.0);
+	// where it's all but black, behind the pages' writing, the bands are too fine to see: dither there
+	// would only be a grid of dots under the words
+	float v = max(col.r, max(col.g, col.b));
+	float fine = floor(sqrt(v) * 110.0 + bayer(a)) / 110.0;
+	vec3 smoothed = col / max(v, 1e-4) * fine * fine;
+	outColor = vec4(mix(smoothed, banded(col, bayer(a)), smoothstep(0.24, 0.36, sqrt(v))), 1.0);
 }`,
 }
 
@@ -193,7 +198,10 @@ void main() {
 		vec2 d = (floor(vPos / uPixel) + 0.5) * uPixel - vFx.yz;
 		d.y /= vRect.x;
 		float fall = clamp(1.0 - length(d) / vFx.w, 0.0, 1.0);
-		float k = fall * fall * (0.6 + 0.4 * fall * fall) * vTint.a;
+		float k = fall * fall * (0.6 + 0.4 * fall * fall);
+		// light as wide as the sky is cut as the sky is, in dithered bands; a lamp's is smooth
+		if (vRect.y > 0.5) k = floor(k * vRect.y + bayer(floor(vPos / uPixel))) / vRect.y;
+		k *= vTint.a;
 		outColor = vec4(vTint.rgb * k, k * 0.35);
 		return;
 	}

@@ -15,7 +15,7 @@ export const dusk: Theme = {
 		lift: 190,
 		space: [0.003, 0.005, 0.014],
 	},
-	sun: { x: 0.5, below: 62, disc: 38, haze: 0.5, color: [1, 0.72, 0.42], glow: 420, rays: 0.05 },
+	sun: { x: 0.5, below: 62, disc: 38, haze: 0.5, color: [1, 0.72, 0.42], glow: 420, rays: 0.07 },
 	light: { shade: [0.78, 0.72, 1.12], key: [1.1, 1, 0.88], rim: [1, 0.68, 0.46] },
 	fog: [0.8, 0.47, 0.47],
 	water: { tint: [0.74, 0.66, 0.82], deep: [0.075, 0.06, 0.15], glint: [1, 0.8, 0.56] },

@@ -5,11 +5,12 @@ import type { FlierId } from './fliers'
 
 export type Rgb = [number, number, number]
 
-// a band of the way up: what it's called, where it starts, and what flies in it, by weight, and how
-// thickly: things per 100 m of the screen climbed (the sky is drawn squeezed), at the band's foot (it
-// thickens as it goes), and the share of
-// them that come close to the rocket's path (the rest pass anywhere on screen)
-export type Zone = { id: string, name: string, from: number, density: number, aimed: number, fliers: { id: FlierId, weight: number }[] }
+// what flies in a band, by the part it can play in what's thrown at a flight (game/flight/patterns):
+// bricks hold still enough to build with, movers cross, giants are gone round, and some things fall
+export type Cast = { brick: FlierId[], mover: FlierId[], giant: FlierId[], falling: FlierId[] }
+
+// a band of the way up: what it's called, where it starts, and what flies in it
+export type Zone = { id: string, name: string, from: number, cast: Cast }
 
 // the sky at one altitude: how much air is still over you (1 at the ground, 0 in space: the theme's
 // colours fade to space's as it goes), and how many stars get through

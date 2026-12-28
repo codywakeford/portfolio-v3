@@ -26,6 +26,7 @@ const BACK = [
 ] as const
 const SKIRT = 4            // px of each far layer baked under its foot, down to the shore; a rect carries it on
 const WOODS = { depth: SHORE.depth, tall: 40 }
+const HEADLAND = { near: 66, far: 150 }   // m either side of the pad it reaches: at the pad, and at the far shore
 const NEAR = 1.35          // the foreground's depth
 const SWAY = { frames: 16, rate: 5 }   // the grass's frames, and frames a second
 const TREES: { x: number, tall: number, kind: 'pine' | 'bloom' }[] = [
@@ -56,7 +57,32 @@ export function Land(opts: { level: Level, theme: Theme }) {
 	const tree = (bloom: boolean, x: number, s: number): Tree => bloom
 		? { trunk: land.near, leaf: mixed(blossom, land.forest, 0.42), dark: mixed(blossom, land.forest, 0.72), lit: blossom, rim: mixed(blossom, rim, 0.4), from: x < 0 ? 1 : -1, seed: s }
 		: { trunk: land.near, leaf: mixed(land.near, land.grass, 0.6), dark: mixed(land.near, land.forest, 0.3), lit: land.grass, rim: mixed(land.near, rim, 0.42), from: x < 0 ? 1 : -1, seed: s }
+	const field = mixed(land.grass, land.hills, 0.35)
 	const near: Near = { dark: land.near, rim: rim, seed: seed + 90 }
+
+	// the headland behind the pad, from the far shore down to the grass: widest where it leaves the
+	// shore, a row of art pixels at a time, since the two part as the camera climbs. Dark under the trees,
+	// lighter as it nears, with tussocks lying across it
+	const meadow = (p: Picture, cam: Camera, shore: number) => {
+		const px = p.pixel()
+		const deep = cam.ground - shore
+		const rows = Math.ceil(deep / px)
+		for (let i = 0; i <= rows; i++) {
+			const back = 1 - i / rows
+			const y = shore + i * px
+			const half = (HEADLAND.near + (HEADLAND.far - HEADLAND.near) * back ** 1.3) * cam.ppm
+			const left = cam.x(0) - half - noise(i * 0.8, seed + 61) * 26
+			const right = cam.x(0) + half + noise(i * 0.8, seed + 62) * 26
+			const color = mixed(land.forest, field, (1 - back) ** 0.8)
+			p.rect(left, y, right - left, px, color)
+			// the last of the light along its edges, where it meets the water
+			for (const [x, w] of [[left, 8], [right - 14, 14]]) p.rect(x, y, w * (0.5 + noise(i, seed + 63)), px, mixed(color, rim, 0.12))
+			for (let k = 0; k < 7; k++) {
+				const at = left + noise(i * 7.7 + k * 13.1, seed + 64) * (right - left - 40)
+				p.rect(at, y, 6 + noise(i * 3.1 + k * 5.7, seed + 65) * 30, px, k % 3 ? scaled(color, 0.82) : mixed(color, rim, 0.1))
+			}
+		}
+	}
 
 	return {
 		// the far layers, mirrored in the lake, mist at the hills' feet, a flock now and then
@@ -73,7 +99,7 @@ export function Land(opts: { level: Level, theme: Theme }) {
 					fog(ctx, left, right, layer.rise, SKIRT, th.fog, layer.fog[0], layer.fog[1], under[layer.id])
 				})
 				skirt(p, cam.view, foot + SKIRT, shore, under[layer.id])
-				p.glow(cam.view.w * th.sun.x, at.ground - 150, 620, th.sun.color, th.sun.haze * layer.haze, 0.62)
+				p.glow(cam.view.w * th.sun.x, at.ground - 150, 620, th.sun.color, th.sun.haze * layer.haze, 0.62, 9)
 				p.mirror(null)
 				if (layer.id === 'hills') life.mist(p, cam, at.x(0), foot - 8, t)
 			}
@@ -90,10 +116,9 @@ export function Land(opts: { level: Level, theme: Theme }) {
 				p.mirror(shore + 2)
 				tiles(p, `land:woods:${px}`, cam.view, { centre: at.x(0), foot: shore, rise: WOODS.tall * 1.3, below: 4 }, treeline({ color: land.forest, back: mixed(land.forest, land.hills, 0.6), seed: seed + 5, px: px, tall: WOODS.tall }))
 			}
-			if (cam.ground - 40 * m > cam.view.h) {
-				p.mirror(null)
-				return
-			}
+			p.mirror(null)
+			if (cam.ground - 40 * m > cam.view.h) return
+			meadow(p, cam, shore)
 			p.mirror(waterline(cam))
 			for (const [i, tr] of TREES.entries()) {
 				const box = { w: tr.tall * 0.9 * m, h: (tr.tall + 2) * m, x: tr.tall * 0.45 * m, y: (tr.tall + 1) * m, kind: 'land' as const }
@@ -130,7 +155,7 @@ export function Land(opts: { level: Level, theme: Theme }) {
 			if (cam.ground - 40 * cam.ppm > cam.view.h) return
 			life.fireflies(p, cam, t)
 			const at = cam.depth(NEAR)
-			const foot = waterline(at) + 104
+			const foot = waterline(at) + 146
 			if (foot - CORNER.h > cam.view.h) return
 			// on a narrow screen they draw back, so there's a scene left between them
 			const back = Math.max(0, 1100 - cam.view.w) * 0.3

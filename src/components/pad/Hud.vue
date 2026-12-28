@@ -25,12 +25,14 @@ const lit = (share: number) => Math.ceil(share * SEGMENTS - 1e-9)
 const shade = (i: number) => `hsl(${Math.round(4 + (i / (SEGMENTS - 1)) * 116)} 62% 50%)`
 const stages = computed(() => f.value.stages.length)
 
-const pops = ref<{ id: number, n: number }[]>([])
+const pops = ref<{ id: number, n: number, close: boolean }[]>([])
+let misses = 0
 let next = 0
 watch(() => hud.sky, (now, was) => {
 	if (now <= was) return
 	const id = next++
-	pops.value.push({ id: id, n: now - was })
+	pops.value.push({ id: id, n: now - was, close: hud.misses > misses })
+	misses = hud.misses
 	setTimeout(() => { pops.value = pops.value.filter(p => p.id !== id) }, POP)
 })
 </script>
@@ -43,9 +45,9 @@ watch(() => hud.sky, (now, was) => {
 			<p class="speed">{{ format.speed(hud.speed) }}</p>
 		</div>
 
-		<button v-if="flying" class="glass end" type="button" @click.stop="emit('end')">Press <kbd>Esc</kbd> to return</button>
+		<button v-if="flying" class="glass clear end" type="button" @click.stop="emit('end')">Press <kbd>Esc</kbd> to return</button>
 		<div class="corner">
-			<p class="coins">{{ format.coins(coins) }}<span v-for="p in pops" :key="p.id" class="pop">+{{ p.n }}</span></p>
+			<p class="coins">{{ format.coins(coins) }}<span v-for="p in pops" :key="p.id" class="pop"><template v-if="p.close">Close </template>+{{ p.n }}</span></p>
 		</div>
 
 		<div class="gauges">
@@ -87,32 +89,32 @@ watch(() => hud.sky, (now, was) => {
 			</div>
 		</div>
 
-		<div v-if="flying" class="bottom">
+		<div v-if="flying && !game.result.value" class="bottom">
 			<div v-if="f.throttle" class="box throttle">
 				<i :style="{ width: `${hud.throttle * 100}%` }" />
 				<span>{{ Math.round(hud.throttle * 100) }}%</span>
 			</div>
-			<p class="glass keys"><kbd>A</kbd><kbd>D</kbd> steer · <template v-if="f.throttle"><kbd>W</kbd><kbd>S</kbd> throttle</template><template v-else>solids can't throttle</template><template v-if="f.dash"> · <kbd>Q</kbd><kbd>E</kbd> dash</template><template v-if="game.armed.value"> · <kbd>Click</kbd> fire</template> · <kbd>Esc</kbd> return</p>
+			<p class="glass clear keys"><kbd>A</kbd><kbd>D</kbd> steer · <template v-if="f.throttle"><kbd>W</kbd><kbd>S</kbd> throttle</template><template v-else>solids can't throttle</template><template v-if="f.dash"> · <kbd>Q</kbd><kbd>E</kbd> dash</template><template v-if="game.armed.value"> · <kbd>Click</kbd> fire</template> · <kbd>Esc</kbd> return</p>
 		</div>
 	</div>
 </template>
 
 <style scoped>
-.hud { position: fixed; top: 0; bottom: 0; left: 0; right: 0; max-width: var(--shell); margin: 0 auto; pointer-events: none; font-family: var(--pixel); color: #f1ead8; z-index: 4; }
+.hud { position: fixed; top: 0; bottom: 0; left: 0; right: 0; --edge: 52px; pointer-events: none; font-family: var(--pixel); color: #f1ead8; z-index: 4; }
 .box { background: #1b2030; border: 2px solid #c8cfdf; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55), inset 0 0 0 2px #0c0f18; border-radius: 0; }
 p { margin: 0; }
 .height { position: absolute; top: 28px; left: 50%; transform: translateX(-50%); text-align: center; text-shadow: 3px 3px 0 #000; }
 .alt { font: 400 44px/1 var(--pixel); letter-spacing: 0.02em; }
 .zone { margin-top: 8px; font-size: 12px; letter-spacing: 0.14em; color: #c8cfdf; }
 .speed { margin-top: 4px; font-size: 11px; color: #8a93a8; }
-.corner { position: absolute; top: 28px; right: var(--gutter); display: grid; justify-items: end; gap: 10px; }
+.corner { position: absolute; top: 28px; right: var(--edge); display: grid; justify-items: end; gap: 10px; }
 .coins { position: relative; font: 400 30px/1 var(--pixel); color: var(--coin); text-shadow: 3px 3px 0 #000; }
-.pop { position: absolute; right: 0; top: 100%; font-size: 16px; color: var(--coin); animation: pop 0.8s steps(8) forwards; }
+.pop { position: absolute; white-space: nowrap; right: 0; top: 100%; font-size: 16px; color: var(--coin); animation: pop 0.8s steps(8) forwards; }
 @keyframes pop { from { transform: translateY(12px); opacity: 1; } to { transform: translateY(-26px); opacity: 0; } }
-.end { position: absolute; top: 28px; left: var(--gutter); pointer-events: auto; padding: 7px 10px; font: 11px var(--pixel); color: var(--ink-soft); border: 1px solid var(--rule-strong); border-radius: var(--radius); cursor: pointer; }
+.end { position: absolute; top: 28px; left: var(--edge); pointer-events: auto; padding: 7px 10px; font: 11px var(--pixel); color: var(--ink-soft); border: 1px solid var(--rule-strong); border-radius: var(--radius); cursor: pointer; }
 .end:hover { color: var(--ink); border-color: var(--accent); background: var(--accent-lo); }
 kbd { margin: 0 3px; padding: 0 4px; font: 10px var(--pixel); color: var(--ink-soft); border: 1px solid var(--rule-strong); border-radius: 2px; }
-.gauges { position: absolute; left: var(--gutter); bottom: 32px; display: flex; gap: 10px; align-items: flex-end; }
+.gauges { position: absolute; left: var(--edge); bottom: 32px; display: flex; gap: 10px; align-items: flex-end; }
 .gauge { display: grid; justify-items: center; gap: 6px; }
 .column { display: flex; flex-direction: column; gap: 2px; padding: 3px; width: 30px; }
 .column i { height: 10px; background: #2b3144; }

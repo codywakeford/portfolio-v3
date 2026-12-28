@@ -34,8 +34,8 @@ export type Picture = {
 	// a square of art pixels, size across
 	dot(x: number, y: number, size: number, color: Rgb, alpha?: number): void
 	// light added over what's drawn: r px round (x, y), falling away smoothly; `flat` squashes it, for
-	// light lying on the ground
-	glow(x: number, y: number, r: number, color: Rgb, alpha?: number, flat?: number): void
+	// light lying on the ground, and `steps` cuts it into that many dithered bands, as the sky is
+	glow(x: number, y: number, r: number, color: Rgb, alpha?: number, flat?: number, steps?: number): void
 	// a plain rectangle of colour: what a layer's land is under where it's drawn
 	rect(x: number, y: number, w: number, h: number, color: Rgb): void
 }

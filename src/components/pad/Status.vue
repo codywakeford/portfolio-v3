@@ -10,12 +10,13 @@ const props = defineProps<{ game: Game }>()
 // in bun dev only; the build drops it
 const Grant = import.meta.env.DEV ? defineAsyncComponent(() => import('../../dev/Grant.vue')) : null
 const f = computed(() => props.game.hangar.now.value.figures)
+const total = computed(() => format.coins(props.game.state.coins))
 const SEGMENTS = 12
 </script>
 
 <template>
-	<section class="panel glass">
-		<p class="coins"><Glyph of="coins" class="big" />{{ format.coins(game.state.coins) }}</p>
+	<section class="panel glass clear">
+		<p class="coins" :class="{ long: total.length > 9 }"><Glyph of="coins" class="big" />{{ total }}</p>
 		<p class="best"><Glyph of="best" class="small" />Best <b>{{ format.height(game.state.best) }}</b></p>
 
 		<div class="gauge">
@@ -41,6 +42,8 @@ const SEGMENTS = 12
 .panel { width: 272px; padding: 14px 16px; border-radius: var(--radius); font-family: var(--pixel); }
 p { margin: 0; }
 .coins { display: flex; align-items: center; gap: 10px; font: 400 30px/1 var(--pixel); color: var(--coin); text-shadow: 3px 3px 0 #000; }
+/* a total in the millions, small enough to stay in the panel */
+.coins.long { font-size: 22px; text-shadow: 2px 2px 0 #000; }
 .best { display: flex; align-items: center; gap: 6px; margin: 8px 0 14px; font-size: 11px; color: var(--ink-mute); }
 .best b { font-weight: 400; color: var(--ink); }
 .big { width: 24px; height: 27px; filter: drop-shadow(2px 2px 0 #000); }

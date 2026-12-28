@@ -33,6 +33,10 @@ export type Which = 'rocket' | 'pad'
 
 export type HangarState = { coins: number, owned: Owned, rockets: string[], rocket: string, fitted: Fitted }
 
+// pixels a metre by pace: a faster rocket is drawn smaller, so more of the sky ahead of it shows
+const CLOSE: [pace: number, ppm: number][] = [[80, 3.5], [60, 4]]
+const near = (pace: number) => CLOSE.find(([from]) => pace >= from)?.[1] ?? PPM
+
 // the tallest a rocket is drawn on the pad, in pixels: past it the whole world is drawn smaller
 const FIT = 250
 
@@ -50,10 +54,10 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 
 	// a ship as the rocket it's fitted to flies it
 	const assess = (ship: Ship, owned: Owned, id: string) => {
-		const f = figures(ship, owned, { laws: tune.now.laws, feel: tune.feel(id) })
+		const f = figures(ship, owned, { rocket: id, laws: tune.now.laws, feel: tune.feel(id) })
 		const art = build(ship)
 		const lengths = art.stages.map((_, i) => height(remaining(art, i, false)))
-		return { ship: ship, build: art, figures: f, prediction: predict(f, lengths, tune.now.laws), refusal: refusal(ship, f.twr) }
+		return { ship: ship, build: art, figures: f, prediction: predict(f, lengths, tune.now.laws), refusal: refusal(ship) }
 	}
 	const fitted = (owned: Owned, f: Fitted = state.fitted) => trial.value ?? fit(state.rocket, owned, f)
 
@@ -146,7 +150,7 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 		name: name,
 		// pixels a metre on the pad: a tall rocket is drawn smaller, in half-pixel steps so sprites are
 		// baked at only a few scales. From the ship as it stands, so a preview never zooms under the pointer
-		ppm: computed(() => Math.min(PPM, Math.floor(FIT / Math.max(1, height(now.value.build)) * 2) / 2)),
+		ppm: computed(() => Math.min(near(rocket(state.rocket).pace), Math.floor(FIT / Math.max(1, height(now.value.build)) * 2) / 2)),
 		// how the world traces a piece of the pad rocket: the one whose part is under the pointer
 		mark: (socket: string): Mark => {
 			if (ui.pointing) return (socket === 'pad') === (ui.pointing === 'pad') ? 'hover' : null

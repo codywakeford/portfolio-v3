@@ -32,7 +32,6 @@ export function Blast(opts: { seed: number }) {
 
 	return {
 		shake: () => shake,
-		calm: () => balls.length + sparks.length + rings.length + glares.length === 0 || balls.every(b => b.hot === 0 && b.age > 1.5),
 		// the rocket, `tall` m long, its middle at (x, y) moving at v, goes up; what it gives back is its
 		// stages flung apart
 		go(at: { x: number, y: number, angle: number }, v: { x: number, y: number }, tall: number, build: Build): Fling[] {

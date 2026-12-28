@@ -9,7 +9,7 @@ import { GLYPHS, type GlyphId } from './glyphs'
 import type { Figures } from '../../game/figures'
 import type { Prediction } from '../../game/predict'
 
-// The right panel's foot: what the ship adds up to and what it'll do, each stage's share of its Δv
+// The right panel's foot: what the ship adds up to and what it'll do, how long each stage burns
 // as a bar, and the launch button, or why it can't launch. While a rocket of the tree, or a part's
 // upgrade, is hovered, every figure shows what it would become. Its height never changes with what's hovered
 // (a fixed header), so nothing above it moves under the pointer.
@@ -23,11 +23,12 @@ type Pair = { figures: Figures, prediction: Prediction }
 type Row = { label: string, glyph: GlyphId, get: (p: Pair) => number, show: (v: number) => string, better: 'up' | 'down' }
 
 const ROWS: Row[] = [
-	{ label: 'Mass', glyph: 'mass', get: p => p.figures.mass, show: format.mass, better: 'down' },
-	{ label: 'Thrust / weight', glyph: 'thrust', get: p => p.figures.twr, show: format.ratio, better: 'up' },
-	{ label: 'Δv', glyph: 'dv', get: p => p.figures.dv, show: format.speed, better: 'up' },
-	{ label: 'Drag', glyph: 'drag', get: p => p.figures.cd, show: v => `Cd ${v.toFixed(2)}`, better: 'down' },
+	{ label: 'Pace', glyph: 'dv', get: p => p.figures.pace, show: v => v.toFixed(1), better: 'up' },
+	{ label: 'Burn', glyph: 'thrust', get: p => p.figures.burn, show: format.time, better: 'up' },
 	{ label: 'Turning', glyph: 'turn', get: p => p.figures.turn, show: format.turn, better: 'up' },
+	{ label: 'Hull', glyph: 'hull', get: p => p.figures.health, show: v => `${v}`, better: 'up' },
+	{ label: 'Safe after a hit', glyph: 'time', get: p => p.figures.grace, show: format.time, better: 'up' },
+	{ label: 'Mass', glyph: 'mass', get: p => p.figures.mass, show: format.mass, better: 'down' },
 	{ label: 'Launch rail', glyph: 'rail', get: p => p.figures.rail, show: v => v > 0 ? format.height(v) : 'none', better: 'up' },
 ]
 const PREDICT: Row[] = [
@@ -43,7 +44,7 @@ const rows = computed(() => [ROWS, PREDICT].map(group => group.map(row => {
 	return { label: row.label, glyph: row.glyph, colour: GLYPHS[row.glyph].colour, now: row.show(now), next: next === null || change === 0 ? null : row.show(next), good: good }
 })))
 
-// each stage's Δv as a share of the most either ship has, now and as it would be
+// how long each stage burns, as a share of the longest either ship has, now and as it would be
 const legs = computed(() => {
 	const now = hangar.now.value.figures.legs
 	const next = hangar.preview.value?.figures.legs ?? null
@@ -52,7 +53,7 @@ const legs = computed(() => {
 	return Array.from({ length: rows }, (_, i) => ({
 		now: (now[i] ?? 0) / most,
 		next: next ? (next[i] ?? 0) / most : null,
-		dv: next ? next[i] ?? 0 : now[i] ?? 0,
+		lasts: next ? next[i] ?? 0 : now[i] ?? 0,
 	}))
 })
 
@@ -62,6 +63,8 @@ const inspected = computed(() => {
 	if (!look) return null
 	return look.kind === 'rocket' ? rocket(look.id) : part(look.id)
 })
+// nothing under it: the rocket on the pad
+const yours = computed(() => rocket(props.game.state.rocket))
 const refusal = computed(() => hangar.now.value.refusal)
 // a part of yours under the pointer: whether it's on, and what the mouse does to it
 const fitting = computed(() => {
@@ -73,19 +76,22 @@ const fitting = computed(() => {
 </script>
 
 <template>
-	<section class="panel glass" @click.stop>
+	<section class="panel glass clear" @click.stop>
 		<div class="head">
 			<template v-if="inspected">
 				<p class="name">{{ inspected.name }}<i v-if="fitting" class="fitting">{{ fitting }}</i></p>
 				<p class="note">{{ inspected.note }}</p>
 			</template>
-			<p v-else class="label">Your rocket</p>
+			<template v-else>
+				<p class="name">{{ yours.name }}</p>
+				<p class="note">{{ yours.note }}</p>
+			</template>
 		</div>
 
 		<dl v-for="(group, i) in rows" :key="i" class="figures" :class="{ predict: i === 1 }">
 			<template v-for="row in group" :key="row.label">
 				<dt><Glyph :of="row.glyph" class="icon" />{{ row.label }}</dt>
-				<dd :style="{ color: row.colour }">
+				<dd :style="{ '--of': row.colour }">
 					<span :class="{ was: row.next }">{{ row.now }}</span>
 					<b v-if="row.next" :class="row.good ? 'good' : 'bad'">{{ row.next }}</b>
 				</dd>
@@ -99,7 +105,7 @@ const fitting = computed(() => {
 					<i :style="{ width: `${leg.now * 100}%` }" />
 					<i v-if="leg.next !== null" class="next" :class="leg.next >= leg.now ? 'good' : 'bad'" :style="{ width: `${leg.next * 100}%` }" />
 				</div>
-				<span class="dv">{{ format.speed(leg.dv) }}</span>
+				<span class="lasts">{{ format.time(leg.lasts) }}</span>
 			</div>
 		</div>
 
@@ -121,7 +127,7 @@ const fitting = computed(() => {
 .figures.predict { padding-top: 8px; border-top: 1px solid var(--rule); }
 dt { display: flex; align-items: center; gap: 7px; color: var(--ink-mute); white-space: nowrap; }
 .icon { width: 12px; height: 13.5px; filter: drop-shadow(1px 1px 0 #000); }
-dd { margin: 0; text-align: right; color: var(--ink); white-space: nowrap; }
+dd { margin: 0; text-align: right; color: color-mix(in srgb, var(--of) 62%, white); white-space: nowrap; }
 .was { color: var(--ink-mute) !important; text-decoration: line-through; margin-right: 6px; }
 .good { color: #7fd18b; font-weight: 400; }
 .bad { color: #e0806f; font-weight: 400; }
@@ -133,7 +139,7 @@ dd { margin: 0; text-align: right; color: var(--ink); white-space: nowrap; }
 .bar i.next { opacity: 0.55; }
 .bar i.next.good { background: #7fd18b; }
 .bar i.next.bad { background: #e0806f; }
-.dv { font: 10.5px var(--pixel); color: var(--ink-soft); text-align: right; white-space: nowrap; }
+.lasts { font: 10.5px var(--pixel); color: var(--ink-soft); text-align: right; white-space: nowrap; }
 .launch {
 	width: 100%;
 	margin-top: 12px;

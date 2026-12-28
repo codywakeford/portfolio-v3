@@ -1,11 +1,13 @@
-// What's waiting in the sky: coins in shapes (a row, a column, a ring, a diagonal, an arrow) and the
-// odd fuel can, everywhere a rocket might go, up or sideways, for any distance. The sky is cut into
+// What's waiting in the sky: the trails and cans laid with what's in the way (sky.ts), and round them
+// coins in shapes (a row, a column, a ring, a diagonal, an arrow), everywhere a rocket might go, up or
+// sideways, for any distance. The sky is cut into
 // cells, each holding at most one group, kept inside it so groups never touch; a cell is filled from
 // its own hash when the rocket comes near and forgotten when it's far, and what's been caught stays
 // caught. Higher up, fewer cells hold anything.
 import type { Busy } from '../tune'
 import type { Sight } from '../../world/play'
 import { Random } from '../../world/random'
+import type { Laid } from './sky'
 
 export type Pickup = { x: number, y: number, kind: 'coin' | 'fuel', phase: number, key: string }
 
@@ -27,13 +29,21 @@ const SHAPES: [number, number][][] = [
 	[[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]],
 ]
 
-// deck: m the pad stands the rocket up, so heights count from it; busy: how likely coins are, and
-// how many are fuel
+// deck: m the pad stands the rocket up, so heights count from it; busy: how likely coins are
 export function Pickups(opts: { seed: number, deck: number, busy: Busy }) {
 	const cells = new Map<string, Pickup[]>()
 	const caught = new Set<string>()
+	// laid with a pattern: a trail's coins, or a can; and how many have been
+	let laid: Pickup[] = []
+	let trails = 0
 
 	return {
+		// a pattern's trail of coins, and its cans
+		lay(l: Laid) {
+			trails++
+			laid.push(...l.coins.map((c, i): Pickup => ({ ...c, kind: 'coin', phase: i * RIPPLE, key: `trail${trails}:${i}` })))
+			laid.push(...l.cans.map((c, i): Pickup => ({ ...c, kind: 'fuel', phase: 0, key: `can${trails}:${i}` })))
+		},
 		// fill the cells round what the screen shows of the sky, and forget those far behind
 		around(x: number, y: number, sight: Sight) {
 			const side = sight.side + NEAR
@@ -43,18 +53,21 @@ export function Pickups(opts: { seed: number, deck: number, busy: Busy }) {
 					if (!cells.has(key)) cells.set(key, fill(cx, cy, key))
 				}
 			}
+			laid = laid.filter(p => p.y > y - sight.down - FAR && Math.abs(p.x - x) < side + FAR)
 			for (const key of cells.keys()) {
 				const [cx, cy] = key.split(',').map(Number)
 				if (Math.abs((cx + 0.5) * CELL - x) > side + FAR || Math.abs((cy + 0.5) * CELL - y) > sight.up + NEAR + FAR) cells.delete(key)
 			}
 		},
 		live(): Pickup[] {
-			return [...cells.values()].flat()
+			return [...laid, ...cells.values()].flat()
 		},
 		take(p: Pickup) {
 			caught.add(p.key)
+			laid = laid.filter(l => l !== p)
 			const list = cells.get(p.key.slice(0, p.key.lastIndexOf(':')))
-			if (list) list.splice(list.indexOf(p), 1)
+			const at = list?.indexOf(p) ?? -1
+			if (at >= 0) list?.splice(at, 1)
 		},
 	}
 
@@ -63,13 +76,12 @@ export function Pickups(opts: { seed: number, deck: number, busy: Busy }) {
 		const random = Random((Math.imul(cx, 0x9e3779b1) ^ Math.imul(cy, 0x85ebca77) ^ Math.imul(opts.seed * 7 + 3, 0xc2b2ae3d)) >>> 0)
 		const up = (cy + 0.5) * CELL - opts.deck
 		if (up < CLEAR || random.next() > Math.min(0.6, 14 / (26 + up * 0.06)) * opts.busy.coins) return []
-		const fuel = random.next() < opts.busy.fuel
-		const shape = fuel ? [[0, 0] as [number, number]] : SHAPES[Math.floor(random.next() * SHAPES.length)]
+		const shape = SHAPES[Math.floor(random.next() * SHAPES.length)]
 		const r = Math.max(...shape.map(([a, b]) => Math.hypot(a, b))) * STEP + 3
 		const room = CELL / 2 - r - GAP / 2
 		const at = { x: (cx + 0.5) * CELL + random.range(-room, room), y: (cy + 0.5) * CELL + random.range(-room, room) }
 		return shape
-			.map(([a, b], i): Pickup => ({ x: at.x + a * STEP, y: at.y + b * STEP, kind: fuel ? 'fuel' : 'coin', phase: i * RIPPLE, key: `${cell}:${i}` }))
+			.map(([a, b], i): Pickup => ({ x: at.x + a * STEP, y: at.y + b * STEP, kind: 'coin', phase: i * RIPPLE, key: `${cell}:${i}` }))
 			.filter(p => !caught.has(p.key))
 	}
 }

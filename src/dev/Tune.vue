@@ -2,8 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import type { Game } from '../game'
 import { ROCKETS, rocket } from '../game/rockets'
-import { FLOOR, margins } from '../game/balance'
-import { levels, zone } from '../world/levels'
+import { margins } from '../game/balance'
 
 // Dev only: the game's feel and balance turned live, on the pad and in flight (game/tune.ts). The
 // stats and the prediction follow at once; a flight reads the laws and the sky as it goes. What's
@@ -11,7 +10,8 @@ import { levels, zone } from '../world/levels'
 // each, to be written back.
 const props = defineProps<{ game: Game }>()
 const tune = props.game.tune
-const KEY = 'launch.tune'
+// a number later whenever the numbers change what they mean, so an old tuning isn't read as a new one
+const KEY = 'launch.tune.2'
 
 type Row = { label: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void }
 type Section = { id: string, title: string, rows: Row[], reset: () => void }
@@ -25,7 +25,7 @@ const showing = ref('laws')
 // whose feel is turned: the rocket on the pad, unless another is picked
 const picked = ref<string | null>(null)
 const which = computed(() => picked.value ?? props.game.state.rocket)
-// its thrust / weight as bought and with everything, under the live tuning, against the floor (game/balance.ts)
+// its pace and burn as bought and with everything, under the live tuning (game/balance.ts)
 const margin = computed(() => margins(props.game.tune.now, which.value))
 
 const sections = computed((): Section[] => {
@@ -35,16 +35,18 @@ const sections = computed((): Section[] => {
 	return [
 		{
 			id: 'laws', title: 'Laws', reset: () => tune.reset('laws'), rows: [
-				row(laws, 'gravity', 'Gravity m/s²', 1, 25, 0.01),
-				row(laws, 'air', 'Air at sea level kg/m³', 0, 3, 0.005),
-				row(laws, 'thin', 'Air thins every m', 1000, 20000, 100),
+				row(laws, 'lift', 'Works up to pace 1/s', 0.2, 5, 0.05),
+				row(laws.climb, 'more', 'More pace high up ×', 0, 2, 0.01),
+				row(laws.climb, 'over', 'Most of it by m', 500, 20000, 100),
+				row(laws, 'idle', 'Least throttle', 0, 1, 0.01),
+				row(laws, 'follow', 'Path to nose, finned 1/s', 0, 12, 0.1),
+				row(laws, 'slide', 'Path to nose, finless 1/s', 0, 12, 0.1),
+				row(laws, 'glide', 'Path to nose, dry 1/s', 0, 12, 0.1),
+				row(laws, 'gravity', 'Pull on a dry one m/s²', 1, 60, 0.5),
+				row(laws, 'fade', 'Speed lost dry 1/s', 0, 1, 0.01),
 				row(laws, 'lean', 'Finless topple °/s', 0, 60, 0.5),
 				row(laws, 'steady', 'Finned topple °/s', 0, 30, 0.5),
 				row(laws, 'gusts', 'Topple gusts', 0, 3, 0.05),
-				row(laws, 'follow', 'Air turns finned path 1/s', 0, 8, 0.05),
-				row(laws, 'slide', 'Air turns finless path 1/s', 0, 8, 0.05),
-				row(laws.unstable, 'thrust', 'Finless keeps thrust ×', 0.1, 1, 0.01),
-				row(laws.unstable, 'drag', 'Finless drag ×', 1, 4, 0.05),
 				row(laws.dash, 'time', 'Dash takes s', 0.1, 1, 0.01),
 				row(laws.dash, 'safe', 'Dash untouchable s', 0, 1, 0.01),
 				row(laws.dash, 'reach', 'Dash reach ×', 0.2, 4, 0.05),
@@ -52,27 +54,21 @@ const sections = computed((): Section[] => {
 		},
 		{
 			id: 'rocket', title: 'Rocket', reset: () => tune.reset(`rockets.${which.value}`), rows: [
-				row(feel, 'thrust', 'Thrust ×', 0.1, 4, 0.01),
-				row(feel, 'mass', 'Mass ×', 0.1, 4, 0.01),
+				row(feel, 'pace', 'Pace ×', 0.1, 4, 0.01),
+				row(feel, 'burn', 'Burn ×', 0.1, 4, 0.01),
 				row(feel, 'turn', 'Turn rate ×', 0.1, 4, 0.01),
-				row(feel, 'drag', 'Drag ×', 0.1, 4, 0.01),
 				row(feel, 'lean', 'Topple ×', 0, 5, 0.05),
 			],
 		},
 		{
 			id: 'sky', title: 'Sky', reset: () => tune.reset('sky'), rows: [
+				row(sky, 'hard', 'Hardens with height ×', 0, 4, 0.05),
+				row(sky, 'rest', 'Breather ×', 0, 4, 0.05),
+				row(sky, 'gap', 'Way through ×', 0.5, 3, 0.05),
 				row(sky, 'speed', 'Flier speed ×', 0, 4, 0.05),
 				row(sky, 'knock', 'Knock ×', 0, 10, 0.05),
-				row(sky, 'coins', 'Coins ×', 0, 4, 0.05),
-				row(sky, 'fuel', 'Fuel share', 0, 1, 0.01),
-				...levels[0].zones.filter(z => z.density > 0).flatMap(z => {
-					const b = sky.zones[z.id]
-					if (!b) throw new Error(`Tune: no tuning for the band "${z.id}"`)
-					return [
-						row(b, 'density', `${z.name}: per 100 m`, 0, 5, 0.05),
-						row(b, 'aimed', `${z.name}: aimed share`, 0, 0.4, 0.002),
-					]
-				}),
+				row(sky, 'coins', 'Coins off the line ×', 0, 4, 0.05),
+				row(sky, 'cans', 'Fuel cans ×', 0, 4, 0.05),
 			],
 		},
 	]
@@ -82,8 +78,6 @@ const section = computed(() => {
 	if (!s) throw new Error(`Tune: no section "${showing.value}"`)
 	return s
 })
-// the band the flight's in, so its rows can be found
-const band = computed(() => zone(levels[0], props.game.hud.alt).name)
 const changed = computed(() => tune.changes())
 const copied = ref(false)
 
@@ -131,7 +125,6 @@ onMounted(() => {
 					<option v-for="r in ROCKETS.filter(r => r.ship)" :key="r.id" :value="r.id">{{ r.name }}{{ r.id === game.state.rocket ? ' (pad)' : '' }}</option>
 				</select>
 			</label>
-			<p v-if="showing === 'sky'" class="note">Flying through: {{ band }}</p>
 			<div class="rows">
 				<label v-for="r in section.rows" :key="r.label" class="row">
 					<span>{{ r.label }}</span>
@@ -144,7 +137,7 @@ onMounted(() => {
 				<button type="button" @click="tune.reset()">reset all</button>
 				<button type="button" :disabled="!changed.length" @click="copy">{{ copied ? 'copied' : `copy ${changed.length} changes` }}</button>
 			</p>
-			<p v-if="showing === 'rocket'" class="note">{{ rocket(which).name }}, thrust / weight: <b :class="{ under: margin.bought < FLOOR.bought }">{{ margin.bought.toFixed(2) }}</b> as bought, <b :class="{ under: margin.loaded < FLOOR.loaded }">{{ margin.loaded.toFixed(2) }}</b> with everything (the floor: {{ FLOOR.bought }} and {{ FLOOR.loaded }}); {{ game.hangar.now.value.figures.twr.toFixed(2) }} on the pad now</p>
+			<p v-if="showing === 'rocket'" class="note">{{ rocket(which).name }}: pace <b>{{ margin.bought.pace.toFixed(1) }}</b> and <b>{{ margin.bought.burn.toFixed(0) }} s</b> of burn the day it's bought, <b>{{ margin.best.pace.toFixed(1) }}</b> and <b>{{ margin.best.burn.toFixed(0) }} s</b> at its best</p>
 		</div>
 	</div>
 </template>
@@ -166,5 +159,4 @@ nav { display: flex; gap: 4px; margin-bottom: 8px; }
 .actions { display: flex; gap: 4px; flex-wrap: wrap; margin: 10px 0 0; }
 .note { margin: 6px 0; color: var(--ink-mute); }
 .note b { font-weight: 400; color: var(--ink); }
-.note b.under { color: #e0806f; }
 </style>

@@ -25,7 +25,6 @@ export function Effects(opts: { seed: number }) {
 
 	return {
 		shake: () => shake,
-		calm: () => list.length === 0 || list.every(p => p.age > 1.2),
 		ignite() {
 			shake = 3
 		},

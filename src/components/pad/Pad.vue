@@ -13,8 +13,8 @@ const Tune = import.meta.env.DEV ? defineAsyncComponent(() => import('../../dev/
 import type { Input } from '../../game/flight/physics'
 import type { Side } from '../../game/flight/dash'
 
-// The hangar at the foot of the page: on the left what you have; on the right what the rocket adds up
-// to and the launch; and the rocket itself, which opens the research tree in the sky above it when it's clicked:
+// The hangar at the foot of the page: in the screen's left corner what you have; in its right what the rocket adds
+// up to and the launch; and the rocket itself, which opens the research tree in the sky above it when it's clicked:
 // every upgrade and every rocket is bought there. In flight all of that gives way to the
 // game's HUD.
 const props = defineProps<{ depth: number }>()
@@ -90,7 +90,7 @@ const launch = () => {
 	window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })
 	game.launch()
 }
-const back = () => game.back()
+const back = () => game.leave()
 
 // Q and E dash left and right, with jets
 const DASH: Record<string, Side> = { KeyQ: -1, KeyE: 1 }
@@ -134,19 +134,19 @@ const key = (e: KeyboardEvent) => {
 			e.preventDefault()
 			if (!e.repeat) launch()
 		}
-		else if (phase === 'flight') {
+		// nothing left to fly: straight up again; else it's the next stage
+		else if (phase !== 'pad') {
 			e.preventDefault()
-			if (!e.repeat) game.stage()
-		}
-		else if (phase === 'result') {
-			e.preventDefault()
-			if (!e.repeat) back()
+			if (e.repeat) return
+			if (!game.over()) return game.stage()
+			back()
+			launch()
 		}
 		return
 	}
-	if ((e.code === 'Enter' || e.code === 'KeyR') && phase === 'result') {
+	if ((e.code === 'Enter' || e.code === 'KeyR') && phase !== 'pad') {
 		e.preventDefault()
-		back()
+		if (!e.repeat && game.over()) back()
 		return
 	}
 	if (e.key === 'Escape') {
@@ -201,7 +201,7 @@ onBeforeUnmount(() => {
 		/>
 		<Hud v-if="game.flying.value" :game="game" @end="game.land()" />
 		<component :is="Tune" v-if="Tune" :game="game" />
-		<Result :game="game" @back="back" />
+		<Result :game="game" />
 		<div v-if="game.phase.value === 'pad'" class="dock">
 			<div ref="left" class="side">
 				<Status :game="game" @click.stop />
@@ -220,10 +220,8 @@ onBeforeUnmount(() => {
 	position: absolute;
 	left: 0;
 	right: 0;
-	bottom: 64px;
-	max-width: var(--shell);
-	margin: 0 auto;
-	padding: 0 var(--gutter);
+	bottom: 24px;
+	padding: 0 24px;
 	display: flex;
 	justify-content: space-between;
 	align-items: flex-end;

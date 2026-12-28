@@ -38,5 +38,5 @@ onBeforeUnmount(() => world.value?.dispose())
 <style scoped>
 .world { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--night); }
 .canvas { display: block; }
-.perf { position: fixed; left: 12px; bottom: 10px; z-index: 10; }
+.perf { position: fixed; left: 12px; top: 10px; z-index: 10; }
 </style>

@@ -56,6 +56,19 @@ a { color: inherit; }
 	backdrop-filter: var(--glass-blur);
 }
 
+/* The game's glass, over the scene: clearer, with a lit edge, so what's behind still shows; its quiet
+   words are lighter and shadowed to be read over anything */
+.glass.clear {
+	--ink-mute: #cfc8d8;
+	--ink-soft: #e4dfea;
+	--rule: rgba(255, 255, 255, 0.16);
+	background: linear-gradient(rgba(20, 13, 34, 0.3), rgba(12, 9, 26, 0.42));
+	-webkit-backdrop-filter: blur(7px) saturate(135%);
+	backdrop-filter: blur(7px) saturate(135%);
+	box-shadow: inset 0 0 0 1px rgba(255, 226, 205, 0.16), inset 0 1px 0 rgba(255, 236, 220, 0.22), 0 10px 30px rgba(8, 5, 20, 0.22);
+	text-shadow: 0 1px 2px rgba(8, 5, 20, 0.85);
+}
+
 /* A link's hover: a tight pane of glass, the same corners as every box */
 .hit {
 	border: 1px solid transparent;

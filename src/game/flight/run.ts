@@ -1,12 +1,11 @@
 // One flight, from ignition until it ends: the rocket's body stepped at a fixed rate, the pickups in
 // the sky and what it catches, what flies in the way and what hitting it costs (less what its defence
 // spares it, guard.ts), the flames and what they throw up, the wreck (blast.ts), what it sheds falling
-// away, and the camera's shake. Once the last tank's dry and the
-// second's up it ends, but the rocket coasts on under the result. The body flies in real metres; what
+// away, and the camera's shake. The body flies in real metres; what
 // it meets, and where it's drawn, is the squeezed sky (world/squeeze): the run keeps where the rocket
 // is in it, moving as the body does, squeezed by the height it's at.
 import type { Tuning } from '../tune'
-import { altitude, launch, length, step, type Body, type Craft, type End, type Input } from './physics'
+import { altitude, launch, length, pace, step, type Body, type Craft, type End, type Input } from './physics'
 import { Effects } from './effects'
 import { Plume, type Nozzle } from './plume'
 import { Blast } from './blast'
@@ -29,13 +28,15 @@ import type { Figures } from '../figures'
 import type { FlightView, Focus, Sight } from '../../world/play'
 
 const DT = 1 / 120
-const CAN = 0.3     // the share of the burning stage's tank a fuel can holds
-const GRACE = 2.5   // s after a hit when nothing else can hit it
+const CAN = 3.5     // s of the burning stage's burn a fuel can holds
+const STUNG = 0.55  // the share of its speed a hit leaves it
+const MISS = 10     // coins a near miss pays, before the height's
+const RICHER = 1500 // m up, as drawn, that every coin is worth as much again
 const SPIN = 1.2    // rad/s a hit sets it turning, at the hardest knock
 const SPARED = 0.5  // s after a knock its defence took when nothing else can hit it
-const GLANCE = 0.4  // the share of a knock's shove a glance still gives
-const RAM = { pay: 10, slow: 0.12, throw: 2.5 }  // a ram: coins a thing smashed pays, the share of speed it costs, × how hard it's thrown
-export const SKY_COIN = 2
+const GLANCE = { shove: 0.4, slow: 0.25 }  // the share of a knock's shove a glance still gives, and of its speed it costs
+const RAM = { pay: 10, slow: 0.2, throw: 2.5 }  // a ram: coins a thing smashed pays, the share of speed it costs, × how hard it's thrown
+export const SKY_COIN = 5
 
 const STILL: Input = { up: false, down: false, left: false, right: false }
 
@@ -52,11 +53,10 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, thrown
 	const drops = Drops({ seed: opts.seed, landed: (x, water) => effects.splash(x, water) })
 	const pickups = Pickups({ seed: opts.seed, deck: opts.deck, busy: opts.tune.sky })
 	const catcher = Catch({ pickups: pickups, effects: effects, figures: f })
-	const sky = Sky({ level: opts.level, seed: opts.seed, busy: opts.tune.sky })
+	const girth = Math.max(...opts.build.stages.map(s => s.d)) / 2
+	const sky = Sky({ level: opts.level, seed: opts.seed, busy: opts.tune.sky, girth: girth, lay: pickups.lay })
 	const guard = Guard({ figures: f, sky: sky, effects: effects })
 	const dash = Dash({ figures: f, laws: opts.tune.laws })
-	// the widest stage, for what touches it
-	const girth = Math.max(...opts.build.stages.map(s => s.d)) / 2
 	const craft: Craft = { figures: f, lengths: lengths, seed: opts.seed, laws: opts.tune.laws }
 	const frame: Frame = { build: opts.build, figures: f, booster: booster, girth: girth, lengths: lengths }
 	// how far the screen reaches round the rocket, as the last step was told
@@ -64,6 +64,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, thrown
 	let body: Body = launch(craft)
 	let end: End | null = null
 	let taken = 0
+	let misses = 0
 	let carry = 0
 	let hull = f.health
 	let grace = 0
@@ -88,8 +89,8 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, thrown
 		altitude: () => altitude(body, craft),
 		end: () => end,
 		taken: () => taken,
+		misses: () => misses,
 		hull: () => hull,
-		settled: () => end !== null && effects.calm() && blast.calm(),
 		guard: () => guard.state(),
 		jets: () => dash.state(),
 		// Q or E: a dash to that side, if the jets have one and it's still flying
@@ -106,8 +107,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, thrown
 			carry += Math.min(dt, 0.1) * warp()
 			while (carry >= DT) {
 				carry -= DT
-				// a wreck stays where it fell, and a landed ship where it stands; a spent rocket coasts on,
-				// its flight already over
+				// a wreck stays where it fell, and a landed ship where it stands
 				if (end?.kind !== 'crashed' && end?.kind !== 'landed') {
 					const was = body
 					const next = step(body, craft, end ? STILL : input, DT, drop)
@@ -131,7 +131,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, thrown
 				const v = speed()
 				const nozzles = end ? [] : lit()
 				burning = nozzles
-				sky.step(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y, alt: foot().y, burning: nozzles.length > 0 }, sight)
+				sky.step(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y, pace: pace(body, craft), lift: opts.tune.laws.lift }, sight)
 				guard.step(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y }, aim, !end)
 				grace = Math.max(0, grace - DT)
 				if (!end && body.left && grace === 0 && !dash.safe()) dodge()
@@ -234,11 +234,16 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, thrown
 	function collect(dt: number) {
 		const { ax, ay } = axes(body)
 		const got = catcher.step(dt, { foot: foot(), axis: { x: ax, y: ay }, tall: length(body, craft), middle: seen }, sight)
-		taken += got.coins * Math.round(SKY_COIN * f.coins)
+		taken += got.coins * worth(SKY_COIN)
 		for (let i = 0; i < got.cans; i++) refuel()
 	}
 
-	// whatever the rocket's length touches costs a hull point and shoves it off its line; then grace,
+	// what something is worth where the rocket is: more the higher it's got
+	function worth(coins: number) {
+		return Math.max(1, Math.round(coins * f.coins * (1 + seen.y / RICHER)))
+	}
+
+	// whatever the rocket's length touches costs a hull point and most of its speed; then grace,
 	// while it blinks and nothing can hit it. With no hull left it breaks up and falls. Its nose or
 	// defence may spare it: a ram smashes what it meets head-on (paid, a little slowed), a bubble takes
 	// the knock whole, a deflector turns one met head-on into a glancing shove
@@ -248,7 +253,14 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, thrown
 		const tall = length(body, craft)
 		const points = Array.from({ length: Math.ceil(tall) + 1 }, (_, i) => ({ x: a.x + ax * Math.min(i, tall), y: a.y + ay * Math.min(i, tall) }))
 		const hit = sky.touching(points, girth)
-		if (!hit) return
+		if (!hit) {
+			for (const m of sky.missed(points, girth)) {
+				misses++
+				taken += worth(MISS)
+				effects.sparkle((seen.x + m.x) / 2, (seen.y + m.y) / 2)
+			}
+			return
+		}
 		const k = { ...FLIERS[hit.id], knock: FLIERS[hit.id].knock * opts.tune.sky.knock }
 		const middle = seen
 		// a knock is felt as the drawn rocket's: up high a metre drawn is many real ones
@@ -262,7 +274,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, thrown
 		sky.strike(hit, { x: -away.x * thrown, y: -away.y * thrown })
 		if (cost === 'ram') {
 			effects.struck(hit.x, hit.y, k.bits)
-			taken += Math.round(RAM.pay * f.coins)
+			taken += worth(RAM.pay)
 			body = { ...body, vx: body.vx * (1 - RAM.slow), vy: body.vy * (1 - RAM.slow) }
 			grace = SPARED
 			return
@@ -272,15 +284,15 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, thrown
 			return
 		}
 		if (cost === 'glance') {
-			body = { ...body, vx: body.vx + away.x * k.knock * GLANCE / rate, vy: body.vy + away.y * k.knock * GLANCE / rate }
+			body = { ...body, vx: body.vx * (1 - GLANCE.slow) + away.x * k.knock * GLANCE.shove / rate, vy: body.vy * (1 - GLANCE.slow) + away.y * k.knock * GLANCE.shove / rate }
 			grace = SPARED
 			return
 		}
 		// shoved away from it, and set turning: which way depends on which side it came from
 		const side = Math.sign(away.x * ay - away.y * ax) || 1
-		body = { ...body, vx: body.vx + away.x * k.knock / rate, vy: body.vy + away.y * k.knock / rate, spin: body.spin + side * SPIN * Math.min(1, k.knock / 15) }
+		body = { ...body, vx: body.vx * STUNG + away.x * k.knock / rate, vy: body.vy * STUNG + away.y * k.knock / rate, spin: body.spin + side * SPIN * Math.min(1, k.knock / 15) }
 		hull -= 1
-		grace = GRACE
+		grace = f.grace
 		if (hull > 0) return
 		end = { kind: 'crashed', speed: Math.hypot(body.vx, body.vy), by: k.name }
 		const flung = blast.go({ x: seen.x, y: seen.y, angle: body.angle }, speed(), length(body, craft), remaining(opts.build, body.tanks.stage, body.tanks.strapped))
@@ -291,7 +303,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, thrown
 	function refuel() {
 		const stage = current(f, body.tanks)
 		if (!stage) return
-		body = { ...body, tanks: { ...body.tanks, fuel: Math.min(stage.fuel, body.tanks.fuel + stage.fuel * CAN * f.can) }, dry: 0 }
+		body = { ...body, tanks: { ...body.tanks, fuel: Math.min(stage.fuel, body.tanks.fuel + stage.fuel / stage.burns * CAN * f.can) }, dry: 0 }
 	}
 }
 
