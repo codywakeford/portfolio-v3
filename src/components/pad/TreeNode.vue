@@ -11,8 +11,10 @@ import { format } from './format'
 // or a rocket, tall, its lineage named over it (or small, with no name, where there's little room). Under each, what clicking it does: a price, Max, Yours,
 // or Fit for a part of yours that's off the ship, drawn dimmer. Right-clicking a part of yours takes it off or puts it on.
 // seen: full when it's yours or for sale; dim a step past that, or closed; fog further on, a
-// silhouette, so what's deep down a branch is there to be found but not yet known.
-const props = defineProps<{ game: Game, id: string, rocket: boolean, side: boolean, x: number, y: number, seen: 'full' | 'dim' | 'fog', color: string, lit: boolean, small?: boolean }>()
+// star, so what's deep down a branch is there to be found but not yet known. A part at its top and on
+// the rocket has nothing left to ask: it draws in to a small lit one. branch: what kind of upgrade this
+// is the first of.
+const props = defineProps<{ game: Game, id: string, rocket: boolean, side: boolean, x: number, y: number, seen: 'full' | 'dim' | 'fog', color: string, lit: boolean, small?: boolean, branch?: string | null }>()
 const emit = defineEmits<{ enter: [id: string], leave: [], take: [id: string] }>()
 
 const hangar = props.game.hangar
@@ -25,9 +27,8 @@ const SAY: Record<Offer['kind'], (o: Offer) => string> = {
 	buy: o => o.kind === 'buy' ? format.coins(o.cost) : '',
 	locked: () => 'Locked',
 	closed: () => 'Closed',
-	planned: () => 'Coming',
 }
-const say = computed(() => props.seen === 'fog' ? '?' : SAY[offer.value.kind](offer.value))
+const say = computed(() => SAY[offer.value.kind](offer.value))
 const usable = computed(() => {
 	const o = offer.value
 	return o.kind === 'owned' || off.value || ((o.kind === 'buy' || o.kind === 'upgrade') && o.afford)
@@ -52,14 +53,16 @@ function right(e: MouseEvent) {
 <template>
 	<button
 		type="button" class="node"
-		:class="[offer.kind, seen, { rocket: rocket, part: !rocket, side: side, usable: usable, lit: lit, small: small, off: off }]"
+		:class="[offer.kind, seen, { spent: offer.kind === 'max' && offer.on, rocket: rocket, part: !rocket, side: side, usable: usable, lit: lit, small: small, off: off }]"
 		:style="{ left: `${x}px`, top: `${y}px`, '--line': color }"
 		@mouseenter="emit('enter', id)" @mouseleave="emit('leave')" @click.stop="click" @contextmenu="right"
 	>
 		<i v-if="name" class="lineage">{{ name }}</i>
-		<span class="frame"><img :src="rocket ? rocketIcon(id) : icon(id)" alt=""></span>
-		<span v-if="pips" class="pips"><i v-for="l in LEVELS" :key="l" :class="{ on: level >= l }" /></span>
-		<i class="say" :class="{ price: priced && seen !== 'fog' }">{{ say }}</i>
+		<span v-if="seen === 'fog'" class="star" />
+		<span v-else class="frame"><img :src="rocket ? rocketIcon(id) : icon(id)" alt=""></span>
+		<span v-if="pips && seen !== 'fog' && !(offer.kind === 'max' && offer.on)" class="pips"><i v-for="l in LEVELS" :key="l" :class="{ on: level >= l }" /></span>
+		<i v-if="seen === 'full'" class="say" :class="{ price: priced }">{{ say }}</i>
+		<i v-if="branch" class="branch">{{ branch }}</i>
 	</button>
 </template>
 
@@ -75,10 +78,10 @@ function right(e: MouseEvent) {
 	box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
 	transition: border-color 0.12s, background 0.12s, transform 0.12s;
 }
-.rocket .frame { width: 66px; height: 102px; }
-.rocket .frame img { width: 44px; height: 80px; image-rendering: pixelated; }
+.rocket .frame { width: 74px; height: 116px; }
+.rocket .frame img { width: 60px; height: 104px; image-rendering: pixelated; }
 .rocket.small .frame { width: 44px; height: 70px; }
-.rocket.small .frame img { width: 33px; height: 60px; }
+.rocket.small .frame img { width: 30px; height: 52px; }
 .part .frame { width: 62px; height: 62px; }
 .part .frame img { width: 52px; height: 52px; image-rendering: pixelated; }
 .side .frame { border-radius: 50%; }
@@ -92,13 +95,17 @@ function right(e: MouseEvent) {
 .lit .frame { border-color: var(--line); }
 
 /* a step past what's yours, or closed: there, but dim */
-.dim .frame { opacity: 0.7; }
-.dim img { filter: brightness(0) invert(0.45); }
-/* further on: only a shape */
-.fog .frame { opacity: 0.5; border-style: dashed; }
-.fog img { filter: brightness(0) invert(0.12); }
-.fog .pips { opacity: 0.3; }
+.dim .frame { background: rgba(14, 12, 26, 0.72); box-shadow: none; }
+.dim img { filter: saturate(0.45) brightness(0.6); }
 
+/* unknown: a star, its place in the constellation */
+.star { width: 6px; height: 6px; background: #cfd6e6; opacity: 0.55; box-shadow: 0 0 10px 2px color-mix(in srgb, var(--line) 60%, transparent); }
+.rocket .star { width: 10px; height: 10px; opacity: 0.9; transform: rotate(45deg); }
+/* done with: small, and lit */
+.part.spent .frame { width: 42px; height: 42px; box-shadow: 0 0 12px color-mix(in srgb, var(--line) 35%, transparent); }
+.part.spent .frame img { width: 26px; height: 26px; }
+.part.spent .say { display: none; }
+.branch { font-style: normal; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #d8dcea; text-shadow: 1px 1px 0 #000, -1px 0 0 #000, 0 -1px 0 #000; }
 .pips { display: flex; gap: 3px; }
 .pips i { width: 14px; height: 5px; background: rgba(255, 255, 255, 0.14); }
 .pips i.on { background: var(--line); }
@@ -106,7 +113,10 @@ function right(e: MouseEvent) {
 .say.price { color: var(--coin); }
 .node:not(.usable) .say.price { color: color-mix(in srgb, var(--coin) 45%, #555); }
 .flying .say, .owned .say, .max .say { color: var(--line); }
-.dim .say, .fog .say { opacity: 0.6; }
+/* a rocket not yet reached: its shape, in its family's colour */
+.rocket.dim .frame { border-color: color-mix(in srgb, var(--line) 55%, #14101f); }
+.rocket.dim img { filter: brightness(0) invert(0.62); opacity: 0.75; }
+.dim .say { opacity: 0.6; }
 /* yours, but not on the ship: its colour faded, the picture greyed, Fit in its colour */
 .off .frame { border-style: dashed; border-color: color-mix(in srgb, var(--line) 55%, #222); background: rgba(8, 11, 18, 0.92); }
 .off img { filter: saturate(0.2) brightness(0.65); }

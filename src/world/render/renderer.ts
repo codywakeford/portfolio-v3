@@ -195,6 +195,10 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 		gl.uniform1f(u('uGlowY'), s.glow?.y ?? -1e6)
 		gl.uniform1f(u('uGlow'), s.glow?.strength ?? 0)
 		gl.uniform1f(u('uWater'), s.water?.y ?? 1e6)
+		gl.uniform4f(u('uEarth'), s.earth?.x ?? 0, s.earth?.y ?? 0, s.earth?.r ?? 1, s.earth?.k ?? 0)
+		gl.uniform1f(u('uAurora'), s.aurora)
+		gl.uniform2f(u('uView'), view.w, view.h)
+		gl.uniform1f(u('uTime'), time)
 		gl.drawArrays(gl.TRIANGLES, 0, 3)
 	}
 }

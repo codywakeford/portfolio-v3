@@ -1,40 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Game } from '../../game'
-import { part } from '../../game/parts'
+import { LENT, type Game } from '../../game'
 import { rocket } from '../../game/rockets'
 import { format } from './format'
 import Glyph from './Glyph.vue'
-import { GLYPHS, type GlyphId } from './glyphs'
-import type { Figures } from '../../game/figures'
-import type { Prediction } from '../../game/predict'
+import { GLYPHS } from './glyphs'
+import { PREDICT, ROWS } from './rows'
 
 // The right panel's foot: what the ship adds up to and what it'll do, how long each stage burns
 // as a bar, and the launch button, or why it can't launch. While a rocket of the tree, or a part's
-// upgrade, is hovered, every figure shows what it would become. Its height never changes with what's hovered
-// (a fixed header), so nothing above it moves under the pointer.
+// upgrade, is hovered, every figure shows what it would become.
 const props = defineProps<{ game: Game }>()
 const emit = defineEmits<{ launch: [] }>()
 const hangar = props.game.hangar
-const flying = computed(() => props.game.phase.value !== 'pad')
-
-type Pair = { figures: Figures, prediction: Prediction }
-// glyph: its icon, whose colour its value is drawn in
-type Row = { label: string, glyph: GlyphId, get: (p: Pair) => number, show: (v: number) => string, better: 'up' | 'down' }
-
-const ROWS: Row[] = [
-	{ label: 'Pace', glyph: 'dv', get: p => p.figures.pace, show: v => v.toFixed(1), better: 'up' },
-	{ label: 'Burn', glyph: 'thrust', get: p => p.figures.burn, show: format.time, better: 'up' },
-	{ label: 'Turning', glyph: 'turn', get: p => p.figures.turn, show: format.turn, better: 'up' },
-	{ label: 'Hull', glyph: 'hull', get: p => p.figures.health, show: v => `${v}`, better: 'up' },
-	{ label: 'Safe after a hit', glyph: 'time', get: p => p.figures.grace, show: format.time, better: 'up' },
-	{ label: 'Mass', glyph: 'mass', get: p => p.figures.mass, show: format.mass, better: 'down' },
-	{ label: 'Launch rail', glyph: 'rail', get: p => p.figures.rail, show: v => v > 0 ? format.height(v) : 'none', better: 'up' },
-]
-const PREDICT: Row[] = [
-	{ label: 'Height', glyph: 'height', get: p => p.prediction.apogee, show: format.height, better: 'up' },
-	{ label: 'Flight', glyph: 'time', get: p => p.prediction.flight, show: format.time, better: 'up' },
-]
 
 const rows = computed(() => [ROWS, PREDICT].map(group => group.map(row => {
 	const now = row.get(hangar.now.value)
@@ -57,35 +35,17 @@ const legs = computed(() => {
 	}))
 })
 
-// what's under the pointer: a rocket of the tree, or a part of the pad rocket
-const inspected = computed(() => {
-	const look = hangar.ui.inspect
-	if (!look) return null
-	return look.kind === 'rocket' ? rocket(look.id) : part(look.id)
-})
-// nothing under it: the rocket on the pad
-const yours = computed(() => rocket(props.game.state.rocket))
+// the rocket on the pad, whatever's under the pointer: that has its own card, in the tree
+const yours = computed(() => rocket(hangar.flying.value))
+const lent = computed(() => hangar.loan.value !== null)
 const refusal = computed(() => hangar.now.value.refusal)
-// a part of yours under the pointer: whether it's on, and what the mouse does to it
-const fitting = computed(() => {
-	const look = hangar.ui.inspect
-	if (!look || look.kind !== 'part' || !hangar.swappable(look.id)) return null
-	const o = hangar.offer(look.id)
-	return o.kind === 'upgrade' || o.kind === 'max' ? (o.on ? 'Fitted · right-click to take off' : 'Off · click to fit') : null
-})
 </script>
 
 <template>
 	<section class="panel glass clear" @click.stop>
 		<div class="head">
-			<template v-if="inspected">
-				<p class="name">{{ inspected.name }}<i v-if="fitting" class="fitting">{{ fitting }}</i></p>
-				<p class="note">{{ inspected.note }}</p>
-			</template>
-			<template v-else>
-				<p class="name">{{ yours.name }}</p>
-				<p class="note">{{ yours.note }}</p>
-			</template>
+			<p class="name">{{ yours.name }}</p>
+			<p class="note">{{ lent ? 'On loan: an easy sky and a hull that mends itself. Its earnings aren\'t kept.' : yours.note }}</p>
 		</div>
 
 		<dl v-for="(group, i) in rows" :key="i" class="figures" :class="{ predict: i === 1 }">
@@ -113,6 +73,8 @@ const fitting = computed(() => {
 			<template v-if="refusal">{{ refusal.reason }}</template>
 			<template v-else>Launch <kbd>Space</kbd></template>
 		</button>
+		<button v-if="lent" class="lend" type="button" @click="game.handBack()">Hand it back</button>
+		<button v-else-if="!game.state.rockets.includes(LENT)" class="lend" :class="{ fresh: !game.state.borrowed }" type="button" @click="game.borrow()">{{ game.state.borrowed ? 'Borrow the Moonshot' : 'Two minutes? Fly the big one' }}</button>
 	</section>
 </template>
 
@@ -121,7 +83,6 @@ const fitting = computed(() => {
 .label { margin: 0; font: 10.5px var(--pixel); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-mute); }
 .head { height: 64px; overflow: hidden; }
 .name { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 4px; font: 13px var(--pixel); color: var(--ink); white-space: nowrap; }
-.fitting { font: 9.5px var(--pixel); font-style: normal; color: var(--accent); align-self: center; overflow: hidden; text-overflow: ellipsis; }
 .note { margin: 0; font: 12px var(--sans); line-height: 1.45; color: var(--ink-soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .figures { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; margin: 10px 0 0; font: 11px var(--pixel); }
 .figures.predict { padding-top: 8px; border-top: 1px solid var(--rule); }
@@ -152,6 +113,10 @@ dd { margin: 0; text-align: right; color: color-mix(in srgb, var(--of) 62%, whit
 	border-radius: var(--radius);
 	cursor: pointer;
 }
+/* the other way in, for someone who won't stay for the tree: under the launch, never over it */
+.lend { width: 100%; margin-top: 8px; padding: 7px 0; font: 10.5px var(--pixel); color: var(--ink-soft); background: none; border: 1px solid var(--rule); border-radius: var(--radius); cursor: pointer; white-space: nowrap; }
+.lend:hover { color: var(--ink); border-color: var(--coin); }
+.lend.fresh { color: var(--coin); border-color: color-mix(in srgb, var(--coin) 55%, transparent); }
 .launch:hover:not(:disabled) { background: rgba(106, 169, 255, 0.28); }
 .launch:disabled { color: var(--ink-mute); background: none; border-color: var(--rule); cursor: not-allowed; }
 .launch.refused { height: 39px; font: 11px var(--pixel); letter-spacing: 0; text-transform: none; color: #e8a04a; border-color: rgba(232, 160, 74, 0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }

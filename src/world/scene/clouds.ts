@@ -4,32 +4,39 @@
 // top. Each is baked once; where it is follows its layer's depth.
 import { Random, noise } from '../random'
 import { horizon } from './lake'
+import { squeeze } from '../squeeze'
+import type { Level } from '../levels'
 import type { Camera } from '../camera'
 import type { Picture, Rgb } from '../picture'
 import type { Theme } from '../themes'
 
-type Cloud = { x: number, alt: number, w: number, h: number, thin: boolean, seed: number }
+type Cloud = { x: number, alt: number, w: number, h: number, thin: boolean, dark?: boolean, seed: number }
 // where the light comes from, as a share of a puff's radius: its side, and up (negative) or down
 type Light = { dx: number, dy: number }
 
 const STREAKS = { count: 9, depth: 0.08, alpha: 0.7 }
+const TOP = 4200      // drawn m the last cloud's at
 const BEHIND = 0.85   // the sky's clouds behind the rocket
 const AHEAD = 1.3     // and in front of it
 const UP_SKY = 0.85   // clouds up the sky are further from the light than the streaks: dimmer
 
-export function Clouds(opts: { seed: number, theme: Theme }) {
-	const random = Random(opts.seed + 400)
+export function Clouds(opts: { level: Level, theme: Theme }) {
+	const random = Random(opts.level.seed + 400)
+	const storm = opts.level.zones.findIndex(z => z.weather === 'storm')
+	const deck = storm < 0 ? { from: 0, to: 0 } : { from: squeeze.view(opts.level.zones[storm].from), to: squeeze.view(opts.level.zones[storm + 1].from) }
 	const c = opts.theme.clouds
-	const light: Light = { dx: 0, dy: 0.45 }
 	// streaks over the horizon: x in px from the middle, `alt` px over the horizon
 	const streaks: Cloud[] = Array.from({ length: STREAKS.count }, (_, i) => ({
 		x: random.range(-1.2, 1.2), alt: random.range(60, 320), w: random.range(240, 620), h: random.range(10, 22), thin: false, seed: i,
 	}))
-	// up the sky: further apart the higher they are, in metres
+	// up the sky, in the squeezed sky's metres: a scatter low down, thick and dark through the storm's
+	// deck, thin again over it, and none past the air
 	const sky: Cloud[] = []
-	for (let alt = 140; alt < 9000; alt += 90 + alt * 0.25) {
-		const ahead = random.next() < 0.35
-		sky.push({ x: random.range(-140, 140), alt: alt + random.range(-30, 30), w: random.range(140, 320), h: random.range(40, 90), thin: ahead, seed: 100 + sky.length })
+	for (let alt = 130; alt < TOP;) {
+		const storm = alt > deck.from && alt < deck.to
+		const ahead = random.next() < (storm ? 0.3 : 0.25)
+		sky.push({ x: random.range(-150, 150), alt: alt, w: random.range(150, 340) * (storm ? 1.35 : 1), h: random.range(44, 92) * (storm ? 1.3 : 1), thin: ahead, dark: storm, seed: 100 + sky.length })
+		alt += storm ? random.range(28, 52) : random.range(70, 130) + alt * 0.05
 	}
 	// up the sky they're further from the glow: their shade lifted toward their middle so they don't
 	// read as holes in the sky, and all a little dimmer
@@ -37,13 +44,16 @@ export function Clouds(opts: { seed: number, theme: Theme }) {
 
 	return {
 		// the streaks over the far horizon, lit from under by the afterglow, mirrored in the lake
-		banks(p: Picture, cam: Camera) {
+		// air: 1 at the ground to 0 in space, where there's nothing to hold them up
+		banks(p: Picture, cam: Camera, air: number) {
+			const shown = STREAKS.alpha * Math.min(1, Math.max(0, (air - 0.42) / 0.3))
+			if (shown <= 0) return
 			const at = cam.depth(STREAKS.depth)
 			const foot = horizon(at)
 			for (const s of streaks) {
 				const y = foot - s.alt
 				if (y > cam.view.h + 20 || y < -40) continue
-				p.sprite(`streak:${s.seed}`, { w: s.w + 8, h: s.h * 2 + 8, x: s.w / 2 + 4, y: s.h + 4, kind: 'soft' }, ctx => streak(ctx, s, c.mid, c.lit, mixed(c.lit, [1, 0.95, 0.85], 0.35)), at.centre + s.x * cam.view.w * 0.5, y, STREAKS.alpha)
+				p.sprite(`streak:${s.seed}`, { w: s.w + 8, h: s.h * 2 + 8, x: s.w / 2 + 4, y: s.h + 4, kind: 'soft' }, ctx => streak(ctx, s, c.mid, c.lit, mixed(c.lit, [1, 0.95, 0.85], 0.35)), at.centre + s.x * cam.view.w * 0.5, y, shown)
 			}
 		},
 		// the clouds up the sky behind the rocket, or (ahead) in front of it. Only a flight meets them: over
@@ -52,11 +62,13 @@ export function Clouds(opts: { seed: number, theme: Theme }) {
 			if (shown <= 0) return
 			const at = cam.depth(ahead ? AHEAD : BEHIND)
 			const [shade, mid, lit] = dim(UP_SKY)
+			const grey = (c: Rgb, k: number): Rgb => [c[0] * k * 0.8, c[1] * k * 0.92, c[2] * k * 1.12]
+			const px = p.pixel()
 			for (const cloud of sky) {
 				if (cloud.thin !== ahead) continue
 				const y = at.y(cloud.alt)
 				if (y < -cloud.h || y - cloud.h > cam.view.h) continue
-				p.sprite(`cloud:${cloud.seed}:${cloud.thin}`, { w: cloud.w + 8, h: cloud.h * 2 + 8, x: cloud.w / 2 + 4, y: cloud.h * 1.6 + 4, kind: 'soft' }, ctx => puffs(ctx, cloud, shade, mid, lit, light), at.x(cloud.x), y, shown)
+				p.sprite(`cloud:${cloud.seed}:${cloud.thin}`, { w: cloud.w + 8, h: cloud.h * 2 + 8, x: cloud.w / 2 + 4, y: cloud.h * 1.6 + 4, kind: 'soft' }, ctx => heap(ctx, cloud, px, cloud.dark ? [grey(shade, 0.6), grey(shade, 0.95), grey(mid, 0.62), grey(lit, 0.62)] : [shade, mixed(shade, mid, 0.6), mid, lit]), at.x(cloud.x), y, shown)
 			}
 		},
 	}
@@ -88,19 +100,49 @@ function streak(ctx: CanvasRenderingContext2D, s: Cloud, body: Rgb, lit: Rgb, co
 	}
 }
 
-// a cloud from overlapping puffs along a flat-ish base, lit from where the light is; thin ones are
-// drawn faint, so the sky shows through
-function puffs(ctx: CanvasRenderingContext2D, c: Cloud, shade: Rgb, mid: Rgb, lit: Rgb, light: Light) {
+// a cloud, an art pixel at a time: a heap of balls with small ones crowding its edge, each pixel lit by
+// the way the ball in front of it faces, in four tones that dither where they meet; its edge ragged and
+// its foot flat. Lit from under, as everything is at dusk. Thin ones are faint, so the sky shows through
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+function heap(ctx: CanvasRenderingContext2D, c: Cloud, px: number, tones: Rgb[]) {
 	const random = Random(c.seed * 13 + 7)
-	if (c.thin) ctx.globalAlpha = 0.55
-	const n = Math.max(4, Math.round(c.w / 36))
-	const list = Array.from({ length: n }, (_, i) => {
+	const n = Math.max(4, Math.round(c.w / 34))
+	const balls = Array.from({ length: n }, (_, i) => {
 		const f = (i + 0.5) / n
-		// tallest in the middle
-		const r = (c.h * 0.3 + c.h * 0.4 * Math.sin(Math.PI * f)) * random.range(0.75, 1.1)
-		return { x: (f - 0.5) * (c.w - r * 1.4) + random.range(-6, 6), y: -r * random.range(0.7, 0.95), r: r }
+		const r = (c.h * 0.26 + c.h * 0.4 * Math.sin(Math.PI * f)) * random.range(0.72, 1.12)
+		return { x: (f - 0.5) * (c.w - r * 1.5) + random.range(-6, 6), y: -r * random.range(0.62, 0.9), r: r }
 	})
-	puffed(ctx, list, shade, mid, lit, light)
+	for (const b of [...balls]) for (let k = 0; k < 4; k++) {
+		const a = -Math.PI * random.range(0.02, 0.98)
+		const r = b.r * random.range(0.24, 0.44)
+		balls.push({ x: b.x + Math.cos(a) * (b.r - r * 0.35), y: b.y + Math.sin(a) * (b.r - r * 0.35), r: r })
+	}
+	const css4 = tones.map(css)
+	if (c.thin) ctx.globalAlpha = 0.5
+	for (let y = -c.h * 1.6; y < 0; y += px) {
+		for (let x = -c.w / 2; x < c.w / 2; x += px) {
+			const wobble = (noise(x / 9 + y / 7, c.seed) - 0.5) * 5
+			let front = -1
+			let nx = 0
+			let ny = 0
+			for (const b of balls) {
+				const dx = x - b.x
+				const dy = y - b.y + wobble
+				const z = b.r * b.r - dx * dx - dy * dy
+				if (z <= 0) continue
+				const up = Math.sqrt(z)
+				if (up <= front) continue
+				front = up
+				nx = dx / b.r
+				ny = dy / b.r
+			}
+			if (front < 0) continue
+			const tone = 0.42 + ny * 0.42 + nx * 0.14 + (1 + y / (c.h * 1.4)) * 0.16
+			const bayer = BAYER[(Math.abs(Math.round(y / px)) % 4) * 4 + Math.abs(Math.round(x / px)) % 4] / 16 - 0.5
+			ctx.fillStyle = css4[Math.min(3, Math.max(0, Math.floor(tone * 4 + bayer * 0.7)))]
+			ctx.fillRect(x, y, px, px)
+		}
+	}
 }
 
 // puffs drawn in three layers: every body, then every lit side, then every highlight, each clipped to

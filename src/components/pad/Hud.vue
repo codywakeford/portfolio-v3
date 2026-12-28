@@ -3,6 +3,9 @@ import { computed, ref, watch } from 'vue'
 import type { Game } from '../../game'
 import { format } from './format'
 import Glyph from './Glyph.vue'
+import Climb from './Climb.vue'
+import Calls from './Calls.vue'
+import { levels } from '../../world/levels'
 
 // The game's HUD while a rocket flies: the height and the band at the top, coins in gold at the top
 // right with each catch popping into them, the way out under them; at the bottom left the fuel (and
@@ -13,6 +16,10 @@ const props = defineProps<{ game: Game }>()
 const emit = defineEmits<{ end: [] }>()
 
 const SEGMENTS = 14
+const moon = levels[0].destination.alt
+// on the Moon there's nothing left to fly: the view's left alone
+const arrived = computed(() => hud.alt >= moon)
+const FAR = 200_000  // m: past here a speed says nothing, and how far's left does
 const POP = 800  // ms a "+2" takes to rise into the counter
 
 const f = computed(() => props.game.hangar.now.value.figures)
@@ -25,37 +32,45 @@ const lit = (share: number) => Math.ceil(share * SEGMENTS - 1e-9)
 const shade = (i: number) => `hsl(${Math.round(4 + (i / (SEGMENTS - 1)) * 116)} 62% 50%)`
 const stages = computed(() => f.value.stages.length)
 
-const pops = ref<{ id: number, n: number, close: boolean }[]>([])
-let misses = 0
+const pops = ref<{ id: number, n: number }[]>([])
 let next = 0
 watch(() => hud.sky, (now, was) => {
 	if (now <= was) return
 	const id = next++
-	pops.value.push({ id: id, n: now - was, close: hud.misses > misses })
-	misses = hud.misses
+	pops.value.push({ id: id, n: now - was })
 	setTimeout(() => { pops.value = pops.value.filter(p => p.id !== id) }, POP)
 })
 </script>
 
 <template>
 	<div class="hud">
-		<div class="height">
+		<div v-if="!arrived" class="height">
 			<p class="alt">{{ format.height(hud.alt) }}</p>
 			<p class="zone">{{ hud.zone }}</p>
-			<p class="speed">{{ format.speed(hud.speed) }}</p>
+			<p class="speed">{{ hud.alt > FAR ? `${format.height(moon - hud.alt)} to the Moon` : format.speed(hud.speed) }}</p>
+			<div v-if="hud.chain > 0" class="chain"><b>×{{ hud.chain }}</b><span><i :style="{ width: `${hud.left * 100}%` }" /></span></div>
 		</div>
 
 		<button v-if="flying" class="glass clear end" type="button" @click.stop="emit('end')">Press <kbd>Esc</kbd> to return</button>
-		<div class="corner">
-			<p class="coins">{{ format.coins(coins) }}<span v-for="p in pops" :key="p.id" class="pop"><template v-if="p.close">Close </template>+{{ p.n }}</span></p>
+		<div v-if="!arrived" class="corner">
+			<p class="coins">{{ format.coins(coins) }}<span v-for="p in pops" :key="p.id" class="pop">+{{ p.n }}</span></p>
 		</div>
 
-		<div class="gauges">
+		<Climb v-if="flying && !arrived" :game="game" />
+		<Calls v-if="!arrived" :game="game" />
+		<div v-if="hud.home && flying" class="home">
+			<p class="way" :class="{ over: hud.home.over }"><b v-if="!hud.home.over && hud.home.off < 0">◄</b>{{ hud.home.over ? 'Over the pad' : `Pad ${format.height(Math.abs(hud.home.off))}` }}<b v-if="!hud.home.over && hud.home.off > 0">►</b></p>
+			<p v-if="hud.home.light" class="burn"><kbd>W</kbd> Light the engine</p>
+			<p v-else class="fall" :class="{ soft: hud.home.fall <= hud.home.soft }">Falling {{ format.speed(hud.home.fall) }} · touch down under {{ format.speed(hud.home.soft) }}</p>
+		</div>
+		<p v-if="hud.clean && flying" class="drop"><kbd>Space</kbd> Drop it now</p>
+
+		<div v-if="!arrived" class="gauges">
 			<div class="gauge">
 				<p v-if="stages > 1" class="tag">S{{ hud.stage + 1 }}</p>
-				<p v-if="hud.waiting" class="tag next"><kbd>Space</kbd> next stage</p>
-				<div class="box column" :class="{ dry: hud.dry > 0 }">
+				<div class="box column" :class="{ dry: hud.dry > 0, clean: hud.clean }">
 					<i v-for="n in SEGMENTS" :key="n" :style="{ background: SEGMENTS - n < lit(hud.fuel) ? shade(SEGMENTS - n) : undefined }" />
+					<b v-if="hud.window > 0" class="window" :style="{ height: `${hud.window * 100}%` }" />
 				</div>
 				<Glyph of="fuel" class="icon" />
 			</div>
@@ -89,12 +104,12 @@ watch(() => hud.sky, (now, was) => {
 			</div>
 		</div>
 
-		<div v-if="flying && !game.result.value" class="bottom">
+		<div v-if="flying && !arrived && !game.result.value" class="bottom">
 			<div v-if="f.throttle" class="box throttle">
 				<i :style="{ width: `${hud.throttle * 100}%` }" />
 				<span>{{ Math.round(hud.throttle * 100) }}%</span>
 			</div>
-			<p class="glass clear keys"><kbd>A</kbd><kbd>D</kbd> steer · <template v-if="f.throttle"><kbd>W</kbd><kbd>S</kbd> throttle</template><template v-else>solids can't throttle</template><template v-if="f.dash"> · <kbd>Q</kbd><kbd>E</kbd> dash</template><template v-if="game.armed.value"> · <kbd>Click</kbd> fire</template> · <kbd>Esc</kbd> return</p>
+			<p class="glass clear keys"><kbd>A</kbd><kbd>D</kbd> steer · <template v-if="f.throttle"><kbd>W</kbd><kbd>S</kbd> throttle</template><template v-else>solids can't throttle</template><template v-if="stages > 1"> · <kbd>Space</kbd> drop a stage as it runs low</template><template v-if="f.dash"> · <kbd>Q</kbd><kbd>E</kbd> dash</template><template v-if="game.armed.value"> · <kbd>Click</kbd> fire</template> · <kbd>M</kbd> sound {{ game.sound.on.value ? 'off' : 'on' }} · <kbd>Esc</kbd> return</p>
 		</div>
 	</div>
 </template>
@@ -105,8 +120,8 @@ watch(() => hud.sky, (now, was) => {
 p { margin: 0; }
 .height { position: absolute; top: 28px; left: 50%; transform: translateX(-50%); text-align: center; text-shadow: 3px 3px 0 #000; }
 .alt { font: 400 44px/1 var(--pixel); letter-spacing: 0.02em; }
-.zone { margin-top: 8px; font-size: 12px; letter-spacing: 0.14em; color: #c8cfdf; }
-.speed { margin-top: 4px; font-size: 11px; color: #8a93a8; }
+.zone { margin-top: 8px; text-shadow: 1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000, 2px 2px 0 #000; font-size: 12px; letter-spacing: 0.14em; color: #c8cfdf; }
+.speed { margin-top: 4px; text-shadow: 1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000, 2px 2px 0 #000; font-size: 11px; color: #c8cfdf; }
 .corner { position: absolute; top: 28px; right: var(--edge); display: grid; justify-items: end; gap: 10px; }
 .coins { position: relative; font: 400 30px/1 var(--pixel); color: var(--coin); text-shadow: 3px 3px 0 #000; }
 .pop { position: absolute; white-space: nowrap; right: 0; top: 100%; font-size: 16px; color: var(--coin); animation: pop 0.8s steps(8) forwards; }
@@ -120,6 +135,23 @@ kbd { margin: 0 3px; padding: 0 4px; font: 10px var(--pixel); color: var(--ink-s
 .column i { height: 10px; background: #2b3144; }
 .column.thin { width: 18px; }
 .column i.warm { background: #e8a04a; }
+.column { position: relative; }
+.window { position: absolute; left: -6px; right: -6px; bottom: 0; border: 2px solid #ffd27a; border-bottom: 0; }
+.column.clean .window { background: rgba(255, 210, 122, 0.45); animation: blink 0.2s steps(2) infinite; }
+.drop { position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%); font: 400 22px var(--pixel); color: #ffd27a; text-shadow: 3px 3px 0 #000; animation: blink 0.24s steps(2) infinite; }
+.home { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; text-shadow: 2px 2px 0 #000; white-space: nowrap; }
+.way { font-size: 20px; }
+.way b { margin: 0 10px; font-weight: 400; color: #ff9a62; }
+.way.over, .fall.soft { color: #7fe08a; }
+.fall { font-size: 11px; text-shadow: 1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000, 2px 2px 0 #000; color: #c8cfdf; }
+.burn { font-size: 16px; color: #ffd27a; animation: burn 0.5s steps(2) infinite; }
+.burn kbd { font-size: 16px; color: #ffd27a; border-color: #ffd27a; }
+@keyframes burn { 50% { opacity: 0.45; } }
+.drop kbd { font-size: 16px; padding: 2px 8px; color: #ffd27a; border-color: #ffd27a; }
+.chain { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+.chain b { font: 400 20px/1 var(--pixel); color: #fff2c4; }
+.chain span { width: 90px; height: 6px; background: #1b2030; border: 1px solid #c8cfdf; }
+.chain i { display: block; height: 100%; background: #ffd27a; }
 .column.dry { animation: blink 0.25s steps(2) infinite; }
 .pips { width: 26px; }
 .pips i { height: 14px; background: #4fbf6a; box-shadow: inset 0 -3px 0 #2f8a48; }
@@ -134,7 +166,6 @@ kbd { margin: 0 3px; padding: 0 4px; font: 10px var(--pixel); color: var(--ink-s
 .shots.empty { color: #e0806f; }
 .icon { width: 26px; height: 29px; filter: drop-shadow(2px 2px 0 #000); }
 .tag { font-size: 11px; color: #c8cfdf; text-shadow: 2px 2px 0 #000; }
-.tag.next { color: #ffd27a; white-space: nowrap; animation: blink 0.9s steps(1) infinite; }
 .bottom { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); display: grid; justify-items: center; gap: 10px; }
 .throttle { position: relative; width: 320px; height: 26px; padding: 3px; }
 .throttle i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #e8a04a 0 10px, #c27a2a 10px 12px); }

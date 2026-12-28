@@ -14,13 +14,13 @@ export type Prediction = {
 }
 
 // lengths: of what's flying with each stage still on, so the foot rises as stages drop
-export function predict(f: Figures, lengths: number[], laws: Laws): Prediction {
+// top: m, where the way up ends: the level's destination
+export function predict(f: Figures, lengths: number[], laws: Laws, top: number): Prediction {
 	const craft: Craft = { figures: { ...f, lean: 0 }, lengths: lengths, seed: 0, laws: laws }
 	let body = launch(craft)
 	while (body.t < LONG) {
-		// one staged by hand is staged the moment it's dry
-		body = step(body, craft, STILL, DT, body.tanks.fuel <= 0).body
-		if (body.left && body.vy <= 0) break
+		body = step(body, craft, STILL, DT, false).body
+		if ((body.left && body.vy <= 0) || body.apogee >= top) break
 	}
-	return { apogee: body.apogee, flight: body.t }
+	return { apogee: Math.min(top, body.apogee), flight: body.t }
 }

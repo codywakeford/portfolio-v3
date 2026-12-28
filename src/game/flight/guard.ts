@@ -26,7 +26,8 @@ export type Aim = { at: { x: number, y: number } | null, firing: boolean }
 // hull point
 export type Cost = 'ram' | 'bubble' | 'glance' | 'hull'
 
-export function Guard(opts: { figures: Figures, sky: Sky, effects: ReturnType<typeof Effects> }) {
+// shot: told of each thing the turret hits, and where
+export function Guard(opts: { figures: Figures, sky: Sky, effects: ReturnType<typeof Effects>, shot: (x: number, y: number) => void }) {
 	const f = opts.figures
 	let charges = f.bubble?.charges ?? 0
 	let charging = 0
@@ -58,17 +59,19 @@ export function Guard(opts: { figures: Figures, sky: Sky, effects: ReturnType<ty
 				const v = Math.hypot(s.vx, s.vy) || 1
 				opts.sky.strike(hit, { x: s.vx / v * SHOT_PUSH, y: s.vy / v * SHOT_PUSH })
 				opts.effects.struck(s.x, s.y, FLIERS[hit.id].bits)
+				opts.shot(s.x, s.y)
 				s.age = LIFE
 			}
 			shots = shots.filter(s => s.age < LIFE)
 		},
 		// what a knock costs. axis: the way the nose points; toward: the way to what hit it, from the
-		// rocket's middle. A ram smashes what it meets within its angle of the nose, before the bubble
+		// rocket's middle. big: m across or tall, what hit it. A ram smashes what's no
+		// bigger than it can and meets it within its angle of the nose, before the bubble
 		// spends a charge on it; else the bubble takes it if it's up; else a deflector glances off what's
 		// met within its angle; else the hull pays
-		knock(axis: { x: number, y: number }, toward: { x: number, y: number }): Cost {
+		knock(axis: { x: number, y: number }, toward: { x: number, y: number }, big: number): Cost {
 			const meets = Math.acos(Math.max(-1, Math.min(1, axis.x * toward.x + axis.y * toward.y)))
-			if (f.ram > 0 && meets <= f.ram) return 'ram'
+			if (f.ram > 0 && meets <= f.ram && big <= f.crush) return 'ram'
 			if (f.bubble && charges > 0) {
 				charges--
 				charging = 0

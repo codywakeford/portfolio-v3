@@ -16,6 +16,9 @@ export type SkyLook = {
 	air: number                                     // 1 at the ground, 0 in space
 	sun: { x: number, y: number, color: Rgb, glow: number, rays: number, disc: number }
 	glow: { y: number, strength: number } | null    // the airglow line, when it's on screen
+	// the world left behind, seen from outside its air: a ball of radius r, fading in with k
+	earth: { x: number, y: number, r: number, k: number } | null
+	aurora: number                                  // how strong it hangs, 0 to 1
 	// a lake from this y down, mirroring the sky, the sun's light on it under the sun
 	water: { y: number, tint: Rgb, deep: Rgb, glint: Rgb, stir: Stir } | null
 }

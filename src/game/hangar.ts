@@ -11,6 +11,7 @@ import { isRocket, rocket } from './rockets'
 import { closer, done, home, needs } from './tree'
 import { aboard, brought, choice, fit, type Fitted } from './fit'
 import { height, remaining } from '../world/art'
+import { levels } from '../world/levels'
 import { PPM } from '../world/camera'
 import type { Mark } from '../world/play'
 import type { Tune } from './tune'
@@ -24,18 +25,19 @@ export type Offer =
 	| { kind: 'buy', cost: number, afford: boolean }
 	| { kind: 'locked', needs: string }                      // what's under it isn't yours, or isn't at the top yet
 	| { kind: 'closed', by: string }                         // another rocket was chosen under it
-	| { kind: 'planned' }                                    // a rocket not built yet
 
 export type Inspect = { kind: 'rocket', id: string } | { kind: 'part', id: string }
 
 // the two trees: the rocket's research, opened by clicking it, and the pad's, by clicking the pad
 export type Which = 'rocket' | 'pad'
 
-export type HangarState = { coins: number, owned: Owned, rockets: string[], rocket: string, fitted: Fitted }
+export type HangarState = { coins: number, owned: Owned, rockets: string[], rocket: string, fitted: Fitted, goals: string[] }
 
 // pixels a metre by pace: a faster rocket is drawn smaller, so more of the sky ahead of it shows
 const CLOSE: [pace: number, ppm: number][] = [[80, 3.5], [60, 4]]
 const near = (pace: number) => CLOSE.find(([from]) => pace >= from)?.[1] ?? PPM
+
+const TOP = levels[0].destination.alt
 
 // the tallest a rocket is drawn on the pad, in pixels: past it the whole world is drawn smaller
 const FIT = 250
@@ -52,16 +54,21 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 	// dev only: a ship put on the pad as it is, until a rocket is chosen
 	const trial = ref<Ship | null>(null)
 
+	// a rocket lent for a flight, with everything on it: whose it is, and the parts it has
+	const loan = ref<{ id: string, owned: Owned } | null>(null)
+
 	// a ship as the rocket it's fitted to flies it
 	const assess = (ship: Ship, owned: Owned, id: string) => {
 		const f = figures(ship, owned, { rocket: id, laws: tune.now.laws, feel: tune.feel(id) })
 		const art = build(ship)
 		const lengths = art.stages.map((_, i) => height(remaining(art, i, false)))
-		return { ship: ship, build: art, figures: f, prediction: predict(f, lengths, tune.now.laws), refusal: refusal(ship) }
+		return { ship: ship, build: art, figures: f, prediction: predict(f, lengths, tune.now.laws, TOP), refusal: refusal(ship) }
 	}
 	const fitted = (owned: Owned, f: Fitted = state.fitted) => trial.value ?? fit(state.rocket, owned, f)
 
-	const now = computed(() => assess(fitted(state.owned), state.owned, state.rocket))
+	const now = computed(() => loan.value
+		? assess(fit(loan.value.id, loan.value.owned), loan.value.owned, loan.value.id)
+		: assess(fitted(state.owned), state.owned, state.rocket))
 	// what's being looked at instead: a rocket as it would fly, or the pad rocket with a part bought or
 	// a level up
 	const preview = computed(() => {
@@ -69,8 +76,7 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 		if (!look) return null
 		const o = offer(look.id)
 		if (look.kind === 'rocket') {
-			const frame = rocket(look.id).ship
-			if (!frame || o.kind === 'flying') return null
+			if (o.kind === 'flying') return null
 			const owned = { ...Object.fromEntries(brought(look.id).map(id => [id, 0])), ...state.owned }
 			return assess(fit(look.id, owned), owned, look.id)
 		}
@@ -93,9 +99,8 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 			if (state.rockets.includes(id)) return { kind: 'owned' }
 		}
 		// closed first: a branch given up says so, whatever else is true of it
-		const taken = closer(id, state.rockets)
+		const taken = closer(id, state.rockets, state.goals)
 		if (taken) return { kind: 'closed', by: taken.name }
-		if (isRocket(id) ? !rocket(id).ship : part(id).planned) return { kind: 'planned' }
 		const level = state.owned[id]
 		if (!isRocket(id) && level !== undefined) {
 			const p = part(id)
@@ -144,18 +149,21 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 	return {
 		ui: ui,
 		trial: trial,
+		loan: loan,
+		// the rocket on the pad: the player's, or the one lent
+		flying: computed(() => loan.value?.id ?? state.rocket),
 		now: now,
 		preview: preview,
 		offer: offer,
 		name: name,
 		// pixels a metre on the pad: a tall rocket is drawn smaller, in half-pixel steps so sprites are
 		// baked at only a few scales. From the ship as it stands, so a preview never zooms under the pointer
-		ppm: computed(() => Math.min(near(rocket(state.rocket).pace), Math.floor(FIT / Math.max(1, height(now.value.build)) * 2) / 2)),
+		ppm: computed(() => Math.min(near(rocket(loan.value?.id ?? state.rocket).pace), Math.floor(FIT / Math.max(1, height(now.value.build)) * 2) / 2)),
 		// how the world traces a piece of the pad rocket: the one whose part is under the pointer
 		mark: (socket: string): Mark => {
 			if (ui.pointing) return (socket === 'pad') === (ui.pointing === 'pad') ? 'hover' : null
 			const look = ui.inspect
-			return look?.kind === 'part' && sockets(now.value.ship, look.id).includes(socket) ? 'hover' : null
+			return look?.kind === 'part' && (socket === `gear.${look.id}` || sockets(now.value.ship, look.id).includes(socket.replace('skirt', 'tank'))) ? 'hover' : null
 		},
 		toggle(which: Which) {
 			ui.open = ui.open === which ? null : which

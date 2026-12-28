@@ -21,6 +21,8 @@ export function cylinder(ctx: CanvasRenderingContext2D, x: number, y: number, w:
 	ctx.fillRect(x - w / 2, y - h, w, h)
 }
 
+export const shade = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k]
+
 // a band round a body: a stripe shaded the same way
 export function band(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, c: Rgb) {
 	cylinder(ctx, x, y, w, h, c)

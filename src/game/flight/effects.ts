@@ -65,6 +65,40 @@ export function Effects(opts: { seed: number }) {
 				add({ x: x, y: y, vx: Math.cos(a) * 18, vy: Math.sin(a) * 18, life: 0.25, size: 1, from: [1, 0.95, 0.7], to: [1, 0.5, 0.2], alpha: 1, drag: 4, fall: 0 })
 			}
 		},
+		// a jolt from something near, not a hit
+		jolt(k: number) {
+			shake = Math.max(shake, k)
+		},
+		// ice shaken off a cold rocket as it lights: flakes off its whole height, falling past it
+		frost(x: number, foot: number, tall: number, wide: number) {
+			for (let i = 0; i < 90; i++) {
+				const side = random.next() < 0.5 ? -1 : 1
+				add({ x: x + side * wide * random.range(0.7, 1.1), y: foot + random.range(tall * 0.15, tall * 0.85), vx: side * random.range(0.5, 5), vy: random.range(-2, 2), life: random.range(0.8, 2.2), size: random.next() < 0.35 ? 2 : 1, from: [0.95, 0.98, 1], to: [0.7, 0.8, 0.95], alpha: 0.95, drag: 0.5, fall: 16 })
+			}
+		},
+		// stages parting: a flat flash of gas between them
+		part(x: number, y: number, k: number) {
+			shake = Math.max(shake, 4)
+			for (let i = 0; i < 46; i++) {
+				const side = i % 2 ? 1 : -1
+				add({ x: x, y: y + random.range(-1, 1), vx: side * random.range(8, 30) * Math.min(1.6, 0.7 + k * 0.2), vy: random.range(-5, 5), life: random.range(0.25, 0.7), size: random.next() < 0.4 ? 2 : 1, from: [1, 0.96, 0.85], to: [0.7, 0.72, 0.8], alpha: 0.9, drag: 3, fall: 0 })
+			}
+		},
+		// a ring thrown out from something done right
+		ring(x: number, y: number) {
+			for (let i = 0; i < 56; i++) {
+				const a = i / 56 * Math.PI * 2
+				add({ x: x, y: y, vx: Math.cos(a) * 46, vy: Math.sin(a) * 46, life: 0.5, size: 2, from: [1, 0.95, 0.7], to: [1, 0.6, 0.25], alpha: 0.95, drag: 2.4, fall: 0 })
+			}
+		},
+		// a glow drawn into the rocket: something topped up or mended
+		pulse(x: number, y: number, color: Rgb) {
+			for (let i = 0; i < 28; i++) {
+				const a = random.range(0, Math.PI * 2)
+				const v = random.range(10, 22)
+				add({ x: x + Math.cos(a) * v * 0.45, y: y + Math.sin(a) * v * 0.45, vx: -Math.cos(a) * v, vy: -Math.sin(a) * v + 8, life: random.range(0.3, 0.55), size: 2, from: color, to: [1, 1, 1], alpha: 0.95, drag: 0.6, fall: 0 })
+			}
+		},
 		sparkle(x: number, y: number) {
 			for (let i = 0; i < 10; i++) {
 				const a = random.range(0, Math.PI * 2)

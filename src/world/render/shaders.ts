@@ -115,7 +115,71 @@ uniform float uRays;      // how strong the rays fanning up from it are
 uniform float uGlowY;     // the airglow line's y, CSS pixels
 uniform float uGlow;      // the airglow's strength, 0 when it's off screen
 uniform float uWater;     // the lake's far edge, CSS pixels; below it the sky's upside down, for the mirror
+uniform vec4 uEarth;      // the world left behind: its middle and radius, CSS pixels, and how much of it shows, 0 to 1
+uniform float uAurora;    // how strong the aurora hangs, 0 to 1
+uniform vec2 uView;       // the screen, CSS pixels
+uniform float uTime;
 out vec4 outColor;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float smoothNoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+float layered(vec2 p) { return smoothNoise(p) * 0.55 + smoothNoise(p * 2.1 + 7.0) * 0.3 + smoothNoise(p * 4.3 + 19.0) * 0.15; }
+
+// the Earth from outside its air: sea, land and streaks of cloud on a ball, lit from up and to the
+// right, going to night down its far side, under a thin blue skin of air that glows past its edge
+vec3 earth(vec3 c, vec2 p) {
+	vec2 d = (p - uEarth.xy) / uEarth.z;
+	float r = length(d);
+	// the air's depth is much the same on screen however big the ball: a few pixels on a small one
+	float skin = clamp(26.0 / uEarth.z, 0.006, 0.16);
+	vec3 light = normalize(vec3(0.5, -0.72, 0.45));
+	float facing = dot(normalize(vec3(d, 0.12)), light);
+	if (r > 1.0) {
+		float halo = exp(-(r - 1.0) / skin) * smoothstep(-0.5, 0.5, facing);
+		return c + vec3(0.25, 0.5, 1.0) * halo * 0.75 * uEarth.w;
+	}
+	vec3 n = vec3(d, sqrt(max(0.0, 1.0 - r * r)));
+	float lit = smoothstep(-0.18, 0.75, dot(n, light));
+	// the map: the same however big it's drawn, finer when it's close
+	float grain = clamp(uEarth.z / 260.0, 1.0, 9.0);
+	vec2 at = n.xy * 2.2 / (0.55 + n.z * 0.45) + vec2(uTime * 0.004, 3.0);
+	float ground = layered(at * 1.3);
+	float cloud = layered(at * vec2(1.6, 3.4) * sqrt(grain) + vec2(uTime * 0.01, 40.0));
+	vec3 body = mix(vec3(0.03, 0.12, 0.3), vec3(0.06, 0.24, 0.42), ground);
+	body = mix(body, vec3(0.2, 0.27, 0.17), smoothstep(0.54, 0.6, ground));
+	body = mix(body, vec3(0.85, 0.9, 0.97), smoothstep(0.52, 0.72, cloud) * 0.85);
+	vec3 col = body * (0.04 + lit * 1.05);
+	// the towns on the night side
+	float towns = step(0.93, hash(floor(at * 34.0))) * smoothstep(0.54, 0.6, ground) * (1.0 - smoothstep(0.0, 0.25, lit));
+	col += vec3(1.0, 0.7, 0.35) * towns * 0.7;
+	float rim = smoothstep(1.0 - skin * 5.0, 1.0, r);
+	col = mix(col, vec3(0.42, 0.68, 1.0) * (0.12 + lit), rim * 0.75);
+	return mix(c, col, uEarth.w);
+}
+
+// curtains of light, folding slowly: green at the foot, going to violet up their rays
+vec3 aurora(vec2 p) {
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 3; i++) {
+		float k = float(i);
+		float x = p.x / 260.0 + k * 5.3;
+		float fold = layered(vec2(x * 0.55 + uTime * 0.02, k * 9.0 + uTime * 0.03));
+		float foot = uView.y * (0.36 + k * 0.13) + (fold - 0.5) * 300.0;
+		float up = foot - p.y;
+		if (up < -14.0) continue;
+		float rays = 0.45 + 0.55 * smoothNoise(vec2(x * 9.0 + fold * 14.0, uTime * 0.35 + k * 3.0));
+		float gap = smoothstep(0.32, 0.62, layered(vec2(x * 0.8 - uTime * 0.03, k * 4.0 + 2.0)));
+		float tall = 90.0 + 170.0 * rays;
+		float glow = (up < 0.0 ? 1.0 + up / 14.0 : exp(-up / tall)) * rays * gap;
+		sum += mix(vec3(0.16, 0.95, 0.5), vec3(0.55, 0.3, 0.95), smoothstep(0.0, 1.5, up / tall)) * glow;
+	}
+	return sum * 0.34 * uAurora;
+}
 
 const vec3 AIRGLOW = vec3(0.3, 0.95, 0.5);
 
@@ -140,6 +204,8 @@ vec3 air(float x, float y) {
 	// thinning air keeps its colour longest down by the horizon: from high up, a band along the limb
 	float keep = clamp(uAir + (1.0 - t) * (1.0 - t) * 0.6 * (1.0 - uAir) * step(0.02, uAir), 0.0, 1.0);
 	c = mix(uSpace, c, keep);
+	if (uAurora > 0.0) c += aurora(vec2(x, y));
+	if (uEarth.w > 0.0) c = earth(c, vec2(x, y));
 	return mix(c, AIRGLOW, uGlow * max(0.0, 1.0 - abs(y - uGlowY) / 40.0));
 }
 

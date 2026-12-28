@@ -17,7 +17,7 @@ function known(id: string): Record<string, number> {
 	const rockets = new Set<string>()
 	for (let r: string | null = id; r; r = home(r)?.id ?? null) rockets.add(r)
 	const mine = (p: string) => TREE.some(n => n.id === p) && rockets.has(home(p)?.id ?? '')
-	return Object.fromEntries(PARTS.filter(p => !p.planned && (p.slot === 'pad' || p.slot === 'site' || mine(p.id))).map(p => [p.id, LEVELS]))
+	return Object.fromEntries(PARTS.filter(p => (p.slot === 'pad' || p.slot === 'site' || mine(p.id))).map(p => [p.id, LEVELS]))
 }
 
 // a rocket's pace and burn the day it's bought, and with all of its own research, under some tuning (the
@@ -37,7 +37,7 @@ export function margins(tuning: Tuning, id: string): { bought: Margin, best: Mar
 export function balance() {
 	const tuning = defaults()
 	const broken: string[] = []
-	for (const r of ROCKETS.filter(r => r.ship)) {
+	for (const r of ROCKETS) {
 		const from = home(r.id)
 		if (!from) continue
 		const now = margins(tuning, r.id).bought

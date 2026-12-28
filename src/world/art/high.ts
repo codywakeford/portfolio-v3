@@ -114,20 +114,16 @@ export const HIGH = {
 		light(ctx, 0, 18.4, 0.4, RED, flash(f))
 	},
 	meteor(ctx, f) {
-		// falling down and forward, its trail back up the way it came
-		const g = ctx.createLinearGradient(0, 0, -9, -12)
-		g.addColorStop(0, rgb(C.core, 1.2))
-		g.addColorStop(0.2, rgb(C.meteor, 1, 0.85))
-		g.addColorStop(1, rgb(C.meteor, 0.5, 0))
-		ctx.fillStyle = g
-		ctx.beginPath()
-		ctx.moveTo(1, 0)
-		ctx.lineTo(-8.6, -13)
-		ctx.lineTo(-10.4, -11.4)
-		ctx.lineTo(-0.8, 1)
-		ctx.fill()
-		light(ctx, 0, 0, 2 + (f % 2) * 0.3, C.core, 1.3)
-		ball(ctx, 0, 0, 0.6, [0.45, 0.35, 0.3])
+		// falling down and forward, its trail back up the way it came: a tongue of fire narrowing to nothing,
+		// hot down its middle, with a few bits shed along it
+		const flick = f % 2 ? 1 : 0.86
+		const tongue = (wide: number, long: number, c: Rgb, k: number) => flat(ctx, [[wide * 0.8, -wide * 0.6], [-0.62 * long, -0.78 * long], [-wide * 0.8, wide * 0.6], [wide * 0.3, wide * 0.7]], c, k)
+		tongue(1.25, 13 * flick, [0.92, 0.36, 0.14], 1)
+		tongue(0.9, 9.5 * flick, C.meteor, 1)
+		tongue(0.55, 5.5, C.core, 1.1)
+		for (const [x, y] of [[-6.4, -6.2], [-8.4, -11.6], [-4.4, -7.4]]) line(ctx, [[x, y + f * 0.7], [x - 0.3, y - 0.3 + f * 0.7]], C.meteor, 0.4)
+		light(ctx, 0, 0, 2.4 + (f % 2) * 0.4, C.core, 1.2)
+		ball(ctx, 0.1, 0.1, 0.95, [0.62, 0.44, 0.34])
 	},
 	stage(ctx, f) {
 		// someone's spent stage, tumbling end over end
@@ -146,5 +142,29 @@ export const HIGH = {
 		solid(ctx, [[-1.2, -0.3], [-0.5, -1.2], [0.9, -1], [1.3, 0.2], [0.3, 1.1], [-1, 0.8]], C.steel)
 		ctx.restore()
 		light(ctx, 0.3, 0.3, 0.9, C.core, 0.9)
+	},
+	// a lump of the solar system, lit from one side, turning
+	rock(ctx, f) {
+		ctx.rotate(f / 8 * Math.PI * 2)
+		solid(ctx, [[-2, -0.5], [-1.1, -1.8], [0.6, -1.9], [1.9, -0.7], [1.6, 1.1], [0.1, 1.9], [-1.6, 1.2]], [0.66, 0.61, 0.54])
+		flat(ctx, [[-0.7, -0.7], [0.3, -0.9], [0.5, -0.1], [-0.4, 0.1]], [0.34, 0.31, 0.28])
+		flat(ctx, [[0.4, 0.7], [1, 0.5], [0.9, 1.1]], [0.34, 0.31, 0.28])
+	},
+	boulder(ctx, f) {
+		ctx.rotate(Math.sin(f / 8 * Math.PI * 2) * 0.12)
+		solid(ctx, [[-10, -1], [-7.4, -6], [-2, -8], [4, -6.8], [8.6, -4], [10, 1.4], [6.4, 6], [0, 7.8], [-6.6, 6], [-9.4, 3]], [0.6, 0.55, 0.49])
+		for (const [x, y, r] of [[-3.4, -2.6, 2.2], [3.6, 1.8, 2.8], [-4.6, 3.4, 1.3], [4.4, -3.8, 1.2]]) {
+			ball(ctx, x, y, r, [0.4, 0.36, 0.33])
+			line(ctx, [[x - r * 0.7, y + r * 0.7], [x, y + r], [x + r * 0.7, y + r * 0.7]], [0.82, 0.77, 0.68], 0.4)
+		}
+	},
+	// long out of touch: a dish, a boom, a gold box
+	probe(ctx, f) {
+		line(ctx, [[-4.4, 0.8], [4.2, -0.6]], [0.7, 0.72, 0.78], 0.35)
+		solid(ctx, [[-1.1, -0.9], [1, -1.1], [1.1, 0.8], [-1, 1]], C.gold)
+		solid(ctx, [[0.8, -2.4], [2.4, -1.2], [2.8, 0.9], [1.6, 0.4]], C.hull)
+		line(ctx, [[1.6, -0.6], [3.4, -1.2]], C.steel, 0.3)
+		flat(ctx, [[-4.4, 0], [-2.8, -0.2], [-2.8, 1.6], [-4.4, 1.8]], C.panel, 1)
+		light(ctx, -4.4, 0.8, 0.6, RED, flash(f))
 	},
 } satisfies Record<string, Frame>

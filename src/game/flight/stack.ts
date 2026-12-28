@@ -8,17 +8,14 @@ const IDLE = 0.4  // of its flow an engine throttled right down still burns: goi
 // the stack as it stands: the stage burning, what's in it, and the boosters if they're still on
 export type Tanks = { stage: number, fuel: number, boost: number, strapped: boolean }
 
-// what a burn needs to know of the ship; manual: its stages wait to be dropped
-export type Stack = { stages: Burn[], boosters: Burn | null, top: number, manual: boolean }
+// what a burn needs to know of the ship
+export type Stack = { stages: Burn[], boosters: Burn | null, top: number }
 
-// when a stage drops: as soon as it's dry; now, dry or not; or not yet, though it's dry (staged by hand)
-export type Staging = 'dry' | 'now' | 'hold'
-
-// how a ship stages this step: one staged by hand waits for the word; the rest drop when dry
-export const staging = (f: Stack, drop: boolean): Staging => f.manual ? (drop ? 'now' : 'hold') : 'dry'
+// when a stage drops: on its own once it's dry, or now, a moment before (a clean drop: run.ts)
+export type Staging = 'dry' | 'now'
 
 // whether a stage drops, dry or not
-const DROPS: Record<Staging, (dry: boolean) => boolean> = { dry: dry => dry, now: () => true, hold: () => false }
+const DROPS: Record<Staging, (dry: boolean) => boolean> = { dry: dry => dry, now: () => true }
 
 export function full(f: Stack): Tanks {
 	return { stage: 0, fuel: f.stages[0]?.fuel ?? 0, boost: f.boosters?.fuel ?? 0, strapped: f.boosters !== null }

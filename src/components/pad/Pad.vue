@@ -11,6 +11,7 @@ import Hud from './Hud.vue'
 
 const Tune = import.meta.env.DEV ? defineAsyncComponent(() => import('../../dev/Tune.vue')) : null
 import type { Input } from '../../game/flight/physics'
+import type { Which } from '../../game/hangar'
 import type { Side } from '../../game/flight/dash'
 
 // The hangar at the foot of the page: in the screen's left corner what you have; in its right what the rocket adds
@@ -64,6 +65,11 @@ const site = computed(() => {
 	return { left: foot.value.x - w / 2, top: ground - h, width: w, height: h }
 })
 
+// a tree is the player's own: a borrowed rocket goes back first
+const open = (which: Which) => {
+	if (hangar.loan.value) game.handBack()
+	hangar.toggle(which)
+}
 // Esc, or a click on the open sky, closes the tree
 const close = () => {
 	hangar.ui.open = null
@@ -146,9 +152,12 @@ const key = (e: KeyboardEvent) => {
 	}
 	if ((e.code === 'Enter' || e.code === 'KeyR') && phase !== 'pad') {
 		e.preventDefault()
-		if (!e.repeat && game.over()) back()
+		if (e.repeat || !game.over()) return
+		back()
+		if (hangar.loan.value) game.handBack()
 		return
 	}
+	if (e.code === 'KeyM' && !e.repeat && (phase !== 'pad' || near())) return game.sound.toggle(localStorage)
 	if (e.key === 'Escape') {
 		if (phase === 'pad') close()
 		else if (phase === 'flight') game.land()
@@ -162,6 +171,7 @@ const up = (e: KeyboardEvent) => {
 let observer: ResizeObserver | null = null
 onMounted(() => {
 	measure()
+	game.sound.load(localStorage)
 	observer = new ResizeObserver(measure)
 	if (el.value) observer.observe(el.value)
 	window.addEventListener('resize', measure)
@@ -170,6 +180,7 @@ onMounted(() => {
 	window.addEventListener('blur', release)
 })
 onBeforeUnmount(() => {
+	game.sound.quiet()
 	observer?.disconnect()
 	window.removeEventListener('resize', measure)
 	window.removeEventListener('keydown', key)
@@ -184,12 +195,12 @@ onBeforeUnmount(() => {
 			<button
 				class="site" type="button" aria-label="The launch pad's tree"
 				:style="{ left: `${site.left}px`, top: `${site.top}px`, width: `${site.width}px`, height: `${site.height}px` }"
-				@click.stop="hangar.toggle('pad')" @mouseenter="hangar.ui.pointing = 'pad'" @mouseleave="hangar.ui.pointing = null"
+				@click.stop="open('pad')" @mouseenter="hangar.ui.pointing = 'pad'" @mouseleave="hangar.ui.pointing = null"
 			/>
 			<button
 				class="rocket" type="button" aria-label="The rocket's research"
 				:style="{ left: `${body.left}px`, top: `${body.top}px`, width: `${body.width}px`, height: `${body.height}px` }"
-				@click.stop="hangar.toggle('rocket')" @mouseenter="hangar.ui.pointing = 'rocket'" @mouseleave="hangar.ui.pointing = null"
+				@click.stop="open('rocket')" @mouseenter="hangar.ui.pointing = 'rocket'" @mouseleave="hangar.ui.pointing = null"
 			/>
 			<div v-if="hangar.ui.open && panned" class="veil" />
 			<Tree v-if="hangar.ui.open" :key="hangar.ui.open" :game="game" :which="hangar.ui.open" :x="hub.x" :y="hub.y" :hub="hub.r" :foot="foot.y" :roof="size.h - size.vh" :width="size.vw" :avoid="panels" @short="pan" />

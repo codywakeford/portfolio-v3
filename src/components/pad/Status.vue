@@ -3,15 +3,18 @@ import { computed, defineAsyncComponent } from 'vue'
 import type { Game } from '../../game'
 import { format } from './format'
 import Glyph from './Glyph.vue'
+import Medals from './Medals.vue'
 
 // The left panel on the pad: what you have. Coins and your best, then the rocket's fuel and hull as
-// the HUD shows them in flight (Hud.vue), in the same pixel bars and icons.
+// the HUD shows them in flight (Hud.vue), in the same pixel bars and icons, the three endings, and the
+// sound's switch.
 const props = defineProps<{ game: Game }>()
 // in bun dev only; the build drops it
 const Grant = import.meta.env.DEV ? defineAsyncComponent(() => import('../../dev/Grant.vue')) : null
 const f = computed(() => props.game.hangar.now.value.figures)
 const total = computed(() => format.coins(props.game.state.coins))
 const SEGMENTS = 12
+const toggle = () => props.game.sound.toggle(localStorage)
 </script>
 
 <template>
@@ -34,6 +37,8 @@ const SEGMENTS = 12
 			<div class="box"><i v-for="n in f.health" :key="n" class="hull" /></div>
 			<span class="value hull">{{ f.health }}</span>
 		</div>
+		<Medals :game="game" />
+		<button class="sound" type="button" :aria-pressed="game.sound.on.value" @click="toggle">Sound {{ game.sound.on.value ? 'on' : 'off' }} <kbd>M</kbd></button>
 		<component :is="Grant" v-if="Grant" :game="game" />
 	</section>
 </template>
@@ -55,6 +60,9 @@ p { margin: 0; }
 i.fuel { background: #6aa9ff; box-shadow: inset 0 -2px 0 #3d7ad0; }
 i.warm { background: #e8a04a; box-shadow: inset 0 -2px 0 #b06a22; }
 i.hull { background: #4fbf6a; box-shadow: inset 0 -2px 0 #2f8a48; }
+.sound { margin-top: 10px; padding: 0; font: 10px var(--pixel); color: var(--ink-mute); background: none; border: 0; cursor: pointer; }
+.sound:hover { color: var(--ink); }
+kbd { margin-left: 4px; padding: 0 4px; font: 9px var(--pixel); border: 1px solid var(--rule-strong); border-radius: 2px; }
 .value { font-size: 11px; text-align: right; white-space: nowrap; }
 .value.fuel { color: #8fc0ff; }
 .value.warm { color: #e8a04a; }

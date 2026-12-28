@@ -9,8 +9,12 @@ export type Rgb = [number, number, number]
 // bricks hold still enough to build with, movers cross, giants are gone round, and some things fall
 export type Cast = { brick: FlierId[], mover: FlierId[], giant: FlierId[], falling: FlierId[] }
 
-// a band of the way up: what it's called, where it starts, and what flies in it
-export type Zone = { id: string, name: string, from: number, cast: Cast }
+// what the sky itself does in a band: lightning, a wind that carries, meteors by the dozen
+export type Weather = 'storm' | 'jet' | 'shower'
+
+// a band of the way up: what it's called, where it starts, what flies in it, its weather if it has any,
+// and × how long a breather it leaves between what it throws at a flight
+export type Zone = { id: string, name: string, from: number, cast: Cast, weather?: Weather, calm?: number }
 
 // the sky at one altitude: how much air is still over you (1 at the ground, 0 in space: the theme's
 // colours fade to space's as it goes), and how many stars get through

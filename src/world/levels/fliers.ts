@@ -55,4 +55,8 @@ export const FLIERS = {
 	scrap: { name: 'space junk', size: { w: 4, h: 4 }, speed: [0, 0], motion: 'hang', flock: 1, knock: 8, bursts: true, light: [0.8, 0.86, 1], bits: [0.7, 0.74, 0.82], frames: 8, fps: 3, room: { w: 4, h: 4 } },
 	satellite: { name: 'a satellite', size: { w: 12, h: 3 }, speed: [22, 34], motion: 'cross', flock: 1, knock: 14, bursts: false, light: [1, 0.3, 0.25], bits: [0.5, 0.65, 1], frames: 4, fps: 3, room: { w: 4, h: 4 } },
 	station: { name: 'a space station', size: { w: 30, h: 10 }, speed: [4, 7], motion: 'cross', flock: 1, knock: 20, bursts: false, light: [1, 1, 1], bits: [0.8, 0.85, 1], frames: 4, fps: 2, room: { w: 6, h: 6 } },
+	// between worlds
+	rock: { name: 'a space rock', size: { w: 4, h: 4 }, speed: [6, 14], motion: 'fall', flock: 1, knock: 12, bursts: true, light: [0.85, 0.8, 0.72], bits: [0.6, 0.56, 0.5], frames: 8, fps: 4, room: { w: 4, h: 4 } },
+	boulder: { name: 'an asteroid', size: { w: 20, h: 16 }, speed: [2, 5], motion: 'cross', flock: 1, knock: 20, bursts: false, light: [0.85, 0.8, 0.72], bits: [0.6, 0.56, 0.5], frames: 8, fps: 1.2, room: { w: 6, h: 6 } },
+	probe: { name: 'an old probe', size: { w: 9, h: 5 }, speed: [16, 26], motion: 'cross', flock: 1, knock: 12, bursts: false, light: [1, 0.8, 0.35], bits: [1, 0.85, 0.5], frames: 4, fps: 3, room: { w: 6, h: 6 } },
 } satisfies Record<string, Flier>

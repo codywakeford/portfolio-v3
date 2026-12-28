@@ -1,6 +1,6 @@
 # Sprint 22: icons you can read, rockets that differ
 
-_Planned 2026-12-28. To be confirmed before building._
+_Planned 2026-12-28. Built as part of [sprint 24](sprint-24.md), which changed some of it._
 
 The launch scene is there. This does the same for what comes up over the rocket: every icon says what
 it is, the tree is small enough to take in, and choosing a specialist changes how you play.

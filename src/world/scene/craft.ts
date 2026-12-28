@@ -3,9 +3,9 @@
 // a sprite per step of heading that moves its nose one art pixel: finer can't show, and it stays
 // pixel art), its flames, every dot and puff it throws off, and the light of what burns.
 import { drawRocket, height, reach, type Build } from '../art'
-import { coin, fuel } from '../art/pickups'
+import { coin, fuel, spanner } from '../art/pickups'
 import type { Camera } from '../camera'
-import type { Picture, Rgb } from '../picture'
+import type { Picture } from '../picture'
 import { flame, puff } from './fire'
 import { squeeze } from '../squeeze'
 import { FLIERS as ART } from '../art/hazards'
@@ -38,6 +38,16 @@ export function Craft() {
 					}, cam.x(c.x), cam.y(c.y - 2.5 * CAN))
 					continue
 				}
+				if (c.kind === 'spanner') {
+					const k = 1.5 * m
+					const y = cam.y(c.y - 3 + Math.sin(t * 3) * 0.8)
+					p.glow(cam.x(c.x), y - 2.4 * k, 9 * m, [0.3, 0.9, 0.5], 0.4)
+					p.sprite(`spanner:${m}`, { w: 7 * k, h: 8 * k, x: 3 * k, y: 7 * k }, ctx => {
+						ctx.scale(k, k)
+						spanner(ctx)
+					}, cam.x(c.x), y)
+					continue
+				}
 				const k = COIN * m
 				const frame = ((Math.floor((t - c.phase) * FRAMES / SPIN) % FRAMES) + FRAMES) % FRAMES
 				p.sprite(`coin:${frame}:${m}`, { w: 8 * k, h: 8 * k, x: 4 * k, y: 6 * k }, ctx => {
@@ -51,7 +61,7 @@ export function Craft() {
 			for (const d of view.drops) turned(p, cam, d.build, d.x, d.y, d.angle)
 			// the flames from under the nozzles, so the bells sit over them
 			for (const f of view.flames) flame(p, cam, f, t)
-			if (!view.gone && !view.blink) turned(p, cam, view.build, view.x, view.y, view.angle, view.roll)
+			if (!view.gone) turned(p, cam, view.build, view.x, view.y, view.angle, view)
 
 			for (const d of view.dots) p.dot(cam.x(d.x), cam.y(d.y), d.size, d.color, d.alpha)
 			// the billows over the rocket's foot, a blast's fire and smoke
@@ -69,20 +79,25 @@ export type Craft = ReturnType<typeof Craft>
 // a build turned about its middle at (x, y), baked a sprite per step of heading that moves its nose
 // one art pixel, and per twelfth of a turn rolled about its axis (a dash)
 const ROLLS = 12
-function turned(p: Picture, cam: Camera, build: Build, x: number, y: number, angle: number, roll = 0) {
+const FAINT = 0.4    // how much of it shows on a blink: never none, or you'd lose where you are
+const SWING = 0.05   // rad of real gimbal a step
+function turned(p: Picture, cam: Camera, build: Build, x: number, y: number, angle: number, pose: { roll: number, gimbal: number, soot: number, blink: boolean } = { roll: 0, gimbal: 0, soot: 0, blink: false }) {
 	const m = cam.ppm
 	const tall = height(build)
 	const r = Math.hypot(tall / 2, reach(build)) + 2
 	const turns = Math.max(72, Math.round(Math.PI * tall * m / p.pixel()))
 	const turn = ((Math.round(angle / (Math.PI * 2) * turns) % turns) + turns) % turns
 	const a = turn / turns * Math.PI * 2
-	const rolled = ((Math.round(roll / (Math.PI * 2) * ROLLS) % ROLLS) + ROLLS) % ROLLS
-	p.sprite(`flying:${JSON.stringify(build)}:${m}:${turn}/${turns}:${rolled}`, { w: r * 2 * m, h: r * 2 * m, x: r * m, y: r * m }, ctx => {
+	const rolled = ((Math.round(pose.roll / (Math.PI * 2) * ROLLS) % ROLLS) + ROLLS) % ROLLS
+	// the bell swung in steps wide enough to see, further than it really goes; and its soot in three
+	const swung = Math.max(-2, Math.min(2, Math.round(pose.gimbal / SWING)))
+	const soot = Math.round(pose.soot * 3)
+	p.sprite(`flying:${JSON.stringify(build)}:${m}:${turn}/${turns}:${rolled}:${swung}:${soot}`, { w: r * 2 * m, h: r * 2 * m, x: r * m, y: r * m }, ctx => {
 		ctx.scale(m, m)
 		ctx.rotate(a)
 		ctx.translate(0, tall / 2)
-		drawRocket(ctx, build, 0, 0, rolled / ROLLS * Math.PI * 2)
-	}, cam.x(x), cam.y(y))
+		drawRocket(ctx, build, 0, { roll: rolled / ROLLS * Math.PI * 2, gimbal: -swung * 0.1, soot: soot / 3 })
+	}, cam.x(x), cam.y(y), pose.blink ? FAINT : 1)
 }
 
 // a flier, facing its way, at its frame

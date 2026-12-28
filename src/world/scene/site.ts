@@ -1,7 +1,7 @@
 // The launch site: the pad the player has, and the rocket standing on it, each piece its own sprite
 // so a hovered or chosen one is traced round its own pixels. A trace is baked with the art (its key
 // says so), and a marked part is drawn last, so its ring sits over its neighbours.
-import { blink, drawBeacon, layout, pad, type Piece } from '../art'
+import { blink, drawBeacon, layout, pad, part, type Build, type Piece } from '../art'
 import type { Camera } from '../camera'
 import type { Picture, Rgb } from '../picture'
 import type { Mark, Play } from '../play'
@@ -38,7 +38,24 @@ export function Site(opts: { play: Play }) {
 			pieces.sort((a, b) => Number(a.mark !== null) - Number(b.mark !== null) || Number(b.piece.slot === 'booster') - Number(a.piece.slot === 'booster'))
 			const foot = g - here.deck * m
 			for (const { piece, mark } of pieces) drawPiece(p, piece, mark, cam.x(piece.x), foot - piece.y * m, m)
+			vent(p, cam, opts.play.rocket(), foot, t)
 		},
+	}
+}
+
+// a rocket that burns something cold breathes: wisps of it boiling off the side of its bottom tank,
+// drifting away and down
+const COLD = ['kerosene', 'hydrolox']
+const WISPS = 16
+function vent(p: Picture, cam: Camera, build: Build, foot: number, t: number) {
+	const stage = build.stages[0]
+	if (t === 0 || !stage?.engine || !stage.tank || !COLD.includes(part(stage.engine).family)) return
+	const tall = part(stage.engine).h + part(stage.tank).h * 0.72
+	for (let i = 0; i < WISPS; i++) {
+		const age = (t * 0.42 + i / WISPS) % 1
+		const x = stage.d / 2 + 0.4 + age * 10 + Math.sin(i * 7 + t) * age * 1.4
+		const y = tall - age * age * 9 + Math.sin(i * 3.1) * 0.7
+		p.dot(cam.x(x), foot - y * cam.ppm, age > 0.25 ? 2 : 1, [0.92, 0.94, 1], 0.5 * (1 - age) * Math.min(1, age * 8))
 	}
 }
 

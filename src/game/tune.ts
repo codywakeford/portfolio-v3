@@ -58,11 +58,14 @@ const FEELS: Record<string, Partial<Feel>> = {
 	junk: { burn: 0.8, lean: 1.4 },
 	// each lasts longer than the rocket that found it (balance.ts), whatever its engine drinks
 	dart: { burn: 1.35 },
-	electron: { burn: 1.35 },
-	can: { burn: 1.45 },
-	ironclad: { burn: 1.65 },
-	steelship: { burn: 1.1 },
+	electron: { burn: 1.35, turn: 1.1 },
+	edge: { burn: 1.25 },
+	can: { burn: 1.5 },
+	ironclad: { burn: 1.75 },
+	steelship: { burn: 1.15 },
 	heavy: { burn: 1.3 },
+	// all the way: fully researched it can just reach the Moon, and a caught can or two makes sure of it
+	moonshot: { burn: 1.35 },
 }
 
 export function defaults(): Tuning {

@@ -13,6 +13,7 @@ bun run typecheck
   (title, summary, years, role, group, order, links) is checked in `src/content/index.ts` and drives the
   sidebar, the routes and the page's head. A bad field fails the build by name.
 - Colours, type and the glass hover (`.hit`) come only from `src/styles/theme.css`; the writing's look is `prose.css`. No cards: content sits on the sky.
-- The world behind the page (`World.vue`) and the ground (`Ground.vue`) are placeholders until the
-  renderer and the game.
+- The world behind the page (`src/world/`) is one WebGL picture in art pixels; the game at its foot is
+  `src/game/` (rules, no drawing) with its panels in `src/components/pad/`. `src/game/balance.ts` runs at
+  every build and throws if a new rocket would be slower or burn shorter than the one that found it.
 - Honesty is a hard line: no invented numbers, users or teammates. Everything claimed must be defensible.

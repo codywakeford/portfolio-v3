@@ -38,3 +38,12 @@ export function crate(ctx: CanvasRenderingContext2D, t: number) {
 	line(ctx, [[-2.2, -2.2], [2.2, -2.2]], C.black, 0.25)
 	flat(ctx, [[-0.7, -1.5], [0.7, -1.5], [0.7, -2.9], [-0.7, -2.9]], C.accent, 1.2)
 }
+
+// what mends the hull: a spanner, bright green so it's never taken for a coin
+export function spanner(ctx: CanvasRenderingContext2D) {
+	const c: [number, number, number] = [0.42, 0.9, 0.55]
+	line(ctx, [[-1.3, -0.7], [1, -3.6]], c, 1.1, 0.75)
+	line(ctx, [[-1.4, -0.9], [0.8, -3.7]], c, 0.5, 1.1)
+	for (const [x, y] of [[0.2, -4.4], [2, -3.2]]) line(ctx, [[1, -3.7], [x, y], [x + 0.5, y - 0.7]], c, 0.8)
+	line(ctx, [[-2, -0.5], [-1.2, 0]], c, 0.9, 0.8)
+}

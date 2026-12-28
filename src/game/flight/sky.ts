@@ -158,12 +158,13 @@ export function Sky(opts: { level: Level, seed: number, busy: Busy, girth: numbe
 		const first = at(edge)
 		if (first.y < floor) return
 		const hard = Math.min(1, (Math.max(0, first.y - START.least) / HARDEST) ** 0.8 * busy.hard)
-		const rest = Math.max(30, mix(REST.easy, REST.hard, hard) * busy.rest * rocket.pace)
+		const here = zone(opts.level, squeeze.real(first.y))
+		const rest = Math.max(30, mix(REST.easy, REST.hard, hard) * busy.rest * (here.calm ?? 1) * rocket.pace)
 		// how close it may come to what's already there: a breather along the line, less beside it
 		const room = (p: Point) => taken.every(t => Math.hypot(t.x - p.x, t.y - p.y) >= (line && Math.abs(aside(t, rocket)) > LINE ? BESIDE : rest))
 		if (!room(first)) return
 
-		const s: Setting = { random: random, cast: zone(opts.level, squeeze.real(first.y)).cast, hard: hard, pace: rocket.pace, girth: opts.girth, room: busy.gap }
+		const s: Setting = { random: random, cast: here.cast, hard: hard, pace: rocket.pace, girth: opts.girth, room: busy.gap }
 		const id = choose(s, last)
 		const p = PATTERNS[id](s)
 		const things = [...p.things]

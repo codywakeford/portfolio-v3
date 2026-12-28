@@ -2,8 +2,9 @@
 // flying it: each choice (a slot, or a group of extras) holds one part, the one picked (Fitted), and
 // with nothing picked the furthest owned, so buying a part puts it on. A rocket's own pieces, its nose,
 // tank, engine, boosters, fins and rigging, are chosen from its own research and for it alone; its fuel
-// and its computer, defence and jets are the player's, chosen once for every rocket. The other extras
-// are each switched on or off, and what's built round the pad is always there. Stages come from the
+// and its computer, defence and jets are chosen once for every rocket they fit: the backyard's fit any,
+// a family's only its own. The other extras are each switched on or off, and what's built round the pad
+// is always there. Stages come from the
 // rigging (each new one a copy of the top stage), and the tank and engine go in every stage.
 import { PARTS, part, type Part } from './parts'
 import { needs, rocket } from './rockets'
@@ -36,16 +37,19 @@ export function choice(p: Part): Choice {
 
 export function fit(id: string, owned: Owned, fitted: Fitted = NOTHING_FITTED): Ship {
 	const frame = rocket(id).ship
-	if (!frame) throw new Error(`fit: "${id}" is planned, so it has no ship`)
 	const mine = TREE.filter(n => n.id in owned && home(n.id)?.id === id).map(n => n.id)
-	const all = PARTS.filter(p => p.id in owned).map(p => p.id)
+	const all = PARTS.filter(p => p.id in owned && fits(p.id, id)).map(p => p.id)
 	const picks = fitted.rockets[id] ?? {}
-	// a choice's part: the one picked, which must be one of those it can be, or the furthest of them
+	// a choice's part: the one picked, or the furthest of those it can be. One picked for every rocket may
+	// not fit this one; one picked for this one always should
 	const chosen = (key: string, from: string[], made: Picks): string | null => {
 		const can = from.filter(p => choice(part(p)).key === key)
 		if (!(key in made)) return furthest(can)
 		const picked = made[key]
-		if (picked !== null && !can.includes(picked)) throw new Error(`fit: "${picked}" is picked as ${id}'s ${key}, but it can't be`)
+		if (picked !== null && !can.includes(picked)) {
+			if (made === picks) throw new Error(`fit: "${picked}" is picked as ${id}'s ${key}, but it can't be`)
+			return furthest(can)
+		}
 		return picked
 	}
 
@@ -76,9 +80,13 @@ export function fit(id: string, owned: Owned, fitted: Fitted = NOTHING_FITTED): 
 // the parts a rocket comes with when it's bought: those of its frame in its own research. The rest of
 // its frame it flies with but doesn't own, so nothing elsewhere in the tree is given away
 export function brought(id: string): string[] {
-	const frame = rocket(id).ship
-	if (!frame) throw new Error(`fit: "${id}" is planned, so it brings nothing`)
-	return needs(frame).filter(p => home(p)?.id === id)
+	return needs(rocket(id).ship).filter(p => home(p)?.id === id)
+}
+
+// whether a part can go on a rocket at all: the backyard's and the pad's on any, a family's on its own
+export function fits(p: string, id: string): boolean {
+	const whose = home(p)
+	return whose === null || whose.lineage === 'trunk' || whose.lineage === rocket(id).lineage
 }
 
 // whether a part is on the ship as it's fitted

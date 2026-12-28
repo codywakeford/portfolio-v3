@@ -8,7 +8,7 @@ import { noise } from '../../world/random'
 import { squeeze } from '../../world/squeeze'
 import type { Figures } from '../figures'
 import type { Laws } from '../tune'
-import { burn, current, full, spent, staging, type Tanks } from './stack'
+import { burn, current, full, spent, type Tanks } from './stack'
 import { LANDING, lie, type Ground } from './landing'
 
 // The nose is arcade, not aerodynamics: A/D set the turn rate the nose works up to. Off the rail a
@@ -31,6 +31,7 @@ export type Body = {
 	gimbal: number    // rad: the nozzle off the axis, while steering
 	tanks: Tanks      // what's left, and which stage is burning
 	throttle: number  // 0–1
+	surge: number     // the share more pace a trick has just given it, dying away
 	dry: number       // s since the last tank ran dry
 	left: boolean     // it has left the pad
 	apogee: number    // m: the highest its foot has been
@@ -45,14 +46,14 @@ export type Input = { up: boolean, down: boolean, left: boolean, right: boolean 
 
 // how a flight ends, when it does; one broken up in the air says what by. One down with its tanks dry
 // is spent, not crashed (index.ts). A ship with flaps falls back, and touching down gently is landed,
-// where it came down saying how well
-export type End = { kind: 'crashed' | 'landed', speed: number, by?: string, on?: Ground }
+// where it came down saying how well. One that gets to the Moon has arrived
+export type End = { kind: 'crashed' | 'landed' | 'moon', speed: number, by?: string, on?: Ground }
 
 // what happened to the stack in a step
 export type Events = { staged: boolean, dropped: boolean }
 
 export function launch(c: Craft): Body {
-	return { x: 0, y: c.lengths[0] / 2, vx: 0, vy: 0, angle: 0, spin: 0, gimbal: 0, tanks: full(c.figures), throttle: 1, dry: 0, left: false, apogee: 0, t: 0 }
+	return { x: 0, y: c.lengths[0] / 2, vx: 0, vy: 0, angle: 0, spin: 0, gimbal: 0, tanks: full(c.figures), throttle: 1, surge: 0, dry: 0, left: false, apogee: 0, t: 0 }
 }
 
 // the length of what's still flying
@@ -61,16 +62,16 @@ export const length = (b: Body, c: Craft) => c.lengths[b.tanks.stage]
 export const altitude = (b: Body, c: Craft) => b.y - length(b, c) / 2
 
 // the pace a rocket works towards where it is, drawn m/s: its burning stage's own, its boosters' shove
-// while they burn, and more the higher it gets
+// while they burn, more the higher it gets, and what a trick has just thrown in
 export function pace(b: Body, c: Craft): number {
 	const f = c.figures
 	const stage = current(f, b.tanks)
 	const shove = f.boosters && b.tanks.strapped && b.tanks.boost > 0 ? f.boosters.pace : 1
 	const up = 1 + c.laws.climb.more * (1 - Math.exp(-squeeze.view(Math.max(0, b.y)) / c.laws.climb.over))
-	return (stage?.pace ?? 0) * shove * up
+	return (stage?.pace ?? 0) * shove * up * (1 + b.surge)
 }
 
-// drop: the word to drop a stage, for a ship staged by hand
+// drop: the word to drop a stage now, before it's dry
 export function step(b: Body, c: Craft, input: Input, dt: number, drop: boolean): { body: Body, end: End | null, events: Events } {
 	const f = c.figures
 	const laws = c.laws
@@ -82,7 +83,7 @@ export function step(b: Body, c: Craft, input: Input, dt: number, drop: boolean)
 	const falling = f.flap > 0 && b.left && b.vy < 0
 	const keeping = f.flap > 0 && !falling && b.tanks.fuel <= LANDING.reserve * (stage?.fuel ?? 0)
 	const throttle = keeping ? 0 : stage?.throttle ? clamp(b.throttle + ((input.up ? 1 : 0) - (input.down ? 1 : 0)) * 1.5 * dt, falling ? 0 : laws.idle, 1) : 1
-	const burned = burn(f, b.tanks, throttle, dt, staging(f, drop))
+	const burned = burn(f, b.tanks, throttle, dt, drop ? 'now' : 'dry')
 	const burning = burned.lit
 	// its velocity as drawn
 	let ux = b.vx * rate
@@ -152,17 +153,18 @@ export function step(b: Body, c: Craft, input: Input, dt: number, drop: boolean)
 	const low = y - Math.abs(Math.cos(angle)) * long / 2
 	const left = b.left || low > 0.05
 	const foot = y - long / 2
-	const body: Body = { x: x, y: y, vx: vx, vy: vy, angle: angle, spin: spin, gimbal: gimbal, tanks: tanks, throttle: throttle, dry: spent(f, tanks) ? b.dry + dt : 0, left: left, apogee: Math.max(b.apogee, foot), t: b.t + dt }
+	const body: Body = { x: x, y: y, vx: vx, vy: vy, angle: angle, spin: spin, gimbal: gimbal, tanks: tanks, throttle: throttle, surge: b.surge * Math.exp(-SURGE * dt), dry: spent(f, tanks) ? b.dry + dt : 0, left: left, apogee: Math.max(b.apogee, foot), t: b.t + dt }
 	const events = { staged: burned.staged, dropped: burned.dropped }
 
 	if (left && low <= 0) {
 		const hit = Math.hypot(vx, vy)
-		const gentle = f.flap > 0 && hit <= LANDING.soft && Math.abs(angle) <= LANDING.upright
+		const gentle = f.flap > 0 && hit <= LANDING.soft * f.soft && Math.abs(angle) <= LANDING.upright
 		return { body: { ...body, y: y - low, vx: 0, vy: 0 }, end: { kind: gentle ? 'landed' : 'crashed', speed: hit }, events: events }
 	}
 	return { body: body, end: null, events: events }
 }
 
+const SURGE = 0.55   // 1/s a trick's surge dies away
 const HALF = 0.55  // of its pace a liquid engine has left, throttled right down
 const FLAPS = 8      // what the first flaps give: better ones than these fall slower
 

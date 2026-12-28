@@ -75,6 +75,21 @@ export const GLYPHS = {
 		['#5d6578', 'M2 3h1v3h-1zM5 3h1v3h-1z'],
 		['#cfe2ff', 'M0 3h1v1h-1zM0 5h1v1h-1zM1 4h1v1h-1zM7 3h1v1h-1zM7 5h1v1h-1zM6 4h1v1h-1z'],
 	] },
+	// the three endings: the Earth's edge with a star over it, a rocket back on its pad, the Moon
+	space: { colour: '#7fe0d0', runs: [
+		['#2f6fd6', 'M0 7h1v-1h6v1h1v2h-8z'],
+		['#7fe0d0', 'M1 5h6v1h-6zM0 6h1v1h-1zM7 6h1v1h-1z'],
+		['#fff3b0', 'M3 1h2v1h1v1h-1v1h-2v-1h-1v-1h1z'],
+	] },
+	home: { colour: '#ff9a62', runs: [
+		['#e8e1cf', 'M3 1h2v5h-2z'],
+		['#ff9a62', 'M3 0h2v1h-2zM2 5h1v2h-1zM5 5h1v2h-1z'],
+		['#8a93a8', 'M0 8h8v1h-8zM1 7h1v1h-1zM6 7h1v1h-1z'],
+	] },
+	moon: { colour: '#b9a0ff', runs: [
+		['#dcd8c8', 'M2 1h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1z'],
+		['#98958a', 'M2 3h2v2h-2zM5 5h1v1h-1zM3 7h2v1h-2z'],
+	] },
 	ammo: { colour: '#f2d16b', runs: [
 		['#f2d16b', 'M1 1h1v1h1v4h-3v-4h1zM5 1h1v1h1v4h-3v-4h1z'],
 		['#c9952a', 'M0 6h3v3h-3zM4 6h3v3h-3z'],

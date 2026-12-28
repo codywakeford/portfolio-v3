@@ -9,7 +9,7 @@ import type { Sight } from '../../world/play'
 import { Random } from '../../world/random'
 import type { Laid } from './sky'
 
-export type Pickup = { x: number, y: number, kind: 'coin' | 'fuel', phase: number, key: string }
+export type Pickup = { x: number, y: number, kind: 'coin' | 'fuel' | 'spanner', phase: number, key: string }
 
 const CELL = 80      // m square that holds at most one group
 const STEP = 6       // m between coins in a shape
@@ -38,11 +38,12 @@ export function Pickups(opts: { seed: number, deck: number, busy: Busy }) {
 	let trails = 0
 
 	return {
-		// a pattern's trail of coins, and its cans
-		lay(l: Laid) {
+		// a pattern's trail of coins, its cans, and what mends the hull
+		lay(l: Laid & { spanners: { x: number, y: number }[] }) {
 			trails++
 			laid.push(...l.coins.map((c, i): Pickup => ({ ...c, kind: 'coin', phase: i * RIPPLE, key: `trail${trails}:${i}` })))
 			laid.push(...l.cans.map((c, i): Pickup => ({ ...c, kind: 'fuel', phase: 0, key: `can${trails}:${i}` })))
+			laid.push(...l.spanners.map((c, i): Pickup => ({ ...c, kind: 'spanner', phase: 0, key: `spanner${trails}:${i}` })))
 		},
 		// fill the cells round what the screen shows of the sky, and forget those far behind
 		around(x: number, y: number, sight: Sight) {

@@ -27,7 +27,7 @@ export const pieces = {
 		const base = { angle: body.angle + body.gimbal, vx: v.x, vy: v.y }
 		const stage = current(f, body.tanks)
 		const d = frame.build.stages[body.tanks.stage]?.d ?? 0
-		if (stage && body.tanks.fuel > 0) out.push({ ...at, ...base, d: d, engines: stage.engines, thrust: stage.thrust, power: stage.throttle ? body.throttle : 1, exhaust: stage.exhaust })
+		if (stage && body.tanks.fuel > 0) out.push({ ...at, ...base, d: d, engines: Math.max(stage.bells, Math.min(3, stage.engines)), thrust: stage.thrust, power: stage.throttle ? body.throttle : 1, exhaust: stage.exhaust })
 		if (puff) out.push({ x: pose.middle.x - rx * puff * frame.girth, y: pose.middle.y - ry * puff * frame.girth, vx: v.x, vy: v.y, angle: body.angle + puff * Math.PI / 2, d: 1, engines: 1, thrust: 0, power: 1, exhaust: 'gas' })
 		const booster = frame.booster
 		if (booster && f.boosters && body.tanks.strapped && body.tanks.boost > 0) {

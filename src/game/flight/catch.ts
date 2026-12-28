@@ -16,9 +16,10 @@ export function Catch(opts: { pickups: Pickups, effects: Effects, figures: Figur
 	const f = opts.figures
 	return {
 		// a step's catch: how many coins and fuel cans were taken
-		step(dt: number, at: Reach, sight: Sight): { coins: number, cans: number } {
+		step(dt: number, at: Reach, sight: Sight): { coins: number, cans: number, spanners: number } {
 			let coins = 0
 			let cans = 0
+			let spanners = 0
 			opts.pickups.around(at.middle.x, at.middle.y, sight)
 			for (const p of opts.pickups.live()) {
 				const along = Math.min(at.tall, Math.max(0, (p.x - at.foot.x) * at.axis.x + (p.y - at.foot.y) * at.axis.y))
@@ -29,7 +30,8 @@ export function Catch(opts: { pickups: Pickups, effects: Effects, figures: Figur
 					opts.pickups.take(p)
 					opts.effects.sparkle(p.x, p.y)
 					if (p.kind === 'coin') coins++
-					else cans++
+					else if (p.kind === 'fuel') cans++
+					else spanners++
 				}
 				else if (d < REACH + (p.kind === 'coin' ? f.magnet : f.scoop)) {
 					const k = Math.min(1, PULL * dt / d)
@@ -37,7 +39,7 @@ export function Catch(opts: { pickups: Pickups, effects: Effects, figures: Figur
 					p.y += (py - p.y) * k
 				}
 			}
-			return { coins: coins, cans: cans }
+			return { coins: coins, cans: cans, spanners: spanners }
 		},
 	}
 }

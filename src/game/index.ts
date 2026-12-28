@@ -6,29 +6,42 @@ import { Hangar } from './hangar'
 import { current } from './flight/stack'
 import { KEY, SaveError, fresh, parse, type Save } from './save'
 import { balance } from './balance'
-import { Run } from './flight/run'
+import { Run, type Call } from './flight/run'
 import type { Input } from './flight/physics'
 import type { Play, Point, Sight } from '../world/play'
 import type { Side } from './flight/dash'
+import { LANDING } from './flight/landing'
 import { pad } from '../world/art'
 import { levels, zone } from '../world/levels'
 import { squeeze } from '../world/squeeze'
-import { isRocket, needs } from './rockets'
+import { lineage, isRocket, needs, rocket, type GoalId } from './rockets'
+import { pay } from './pay'
 import { brought } from './fit'
 import { TREE, rivals } from './tree'
-import { LEVELS, part } from './parts'
-import { Tune } from './tune'
+import { LEVELS, PARTS, part } from './parts'
+import { Sound } from './sound'
+import { Tune, type Tuning } from './tune'
 
 // TEMP(2026-12-13): one level until the Moon's reached; then the level is the player's progress
 const LEVEL = levels[0]
 // every rocket's numbers held to the rules, as the game loads (balance.ts)
 balance()
 
+// a ship with flaps on its way down: m to the pad (right positive), whether it's over it, how fast it's
+// falling and how fast it may touch down, and whether it's time to light the engine
+export type Home = { off: number, over: boolean, fall: number, soft: number, light: boolean }
+const LIGHT = 130   // m: under this a falling ship had better be burning
+
+// a borrowed flight's sky is an easy one: it's there to show someone the way up, not to stop them
+// mends: s it takes to patch up a point of hull by itself
+const LOAN = { hard: 0.25, rest: 2.6, mends: 5 }
+const kinder = (t: Tuning): Tuning => ({ ...t, sky: { ...t.sky, hard: t.sky.hard * LOAN.hard, rest: t.sky.rest * LOAN.rest } })
+
 export type Phase = 'pad' | 'flight' | 'result'
 
 // what a flight earned, and how it ended
 export type Result = {
-	kind: 'spent' | 'crashed' | 'returned' | 'landed' | 'home'
+	kind: 'spent' | 'crashed' | 'returned' | 'landed' | 'home' | 'moon'
 	apogee: number
 	height: number   // coins for the height reached
 	sky: number      // coins caught on the way
@@ -36,16 +49,25 @@ export type Result = {
 	best: boolean    // a new record
 	time: number
 	by: string | null  // what brought it down, if something in the sky did
+	goal: GoalId | null  // its family's ending, reached for the first time
+	lent: boolean      // flown in a borrowed rocket: nothing's banked
 }
 
-// coins for height, as far as it was drawn: every screen climbed pays more than the last
-export const pay = (apogee: number) => Math.round(0.05 * squeeze.view(Math.max(0, apogee)) ** 1.4)
+export { pay }
 // s after the end the result comes up: a wreck is seen to go up, and burns on behind it
-const SETTLE = { crashed: 0.45, landed: 1 }
+const SETTLE = { crashed: 0.45, landed: 1, moon: 6.5 }
+// the rocket anyone can borrow for a flight, whatever they own
+export const LENT = 'moonshot'
 // × what a flight banks, by how it ended: a wreck keeps half (and what insurance covers), a ship
 // brought back down whole more, most on its own pad
 const KEEP: Record<Result['kind'], (cover: number) => number> = {
-	spent: () => 1, returned: () => 1, crashed: cover => 0.5 + cover, landed: () => 1.5, home: () => 2,
+	spent: () => 1, returned: () => 1, crashed: cover => 0.5 + cover, landed: () => 1.5, home: () => 2, moon: () => 2,
+}
+// whether a flight that ended so, having got so high, reached a family's goal
+const REACHED: Record<GoalId, (kind: Result['kind'], apogee: number) => boolean> = {
+	space: (_, apogee) => apogee >= 100_000,
+	home: kind => kind === 'home',
+	moon: kind => kind === 'moon',
 }
 export type { Offer } from './hangar'
 
@@ -54,13 +76,14 @@ export function Game() {
 	const tune = Tune()
 	const hangar = Hangar({ state: state, tune: tune })
 
+	const sound = Sound()
 	const phase = ref<Phase>('pad')
 	const input = reactive<Input>({ up: false, down: false, left: false, right: false })
 	// the mouse over the game, in CSS pixels from the window's top left: where a turret aims, and whether
 	// it's firing
 	const pointer = reactive({ x: 0, y: 0, over: false, down: false })
 	// the flight as the panels show it: the stage burning (from 0) and its fuel, as a share of its tank
-	const hud = reactive({ alt: 0, speed: 0, stage: 0, fuel: 1, boost: 0, throttle: 1, apogee: 0, sky: 0, dry: 0, hull: 0, misses: 0, zone: '', ammo: null as number | null, charges: null as number | null, charging: 0, dashes: null as number | null, recharging: 0, waiting: false })
+	const hud = reactive({ alt: 0, speed: 0, stage: 0, fuel: 1, boost: 0, throttle: 1, apogee: 0, sky: 0, dry: 0, hull: 0, zone: '', ammo: null as number | null, charges: null as number | null, charging: 0, dashes: null as number | null, recharging: 0, clean: false, window: 0, chain: 0, left: 0, view: 0, surge: 0, calls: [] as Call[], home: null as Home | null })
 	const result = ref<Result | null>(null)
 	const run = shallowRef<ReturnType<typeof Run> | null>(null)
 	let ended = 0
@@ -74,13 +97,17 @@ export function Game() {
 		if (!r) throw new Error('Game: finishing with no flight')
 		if (on === 'end' && !r.end()) throw new Error('Game: finishing a flight that hasn\'t ended')
 		const end = tally(r)
-		state.coins += end.total
-		if (end.best) state.best = end.apogee
+		if (!end.lent) {
+			state.coins += end.total
+			if (end.best) state.best = end.apogee
+			if (end.goal) state.goals.push(end.goal)
+		}
 		result.value = end
 		phase.value = on === 'return' ? 'pad' : 'result'
 		// a return goes straight to the pad, its panels and trees, with the result over it until the next
 		// launch or a tree opened
 		if (on === 'return') run.value = null
+		if (on === 'return') sound.quiet()
 	}
 	type Flight = ReturnType<typeof Run>
 	// out of fuel, and not a ship that lands itself: all that's left is to glide, or go again
@@ -88,11 +115,14 @@ export function Game() {
 	// what a flight would bank as it stands: how it ended, or that it's being brought back
 	const tally = (r: Flight): Result => {
 		const end = r.end()
-		const kind: Result['kind'] = spent(r) ? 'spent' : !end ? 'returned' : end.kind === 'landed' ? (end.on === 'pad' ? 'home' : 'landed') : end.kind
+		const kind: Result['kind'] = end?.kind === 'moon' ? 'moon' : spent(r) ? 'spent' : !end ? 'returned' : end.kind === 'landed' ? (end.on === 'pad' ? 'home' : 'landed') : end.kind
 		const apogee = r.body().apogee
 		const height = pay(apogee)
 		const sky = r.taken()
-		return { kind: kind, apogee: apogee, height: height, sky: sky, total: Math.round((height + sky) * KEEP[kind](r.figures().cover)), best: apogee > state.best, time: r.body().t, by: kind === 'crashed' ? end?.by ?? null : null }
+		const lent = hangar.loan.value !== null
+		const goal = lineage(rocket(hangar.flying.value).lineage).goal?.id ?? null
+		const got = goal !== null && !lent && !state.goals.includes(goal) && REACHED[goal](kind, apogee)
+		return { kind: kind, apogee: apogee, height: height, sky: sky, total: Math.round((height + sky) * KEEP[kind](r.figures().cover)), best: !lent && apogee > state.best, time: r.body().t, by: kind === 'crashed' ? end?.by ?? null : null, goal: got ? goal : null, lent: lent }
 	}
 	watch(() => hangar.ui.open, open => {
 		if (open && phase.value === 'pad') result.value = null
@@ -115,7 +145,6 @@ export function Game() {
 		hud.throttle = b.throttle
 		hud.apogee = b.apogee
 		hud.sky = r.taken()
-		hud.misses = r.misses()
 		hud.dry = b.dry
 		hud.hull = r.hull()
 		hud.zone = zone(LEVEL, hud.alt).name
@@ -126,7 +155,18 @@ export function Game() {
 		const jets = r.jets()
 		hud.dashes = jets.dashes
 		hud.recharging = jets.charging
-		hud.waiting = r.waiting()
+		hud.clean = r.clean()
+		hud.window = b.tanks.stage < f.stages.length - 1 ? f.window : 0
+		hud.view = squeeze.view(hud.alt)
+		hud.surge = b.surge
+		hud.home = f.flap > 0 && b.left && b.vy < 0 && !r.end() ? { off: -r.across(), over: Math.abs(r.across()) <= LANDING.pad, fall: -b.vy, soft: LANDING.soft * f.soft, light: hud.alt < LIGHT && b.throttle < 0.3 && -b.vy > LANDING.soft * f.soft } : null
+		const tricks = r.tricks()
+		hud.chain = tricks.chain
+		hud.left = tricks.left
+		if (r.calls().length !== hud.calls.length) hud.calls = [...r.calls()]
+		for (const n of r.noises()) sound.play(n)
+		const loud = r.end() || stage === null || b.tanks.fuel <= 0 ? 0 : b.throttle
+		sound.engine(loud, hud.surge, Math.min(1, hud.alt / 60_000))
 		const end = r.end()
 		// the result's up as soon as there's nothing left to burn, and down again if a can's caught
 		if (phase.value === 'flight' && !end) result.value = spent(r) ? tally(r) : null
@@ -149,6 +189,7 @@ export function Game() {
 
 	return {
 		state: state,
+		sound: sound,
 		tune: tune,
 		hangar: hangar,
 		phase: phase,
@@ -165,6 +206,8 @@ export function Game() {
 		// fly says why on the launch button, which is never offered
 		launch() {
 			if (phase.value !== 'pad') throw new Error(`Game: launching from ${phase.value}`)
+			sound.wake()
+			hud.calls = []
 			const now = hangar.now.value
 			if (now.refusal) throw new Error(`Game: launching a ship that can't fly (${now.refusal.reason})`)
 			hangar.clear()
@@ -172,7 +215,7 @@ export function Game() {
 			pointer.down = false
 			flights++
 			ended = 0
-			run.value = Run({ figures: now.figures, build: now.build, deck: pad(art(now.ship.pad)).deck, thrown: pad(art(now.ship.pad)).thrown, seed: flights * 977 + Math.floor(state.best), level: LEVEL, tune: tune.now })
+			run.value = Run({ figures: now.figures, build: now.build, deck: pad(art(now.ship.pad)).deck, thrown: pad(art(now.ship.pad)).thrown, seed: flights * 977 + Math.floor(state.best), level: LEVEL, tune: hangar.loan.value ? kinder(tune.now) : tune.now, best: hangar.loan.value ? Infinity : state.best, mends: hangar.loan.value ? LOAN.mends : null })
 			phase.value = 'flight'
 		},
 		// Q or E in flight: a dash to that side, if the jets have one ready
@@ -187,12 +230,30 @@ export function Game() {
 		},
 		// whether there's nothing left to fly: broken up, down, or out of fuel and gliding
 		over: () => phase.value === 'result' || phase.value === 'flight' && run.value !== null && (run.value.end() !== null || spent(run.value)),
+		// dev only: a flight put at a height
+		jump(alt: number) {
+			run.value?.jump(alt)
+		},
+		// a borrowed rocket, fitted with everything it can have, on the pad until it's handed back
+		borrow() {
+			if (phase.value !== 'pad') throw new Error(`Game: borrowing from ${phase.value}`)
+			hangar.clear()
+			result.value = null
+			state.borrowed = true
+			hangar.loan.value = { id: LENT, owned: Object.fromEntries(PARTS.map(p => [p.id, LEVELS])) }
+		},
+		// and your own back on it
+		handBack() {
+			result.value = null
+			hangar.loan.value = null
+		},
 		// done with a flight that's over: banked, if it isn't yet, and back on the pad
 		leave() {
 			if (phase.value === 'flight') return finish('return')
 			run.value = null
 			result.value = null
 			phase.value = 'pad'
+			sound.quiet()
 		},
 		// Esc mid-flight: come home with what it got, to the pad with the result shown over it
 		land() {
@@ -227,6 +288,7 @@ export function Game() {
 			phase.value = 'pad'
 			hangar.clear()
 			hangar.trial.value = null
+			hangar.loan.value = null
 			Object.assign(state, fresh())
 		},
 		// dev only: coins to try the tree before earning them
@@ -258,6 +320,7 @@ export function Game() {
 			if (phase.value !== 'pad') throw new Error(`Game: testing a ship from ${phase.value}`)
 			for (const id of needs(ship)) if (!(id in state.owned)) state.owned[id] = 0
 			hangar.clear()
+			hangar.loan.value = null
 			hangar.trial.value = structuredClone(ship)
 		},
 	}

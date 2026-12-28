@@ -26,11 +26,15 @@ export type FlightView = {
 	angle: number      // rad from straight up, clockwise
 	roll: number       // rad round its own axis: a dash rolls it once round
 	gimbal: number     // rad: the nozzle off its axis
+	soot: number       // 0 to 1: how blackened its foot is
+	surge: number      // the share more pace a trick has just given it: the air streaks by
+	weather: { bolts: { x: number, charge: number, live: boolean, seed: number }[], wind: number, shower: number, storm: number }  // lightning gathering (charge to 1) or live; the jet stream, -1 to 1; how far a meteor shower or a storm has come in
+	arrived: number | null   // s since it got to the Moon: the view's from there now
 	gone: boolean      // in pieces: draw only the debris
-	blink: boolean     // hidden this frame: it blinks while nothing can hit it
+	blink: boolean     // faint this frame: it blinks while nothing can hit it
 	radar: number      // screens ahead what's coming is warned of
 	fliers: { id: FlierId, x: number, y: number, dir: 1 | -1, frame: number, struck: boolean }[]
-	pickups: { x: number, y: number, kind: 'coin' | 'fuel', phase: number, key: string }[]  // phase: s its spin runs behind
+	pickups: { x: number, y: number, kind: 'coin' | 'fuel' | 'spanner', phase: number, key: string }[]  // phase: s its spin runs behind
 	dots: Dot[]        // exhaust, smoke, sparks, debris
 	puffs: Puff[]      // the launch's billows, a blast's fireball and its smoke
 	flames: Flame[]    // each lit nozzle

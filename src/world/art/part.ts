@@ -1,8 +1,10 @@
 // What a rocket's art is made of: parts that each draw themselves from y = 0 up to -h at a
 // diameter, and the few shapes several of them share.
 
+import type { Rgb } from '../levels'
+
 export type Slot = 'nose' | 'tank' | 'engine' | 'fins' | 'booster'
-export type Family = 'structure' | 'solid' | 'kerosene' | 'hydrolox' | 'air' | 'nuclear' | 'ion' | 'fusion' | 'antimatter'
+export type Family = 'structure' | 'solid' | 'kerosene' | 'hydrolox' | 'nuclear' | 'fusion' | 'antimatter'
 
 export type Part = {
 	id: string
@@ -11,7 +13,9 @@ export type Part = {
 	family: Family
 	h: number    // length in metres, at a diameter of 6 m
 	d?: number   // tanks and boosters: the diameter they're drawn at
-	draw: (ctx: CanvasRenderingContext2D, d: number, t: number) => void
+	top?: number // tanks that taper: the diameter at their top, which what's over them stands on
+	skin?: Rgb   // tanks: their colour, which a nose over them takes
+	draw: (ctx: CanvasRenderingContext2D, d: number, t: number, skin: Rgb) => void
 }
 
 export function ogive(r: number, h: number): [number, number][] {

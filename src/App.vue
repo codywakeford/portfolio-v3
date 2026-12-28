@@ -16,7 +16,7 @@ const game = Game()
 provide('game', game)
 onMounted(() => game.load(window.localStorage))
 
-// in flight the page steps aside: the writing fades and the page holds still at the pad
+// in flight, and while a research tree's open, the page steps aside: the writing fades and the page holds still at the pad
 watch(game.phase, phase => {
 	document.documentElement.style.overflow = phase === 'pad' ? '' : 'hidden'
 })
@@ -24,7 +24,7 @@ watch(game.phase, phase => {
 
 <template>
 	<World :ground="line" :play="game.play" />
-	<div class="shell" :class="{ away: game.phase.value !== 'pad' }">
+	<div class="shell" :class="{ away: game.phase.value !== 'pad', aside: game.hangar.ui.open !== null }">
 		<Sidebar />
 		<main class="main">
 			<RouterView />
@@ -46,6 +46,7 @@ watch(game.phase, phase => {
 }
 .main { min-width: 0; }
 .shell { transition: opacity 0.4s; }
+.shell.aside { opacity: 0.06; pointer-events: none; }
 .shell.away { opacity: 0; pointer-events: none; }
 
 @media (max-width: 900px) {

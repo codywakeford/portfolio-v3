@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Game } from '../../game'
+import { LINEAGES } from '../../game/rockets'
 import { format } from './format'
+import Glyph from './Glyph.vue'
 
 // How the flight went: how it ended (and what by, if the sky brought it down), the height, what it
 // earned, and how to go again. It's up as soon as there's nothing left to fly: over a glide with the
@@ -10,9 +12,10 @@ import { format } from './format'
 const props = defineProps<{ game: Game }>()
 const gliding = computed(() => props.game.phase.value === 'flight')
 
-const TITLE = { spent: 'Out of fuel', crashed: 'Crashed', returned: 'Returned', landed: 'Landed', home: 'Landed on the pad' }
+const TITLE = { spent: 'Out of fuel', crashed: 'Crashed', returned: 'Returned', landed: 'Landed', home: 'Back on the pad', moon: 'On the Moon' }
 // what bringing it down whole is worth, shown as the crash's half is
-const BONUS: Partial<Record<keyof typeof TITLE, string>> = { landed: '×1.5', home: '×2' }
+const BONUS: Partial<Record<keyof typeof TITLE, string>> = { landed: '×1.5', home: '×2', moon: '×2' }
+const reached = computed(() => LINEAGES.find(l => l.goal && l.goal.id === r.value?.goal)?.goal ?? null)
 const r = computed(() => props.game.result.value)
 </script>
 
@@ -20,13 +23,18 @@ const r = computed(() => props.game.result.value)
 	<section v-if="r" class="result glass clear" :class="{ docked: game.phase.value === 'pad' }" @click.stop>
 		<p class="label" :class="r.kind">{{ r.by ? `Hit by ${r.by}` : TITLE[r.kind] }} <i>· {{ format.time(r.time) }}</i></p>
 		<p class="height">{{ format.height(r.apogee) }} <b v-if="r.best">New best</b></p>
+		<div v-if="reached" class="goal">
+			<Glyph :of="reached.id" class="medal" />
+			<p><b>{{ reached.name }}</b>You did what this rocket was for. The other families are open again.</p>
+		</div>
 		<dl class="coins">
 			<dt>Height</dt><dd>+{{ format.coins(r.height) }}</dd>
 			<dt>Caught</dt><dd>+{{ format.coins(r.sky) }}</dd>
 			<template v-if="r.kind === 'crashed'"><dt>In pieces</dt><dd class="lost">½</dd></template>
-			<template v-if="BONUS[r.kind]"><dt>Brought back</dt><dd class="won">{{ BONUS[r.kind] }}</dd></template>
-			<dt class="total">Banked</dt><dd class="total">{{ format.coins(r.total) }}</dd>
+			<template v-if="BONUS[r.kind]"><dt>{{ r.kind === 'moon' ? 'Got there' : 'Brought back' }}</dt><dd class="won">{{ BONUS[r.kind] }}</dd></template>
+			<dt class="total">{{ r.lent ? 'Would have banked' : 'Banked' }}</dt><dd class="total">{{ format.coins(r.total) }}</dd>
 		</dl>
+		<p v-if="r.lent" class="hint">That one was borrowed. {{ game.state.rockets.length > 1 ? 'Yours is waiting on the pad.' : 'Yours is a barrel and a bucket: build up to it.' }}</p>
 		<p class="hint"><kbd>Space</kbd> to launch again</p>
 		<p v-if="gliding" class="hint quiet">or glide to a fuel can</p>
 		<p v-if="game.phase.value !== 'pad'" class="hint quiet"><kbd>Enter</kbd> for the pad</p>
@@ -44,6 +52,10 @@ const r = computed(() => props.game.result.value)
 .label i { font-style: normal; color: var(--ink-mute); }
 .height { margin: 8px 0 12px; font: 400 38px/1 var(--pixel); color: var(--ink); }
 .height b { display: block; margin-top: 8px; font: 400 11px var(--pixel); letter-spacing: 0.1em; color: var(--accent); }
+.goal { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 10px 12px; text-align: left; border: 1px solid var(--coin); }
+.goal p { margin: 0; font: 12px/1.4 var(--sans); color: var(--ink-soft); }
+.goal b { display: block; font: 400 13px var(--pixel); color: var(--coin); }
+.medal { width: 32px; height: 36px; }
 .coins { display: grid; grid-template-columns: 1fr auto; gap: 5px 0; margin: 0 0 14px; font: 12px var(--pixel); text-align: left; }
 dt { color: var(--ink-mute); }
 dd { margin: 0; padding-left: 12px; text-align: right; color: var(--coin); }
