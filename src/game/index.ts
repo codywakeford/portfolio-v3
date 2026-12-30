@@ -187,7 +187,8 @@ export function Game() {
 		mark: hangar.mark,
 		flight: () => run.value?.view() ?? null,
 		focus: () => run.value?.focus() ?? null,
-		best: () => state.best,
+		// the line to beat is only drawn in flight, so it never crosses the writing
+		best: () => phase.value === 'flight' ? state.best : 0,
 		tick: tick,
 	}
 

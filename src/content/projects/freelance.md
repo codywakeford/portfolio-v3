@@ -27,7 +27,7 @@ TypeScript, Vue, Nuxt and Firebase throughout. It was a fast education in finish
 
 I also tried teaming up, twice, thinking a company would reach a different part of the market than one freelancer. Neither lasted, and both taught me to agree who does what, and how we'll know it's working, before starting.
 
-The estate agency's owner, Sarah Carrino, wrote about working with me on LinkedIn afterwards:
+The estate agency's owner, Sarah Carrino, wrote about working with me [on LinkedIn](https://www.linkedin.com/feed/update/urn:li:activity:7297953450833690626/) afterwards:
 
 > I recently had the pleasure of working with Cody Wakeford to build my website from the ground up, and I can't recommend him highly enough!
 
