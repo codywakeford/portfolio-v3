@@ -72,6 +72,7 @@ function key(event: KeyboardEvent) {
 				</button>
 			</li>
 		</ol>
+		<p class="caption">{{ item.caption }}</p>
 	</section>
 </template>
 
@@ -145,8 +146,12 @@ button.frame:hover, button.frame:focus-visible { border-color: var(--rule-strong
 	text-shadow: 0 0 4px #000;
 }
 
+/* room for two lines, so choosing another never moves the page */
+.caption { grid-column: 1 / -1; min-height: 3em; margin: 0; font: 12px/1.5 var(--mono); color: var(--ink-soft); }
+
 @media (max-width: 640px) {
 	.viewer { grid-template-columns: minmax(0, 1fr); }
+	.caption { min-height: 4.5em; }
 	.column { flex-direction: row; height: auto; min-height: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; }
 	.column li { flex: 0 0 120px; }
 	button.frame { pointer-events: none; }

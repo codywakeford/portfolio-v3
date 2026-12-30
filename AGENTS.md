@@ -20,6 +20,7 @@ to have it only checked. To go back: `gcloud run services update-traffic portfol
 - A diagram is a component in `src/components/diagrams/`, built from `Node` and `Arrow`, answering one question; pages use it by its file name.
 - Colours, type and the glass hover (`.hit`) come only from `src/styles/theme.css`; the writing's look is `prose.css`. No cards: content sits on the sky.
 - The world behind the page (`src/world/`) is one WebGL picture in art pixels; the game at its foot is
-  `src/game/` (rules, no drawing) with its panels in `src/components/pad/`. `src/game/balance.ts` runs at
+  `src/game/` (rules, no drawing) with its panels in `src/components/pad/`. On a phone
+  the panels are `Bar.vue` and `Research.vue`, flown by `Touch.vue` (thumb) or `tilt.ts`; `screen.ts` says which. `src/game/balance.ts` runs at
   every build and throws if a new rocket would be slower or burn shorter than the one that found it.
 - Honesty is a hard line: no invented numbers, users or teammates. Everything claimed must be defensible.

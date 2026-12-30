@@ -39,8 +39,9 @@ for (const file of readdirSync(from)) {
 	else if (/\.(mp4|mov|webm)$/i.test(file)) {
 		const clip = join(videos, `${name}.mp4`)
 		if (stale(clip, source)) {
-			// H.264 plays everywhere; faststart lets it begin before it has all arrived; no sound, since it plays muted
-			run(source, ['ffmpeg', '-v', 'error', '-y', '-i', source, '-an', '-vf', "scale='min(1280,iw)':-2", '-c:v', 'libx264', '-crf', '26', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', clip])
+			// H.264 plays everywhere; faststart lets it begin before it has all arrived; no sound, since it plays muted; and light
+			// enough to start at once on a phone: 30 frames a second, 3 Mbit at the most
+			run(source, ['ffmpeg', '-v', 'error', '-y', '-i', source, '-an', '-vf', "scale='min(1280,iw)':-2", '-c:v', 'libx264', '-r', '30', '-crf', '26', '-maxrate', '3M', '-bufsize', '6M', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', clip])
 			made++
 		}
 		const poster = join(videos, `${name}.webp`)

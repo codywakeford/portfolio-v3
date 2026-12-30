@@ -17,6 +17,7 @@ import { Billows } from './billows'
 import { Drops } from './drops'
 import { Sky } from './sky'
 import { Guard, type Aim } from './guard'
+import { Gunner } from './gunner'
 import { Dash, type Side } from './dash'
 import { SURGE, Tricks, type Done } from './tricks'
 import { Weather } from './weather'
@@ -61,7 +62,7 @@ const COLD = ['hydrogen', 'methane', 'alcohol', 'kerosene']
 const SOOT = ['sugar', 'powder', 'perchlorate', 'kerosene', 'hypergolic']
 const SOOTY = 22
 
-const STILL: Input = { up: false, down: false, left: false, right: false }
+const STILL: Input = { up: false, down: false, turn: 0 }
 
 // best: m, the record it sets out to beat, and so which bands of the sky are new to it
 // deck: m the pad stands the rocket up; thrown: what a launch throws up off it, dust or steam
@@ -80,6 +81,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, thrown
 	const girth = Math.max(...opts.build.stages.map(s => s.d)) / 2
 	const sky = Sky({ level: opts.level, seed: opts.seed, busy: opts.tune.sky, girth: girth, lay: l => pickups.lay({ ...l, spanners: mending(l.cans) }) })
 	const guard = Guard({ figures: f, sky: sky, effects: effects, shot: () => did(tricks.link('smash') ?? { surge: 0, times: 1, text: 'Hit' }, RAM.pay) })
+	const gunner = Gunner()
 	const dash = Dash({ figures: f, laws: opts.tune.laws })
 	const tricks = Tricks({ figures: f })
 	const weather = Weather({ seed: opts.seed })
@@ -156,8 +158,9 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, thrown
 		noises: () => noises.splice(0),
 		tricks: () => tricks.state(),
 		arrived: () => arrived,
-		// aim: where the turret's pointed, if it's fitted, and whether it's firing
-		step(dt: number, input: Input, seeing: Sight, aim: Aim) {
+		// aim: where the turret's pointed, if it's fitted, and whether it's firing; 'self' leaves it to
+		// the turret
+		step(dt: number, input: Input, seeing: Sight, aim: Aim | 'self') {
 			sight = seeing
 			jolt = Math.max(0, jolt - dt)
 			if (end?.kind === 'moon') arrived += dt
@@ -210,7 +213,7 @@ export function Run(opts: { figures: Figures, build: Build, deck: number, thrown
 				const nozzles = end ? [] : lit()
 				burning = nozzles
 				sky.step(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y, pace: pace(body, craft), lift: opts.tune.laws.lift }, sight)
-				guard.step(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y }, aim, !end)
+				guard.step(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y }, aim === 'self' ? gunner.aim(DT, { x: seen.x, y: seen.y, vx: v.x, vy: v.y }, guard.ready() ? sky.list() : []) : aim, !end)
 				grace = Math.max(0, grace - DT)
 				// one that patches itself up, a point at a time
 				if (opts.mends !== null && !end && hull < f.health) {

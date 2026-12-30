@@ -17,10 +17,14 @@ import Card from './Card.vue'
 // rocket stands; roof: the top of the screen, as the pad stands at the foot of the page; width: the
 // window's; avoid: the panels' boxes
 export type Box = { left: number, top: number, right: number, bottom: number }
-const props = defineProps<{ game: Game, which: Which, x: number, y: number, hub: number, foot: number, roof: number, width: number, avoid: Box[] }>()
+// tap: a node's shown by a tap, and taken from its card. free: it's in a space of its own to be dragged
+// about, so it's drawn big enough for a thumb, and says how far it reaches from its hub
+export type Extent = { left: number, right: number, up: number, down: number }
+const props = defineProps<{ game: Game, which: Which, x: number, y: number, hub: number, foot: number, roof: number, width: number, avoid: Box[], tap?: boolean, free?: boolean }>()
 // short: px of the tree, at its smallest, above the top of the screen
-const emit = defineEmits<{ short: [px: number] }>()
+const emit = defineEmits<{ short: [px: number], reach: [extent: Extent] }>()
 
+const FREE = { fits: 0.9, wide: 0.82 }   // the size it's drawn when it's dragged about: a node's still a thumb across
 const LEAST = 0.75   // the smallest the tree is drawn
 const ROOF = 24      // px kept clear over the rim
 const MARGIN = 16    // px kept from the window's edges and the panels
@@ -69,6 +73,7 @@ function hits(spots: Spot[], fit: number) {
 }
 // the widest fan that clears the panels, or the narrowest if none does
 const layout = computed(() => {
+	if (props.free) return dragged()
 	let last = { spots: [] as Spot[], fit: 1 }
 	for (const low of LOWS) {
 		const spots = fan(nodes.value, root.value, { x: props.x, y: props.y }, props.hub, low, n => PACK[n.rocket ? 'rocket' : 'part'])
@@ -77,10 +82,29 @@ const layout = computed(() => {
 	}
 	return last
 })
+// the widest fan the screen takes; or, for a tree wider than that however it's spread, the closest-packed,
+// a little smaller
+function dragged() {
+	let first: Spot[] | null = null
+	for (const low of LOWS) {
+		const spots = fan(nodes.value, root.value, { x: props.x, y: props.y }, props.hub, low, n => PACK[n.rocket ? 'rocket' : 'part'])
+		first ??= spots
+		const aside = Math.max(...spots.map(s => Math.abs(s.x - props.x) + half(s).w))
+		if (aside * FREE.fits <= props.width / 2 - 8) return { spots: spots, fit: FREE.fits }
+	}
+	return { spots: first ?? [], fit: FREE.wide }
+}
 const spots = computed(() => layout.value.spots)
 const fit = computed(() => layout.value.fit)
 const rim = computed(() => Math.min(...spots.value.map(s => s.y - half(s).h)))
 watch(() => Math.max(0, (props.y - rim.value + ROOF) * fit.value - (props.y - props.roof)), px => emit('short', px), { immediate: true })
+const extent = computed<Extent>(() => ({
+	left: Math.max(...spots.value.map(s => props.x - s.x + half(s).w)) * fit.value,
+	right: Math.max(...spots.value.map(s => s.x - props.x + half(s).w)) * fit.value,
+	up: Math.max(...spots.value.map(s => props.y - s.y + half(s).h)) * fit.value,
+	down: Math.max(...spots.value.map(s => s.y - props.y + half(s).h)) * fit.value,
+}))
+watch(() => Object.values(extent.value).map(Math.round).join(), () => emit('reach', extent.value), { immediate: true })
 
 const owns = (id: string) => isRocket(id) ? props.game.state.rockets.includes(id) : id in props.game.state.owned
 const SHOWN: Offer['kind'][] = ['flying', 'owned', 'upgrade', 'max', 'buy']
@@ -160,7 +184,13 @@ function enter(id: string) {
 	hovered.value = id
 	hangar.ui.inspect = seen(id) === 'fog' ? null : { kind: isRocket(id) ? 'rocket' : 'part', id: id }
 }
+// what's been taken may be the hub now, or gone from the fan: nothing's looked at then
+watch(root, () => {
+	hovered.value = null
+	hangar.ui.inspect = null
+})
 function leave() {
+	if (props.tap) return
 	hovered.value = null
 	hangar.ui.inspect = null
 }
@@ -185,17 +215,17 @@ function leave() {
 			</svg>
 			<TreeNode
 				v-for="s in spots" :id="s.id" :key="s.id" :game="game" :rocket="s.rocket" :side="s.side" :x="s.x" :y="s.y"
-				:seen="seen(s.id)" :color="color(s.id)" :lit="lit.has(s.id)" :branch="BRANCH[s.id] ?? null"
+				:seen="seen(s.id)" :color="color(s.id)" :lit="lit.has(s.id)" :branch="BRANCH[s.id] ?? null" :tap="tap" :chosen="tap && hovered === s.id"
 				@enter="enter" @leave="leave" @take="hangar.take"
 			/>
 		</div>
-		<div v-if="card" ref="box" class="card" :style="{ left: `${card.x}px`, top: `${card.y}px` }">
+		<div v-if="card" ref="box" class="beside" :class="{ tap: tap, free: free }" :style="free ? undefined : { left: `${card.x}px`, top: `${card.y}px` }" @click.stop>
 			<p v-if="card.fog" class="fogged">Research further to find it</p>
-			<Card v-else :game="game" :id="card.id" />
+			<Card v-else :game="game" :id="card.id" :tap="tap" />
 		</div>
-		<div v-if="back" class="back" :style="{ left: `${x}px`, top: `${foot + UNDER}px` }">
+		<div v-if="back" class="back" :class="{ under: free }" :style="{ left: `${x}px`, top: `${foot + UNDER}px` }">
 			<TreeNode
-				:id="back" :game="game" :rocket="true" :side="false" :x="0" :y="0" seen="full" :color="color(back)" :lit="false" :small="true"
+				:id="back" :game="game" :rocket="true" :side="false" :x="0" :y="0" seen="full" :color="color(back)" :lit="false" :small="true" :tap="tap"
 				@enter="enter" @leave="leave" @take="hangar.take"
 			/>
 			<i class="hint">‹ Back to the {{ hangar.name(back) }}</i>
@@ -216,7 +246,11 @@ path.lit { stroke-width: 2.5; opacity: 1; stroke-dasharray: none; }
 .choice { fill: #0b0f18; stroke: var(--ink-soft); stroke-width: 1.5; }
 .fan { position: absolute; inset: 0; }
 .back { position: absolute; }
+.under .hint { left: 0 !important; top: 58px !important; transform: translateX(-50%); }
 .hint { position: absolute; left: 34px; top: -6px; font-style: normal; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-mute); white-space: nowrap; }
-.card { position: absolute; z-index: 3; }
+.beside { position: absolute; z-index: 3; }
+.beside.tap { pointer-events: auto; }
+/* dragged about, the card stays at the screen's foot */
+.beside.free { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: grid; justify-items: center; }
 .fogged { width: max-content; margin: 0; padding: 4px 8px; font-size: 11px; color: var(--ink-soft); background: #0a0d16; border: 1px solid var(--rule-strong); }
 </style>

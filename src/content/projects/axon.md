@@ -15,9 +15,11 @@ links:
 media:
   - image: terminal-first-reply
     caption: "Axon on first launch: Zeno, the default agent, in the terminal."
+  - image: fleet-terry-camera
+    caption: "An agent with a body: Terry, in Terraverse, seen from inside Fleet."
   - image: fleet-chat
-    caption: "The same agent in Fleet, inside VS Code."
-  - image: axon-site-hero
+    caption: "The default agent again, in Fleet, inside VS Code."
+  - image: axon-site-hero2
     caption: "axon.arclabs.it: docs, the registry and accounts."
 ---
 

@@ -17,6 +17,7 @@ defineProps<{ caption: string, label: string, width: number, height: number }>()
 				<slot />
 			</svg>
 		</div>
+		<p class="slide" aria-hidden="true">Slide it sideways to see it all ›</p>
 		<figcaption>{{ caption }}</figcaption>
 	</figure>
 </template>
@@ -36,5 +37,8 @@ defineProps<{ caption: string, label: string, width: number, height: number }>()
 .diagram .hot { fill: var(--accent-lo); stroke: var(--accent); }
 .diagram .lost { fill: rgba(245, 200, 74, 0.08); stroke: var(--coin); stroke-dasharray: 4 3; }
 .diagram .stop { stroke: var(--coin); stroke-width: 1.2; }
+/* where it's wider than the page: the sidebar goes at 900px, and the writing has 40px of margins */
+.diagram .slide { display: none; margin: 10px 0 0; font: 12px/1.5 var(--mono); color: var(--accent); }
+@media (max-width: 640px) { .diagram .slide { display: block; } }
 .diagram figcaption { margin-top: 12px; font: 12px/1.5 var(--mono); color: var(--ink-mute); }
 </style>

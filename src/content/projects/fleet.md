@@ -11,10 +11,14 @@ links:
   - label: Marketplace
     href: https://marketplace.visualstudio.com/items?itemName=arclabs.axon-fleet
 media:
+  - image: fleet-home
+    caption: "An agent's home in Fleet: start a session, or open its files."
+  - image: fleet-terry-camera
+    caption: "What Terry sees, live in Fleet: me, on a hillside in Terraverse. The conversation is beside it."
+  - image: fleet-terry-events
+    caption: "Everything the agent does, arriving live: senses, ticks and actions on one clock."
   - image: fleet-chat
     caption: "Talking to an agent in Fleet, with its other views a click away, top right."
-  - image: fleet-agent-home
-    caption: "An agent's home: what's running, what it did recently, and its files."
   - video: fleet-glade
     caption: "An earlier version: a creature in a grid world, with everything it senses on one timeline."
 ---
@@ -53,7 +57,11 @@ It claims no more than that. Fleet knows what a run read. It can't know which re
 
 My favourite view was an accident. The parts of a [cognet](/projects/cognet) declare what they read and write so the engine can put them in order. Those same declarations describe the whole mind, so Fleet can draw it: parts as boxes, beliefs as the wires between them.
 
+<Figure image="fleet-terry-brain" caption="The whole of Terry's mind, in three groups. Senses feed control, and control moves the body." />
+
 You don't have to look at all of it. Pick a few parts and see how they connect. While the agent runs, each lights up as it fires, and you watch information move through a mind like current through a circuit.
+
+<Figure image="fleet-terry-sense" caption="Inside one group: the two parts that sense, each running about twenty times a second." />
 
 ## Live and finished are the same thing
 

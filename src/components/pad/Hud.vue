@@ -12,7 +12,7 @@ import { levels } from '../../world/levels'
 // boosters) as segmented gauges and the hull as pips; at the bottom the throttle and the keys. As wide
 // as the site and centred on it. The gauges are chunky game pieces; what's read (the keys, the way out)
 // is the site's glass, in the game's pixel face.
-const props = defineProps<{ game: Game }>()
+const props = defineProps<{ game: Game, touch: boolean }>()
 const emit = defineEmits<{ end: [] }>()
 
 const SEGMENTS = 14
@@ -26,7 +26,8 @@ const f = computed(() => props.game.hangar.now.value.figures)
 const hud = props.game.hud
 const flying = computed(() => props.game.phase.value === 'flight')
 // what you'll have: what's caught is banked when the flight ends, and then it's in the coins
-const coins = computed(() => props.game.state.coins + (flying.value ? hud.sky : 0))
+// on a phone there's only room for what this flight has caught
+const coins = computed(() => props.touch ? hud.sky : props.game.state.coins + (flying.value ? hud.sky : 0))
 // lit segments, bottom up, and each one's colour from red at the foot to green at the top
 const lit = (share: number) => Math.ceil(share * SEGMENTS - 1e-9)
 const shade = (i: number) => `hsl(${Math.round(4 + (i / (SEGMENTS - 1)) * 116)} 62% 50%)`
@@ -43,7 +44,7 @@ watch(() => hud.sky, (now, was) => {
 </script>
 
 <template>
-	<div class="hud">
+	<div class="hud" :class="{ touch: touch }">
 		<div v-if="!arrived" class="height">
 			<p class="alt">{{ format.height(hud.alt) }}</p>
 			<p class="zone">{{ hud.zone }}</p>
@@ -51,7 +52,7 @@ watch(() => hud.sky, (now, was) => {
 			<div v-if="hud.chain > 0" class="chain"><b>×{{ hud.chain }}</b><span><i :style="{ width: `${hud.left * 100}%` }" /></span></div>
 		</div>
 
-		<button v-if="flying" class="glass clear end" type="button" @click.stop="emit('end')">Press <kbd>Esc</kbd> to return</button>
+		<button v-if="flying" class="glass clear end" type="button" @click.stop="emit('end')"><template v-if="touch">‹ Pad</template><template v-else>Press <kbd>Esc</kbd> to return</template></button>
 		<div v-if="!arrived" class="corner">
 			<p class="coins">{{ format.coins(coins) }}<span v-for="p in pops" :key="p.id" class="pop">+{{ p.n }}</span></p>
 		</div>
@@ -60,10 +61,10 @@ watch(() => hud.sky, (now, was) => {
 		<Calls v-if="!arrived" :game="game" />
 		<div v-if="hud.home && flying" class="home">
 			<p class="way" :class="{ over: hud.home.over }"><b v-if="!hud.home.over && hud.home.off < 0">◄</b>{{ hud.home.over ? 'Over the pad' : `Pad ${format.height(Math.abs(hud.home.off))}` }}<b v-if="!hud.home.over && hud.home.off > 0">►</b></p>
-			<p v-if="hud.home.light" class="burn"><kbd>W</kbd> Light the engine</p>
+			<p v-if="hud.home.light" class="burn"><kbd>{{ touch ? '▲' : 'W' }}</kbd> Light the engine</p>
 			<p v-else class="fall" :class="{ soft: hud.home.fall <= hud.home.soft }">Falling {{ format.speed(hud.home.fall) }} · touch down under {{ format.speed(hud.home.soft) }}</p>
 		</div>
-		<p v-if="hud.clean && flying" class="drop"><kbd>Space</kbd> Drop it now</p>
+		<p v-if="hud.clean && flying && !touch" class="drop"><kbd>Space</kbd> Drop it now</p>
 
 		<div v-if="!arrived" class="gauges">
 			<div class="gauge">
@@ -104,7 +105,7 @@ watch(() => hud.sky, (now, was) => {
 			</div>
 		</div>
 
-		<div v-if="flying && !arrived && !game.result.value" class="bottom">
+		<div v-if="flying && !arrived && !game.result.value && !touch" class="bottom">
 			<div v-if="f.throttle" class="box throttle">
 				<i :style="{ width: `${hud.throttle * 100}%` }" />
 				<span>{{ Math.round(hud.throttle * 100) }}%</span>
@@ -172,4 +173,26 @@ kbd { margin: 0 3px; padding: 0 4px; font: 10px var(--pixel); color: var(--ink-s
 .throttle span { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; text-shadow: 2px 2px 0 #000; }
 .keys { padding: 7px 12px; font-size: 11px; color: var(--ink-soft); white-space: nowrap; border-radius: var(--radius); }
 @keyframes blink { 50% { opacity: 0.35; } }
+
+/* a phone: the numbers smaller, and the gauges up the left side, where no thumb covers them */
+@media (max-width: 900px) {
+	.hud { --edge: calc(14px + env(safe-area-inset-left)); --lid: calc(14px + env(safe-area-inset-top)); }
+	.height { top: var(--lid); }
+	.alt { font-size: 27px; }
+	.zone { font-size: 9px; letter-spacing: 0.08em; }
+	.corner, .end { top: var(--lid); }
+	.end { min-height: 40px; padding: 0 12px; }
+	.coins { font-size: 17px; text-shadow: 2px 2px 0 #000; }
+	.gauges { bottom: auto; top: calc(var(--lid) + 58px); gap: 6px; align-items: flex-start; }
+	.column { width: 20px; gap: 1px; padding: 2px; }
+	.column i { height: 7px; }
+	.pips i, .jets i { height: 12px; }
+	.column.thin { width: 14px; }
+	.gauge .icon { width: 16px; height: 18px; }
+	.home { bottom: auto; top: 128px; }
+	.way { font-size: 16px; }
+	.drop { bottom: 200px; }
+	.keys { display: none; }
+	.throttle { width: 180px; }
+}
 </style>

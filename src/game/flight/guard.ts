@@ -9,7 +9,7 @@ import type { Effects } from './effects'
 import type { Sky } from './sky'
 import type { Dot } from '../../world/play'
 
-const SHOT = 140        // m/s a shot leaves the turret, on top of the rocket's own speed
+export const SHOT = 140        // m/s a shot leaves the turret, on top of the rocket's own speed
 const LIFE = 1.1        // s a shot flies before it's spent
 const SHOT_R = 1.6      // m: how near a flier a shot hits it
 const SHOT_PUSH = 30    // m/s a shot knocks what it hits along its way
@@ -37,6 +37,8 @@ export function Guard(opts: { figures: Figures, sky: Sky, effects: ReturnType<ty
 	let flare = 0
 
 	return {
+		// whether a shot would go, if it were asked for
+		ready: () => f.turret !== null && ammo > 0 && cooldown === 0,
 		// a step of the flight: the bubble charges, the turret fires if it's held and has shots, and the
 		// shots fly; from: the rocket's middle and velocity; live: it's flying, not ended
 		step(dt: number, from: { x: number, y: number, vx: number, vy: number }, aim: Aim, live: boolean) {

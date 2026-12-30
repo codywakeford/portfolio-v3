@@ -13,12 +13,18 @@ links:
   - label: Planning notes
     href: https://github.com/artificial-cognition-laboratories/terraverse/tree/master/.agents/planning
 media:
+  - video: terraverse-terry-follows
+    caption: "Asked in the chat to follow, Terry does. Terry is an Axon agent, with a body in Terraverse like any player's."
   - image: terraverse-game-planetarium
     caption: "A planet from orbit. Every part of it is a place you can stand."
+  - image: terraverse-game-river
+    caption: "Down on the ground: evening light over a river."
+  - image: terraverse-delve-camp
+    caption: "Delve, a dungeon crawler made as a Terraverse server. That's a monster in the camp."
   - video: terraverse-game-holdout-first-round
     caption: "Holdout, a zombies game made as a Terraverse server: an early first round."
-  - image: terraverse-game-main-menu
-    caption: "The game's main menu."
+  - image: terraverse-llm-house
+    caption: "A house in Holdout, built by a language model."
 ---
 
 ## Somewhere to put a mind

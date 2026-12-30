@@ -14,7 +14,7 @@ import { format } from './format'
 // star, so what's deep down a branch is there to be found but not yet known. A part at its top and on
 // the rocket has nothing left to ask: it draws in to a small lit one. branch: what kind of upgrade this
 // is the first of.
-const props = defineProps<{ game: Game, id: string, rocket: boolean, side: boolean, x: number, y: number, seen: 'full' | 'dim' | 'fog', color: string, lit: boolean, small?: boolean, branch?: string | null }>()
+const props = defineProps<{ game: Game, id: string, rocket: boolean, side: boolean, x: number, y: number, seen: 'full' | 'dim' | 'fog', color: string, lit: boolean, small?: boolean, branch?: string | null, tap?: boolean, chosen?: boolean }>()
 const emit = defineEmits<{ enter: [id: string], leave: [], take: [id: string] }>()
 
 const hangar = props.game.hangar
@@ -41,6 +41,8 @@ const level = computed(() => props.game.state.owned[props.id] ?? -1)
 const name = computed(() => props.rocket && !props.small && props.seen !== 'fog' ? lineage(rocketOf(props.id).lineage).name : null)
 
 function click() {
+	// a finger looks first: its card takes it
+	if (props.tap) return emit('enter', props.id)
 	if (usable.value) emit('take', props.id)
 }
 function right(e: MouseEvent) {
@@ -53,7 +55,7 @@ function right(e: MouseEvent) {
 <template>
 	<button
 		type="button" class="node"
-		:class="[offer.kind, seen, { spent: offer.kind === 'max' && offer.on, rocket: rocket, part: !rocket, side: side, usable: usable, lit: lit, small: small, off: off }]"
+		:class="[offer.kind, seen, { spent: offer.kind === 'max' && offer.on, rocket: rocket, part: !rocket, side: side, usable: usable, lit: lit, chosen: chosen, small: small, off: off }]"
 		:style="{ left: `${x}px`, top: `${y}px`, '--line': color }"
 		@mouseenter="emit('enter', id)" @mouseleave="emit('leave')" @click.stop="click" @contextmenu="right"
 	>
@@ -92,6 +94,7 @@ function right(e: MouseEvent) {
 .max .frame { background: color-mix(in srgb, var(--line) 16%, #080b12); }
 .buy.usable .frame, .upgrade.usable .frame { box-shadow: 0 0 0 1px var(--line), 0 0 14px color-mix(in srgb, var(--line) 45%, transparent), 3px 3px 0 rgba(0, 0, 0, 0.5); }
 .usable:hover .frame { background: rgba(20, 30, 50, 0.96); transform: translateY(-2px); }
+.chosen .frame { outline: 2px solid var(--ink); outline-offset: 3px; }
 .lit .frame { border-color: var(--line); }
 
 /* a step past what's yours, or closed: there, but dim */

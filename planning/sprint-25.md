@@ -1,5 +1,7 @@
 # Sprint 25: the game on a phone
 
+_Planned and built 2026-12-30._
+
 The aim: as good on a phone as on a keyboard, not a cut-down version. The flight's rules stay the same; what
 changes is how you steer, how much you see, and how the pad is laid out.
 
@@ -45,3 +47,20 @@ changes is how you steer, how much you see, and how the pad is laid out.
 - Someone new can launch, steer and catch a coin on a phone without being told how.
 - Every way through a pattern is on the screen in time to reach it.
 - The desktop flies exactly as it did.
+
+## Built
+
+All seven steps. What came out differently from the plan:
+
+- **The thumb goes anywhere**, not only on the left, so either hand can fly.
+- **A phone turned on its side** waits, and asks to be turned back: there's no sky over the rocket that way up.
+- **Tall rockets are drawn smaller still** on a phone, or the Moonshot fills the sky it's flown through.
+- **The canvas is as tall as the window ever gets**, so the address bar sliding away doesn't paint the land again.
+
+Checked:
+
+- The desktop's flights match the last version's exactly: 30 flights under random keys, no difference.
+- The same autopilot, seeing only what's on its screen, is hit about as often a minute on a phone as on a desktop.
+- Launching, steering, tilting, dropping a stage, buying a part and pausing, all by touch in an emulated phone.
+
+Not checked: a real phone. How the thumb and the tilt feel, an iPhone's permission for tilt, and its frame rate.

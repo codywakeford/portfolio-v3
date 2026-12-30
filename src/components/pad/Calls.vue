@@ -44,6 +44,12 @@ p { margin: 0; }
 .trick { font: 400 20px/1 var(--pixel); color: #fff2c4; text-shadow: 3px 3px 0 #000; white-space: nowrap; animation: trick 1.1s steps(14) both; }
 .trick.good { color: #9ff0b8; }
 .trick b { margin-left: 8px; font: 400 14px var(--pixel); color: var(--coin); }
+@media (max-width: 900px) {
+	.band { top: 150px; font-size: 19px; padding: 0 60px; }
+	.band.space { top: 150px; font-size: 26px; }
+	.tricks { margin-left: 0; top: 40%; justify-items: center; }
+	.trick { font-size: 16px; }
+}
 @keyframes band { 0% { opacity: 0; letter-spacing: 0.3em; } 14%, 78% { opacity: 1; letter-spacing: 0.04em; } 100% { opacity: 0; } }
 @keyframes trick { 0% { opacity: 0; transform: translateY(10px) scale(1.25); } 14%, 65% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
 @media (prefers-reduced-motion: reduce) { .band, .trick { animation: none; } }

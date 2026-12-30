@@ -12,6 +12,10 @@
 	# /projects/axon is projects/axon.html; a trailing slash goes to the one address
 	@slash path_regexp page ^(/projects/[a-z0-9-]+)/$
 	redir @slash {re.page.1} 308
+	# pages that have moved
+	redir /projects/axon-site /projects/platform 308
+	redir /projects/terraverse-cli /projects/terraverse-platform 308
+	redir /projects/terraverse-community /projects/terraverse-site 308
 	try_files {path} {path}.html
 
 	header {
@@ -28,7 +32,7 @@
 	}
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 	@media {
-		path /images/* /videos/* /favicon.svg
+		path /images/* /videos/* /favicon.svg /share.jpg
 		file
 	}
 	header @media Cache-Control "public, max-age=86400"

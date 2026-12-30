@@ -10,13 +10,14 @@ const Perf = import.meta.env.DEV ? defineAsyncComponent(() => import('../dev/Per
 const props = defineProps<{ ground: () => number | null, play: Play }>()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
+const box = ref<HTMLElement | null>(null)
 const world = ref<World | null>(null)
 
 onMounted(() => {
 	if (!canvas.value) throw new Error('World: no canvas')
 	const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 	try {
-		world.value = World({ canvas: canvas.value, ground: props.ground, play: props.play, still: still })
+		world.value = World({ canvas: canvas.value, ground: props.ground, tall: () => box.value?.clientHeight ?? window.innerHeight, play: props.play, still: still })
 	}
 	catch (error) {
 		// the page still reads on the plain night behind it; say why the sky is missing
@@ -29,14 +30,15 @@ onBeforeUnmount(() => world.value?.dispose())
 </script>
 
 <template>
-	<div class="world" aria-hidden="true">
+	<div ref="box" class="world" aria-hidden="true">
 		<canvas ref="canvas" class="canvas" />
 	</div>
 	 <component :is="Perf" v-if="Perf && world" class="perf" :loop="world.loop" :renderer="world.renderer" />
 </template>
 
 <style scoped>
-.world { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--night); }
+/* as tall as a phone's window gets, so its address bar sliding away uncovers sky already drawn */
+.world { position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; z-index: -1; overflow: hidden; background: var(--night); }
 .canvas { display: block; }
 .perf { position: fixed; left: 12px; top: 10px; z-index: 10; }
 </style>

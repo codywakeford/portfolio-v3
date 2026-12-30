@@ -39,4 +39,9 @@ const best = computed(() => props.game.state.best)
 .mark.past { background: #f1ead8; }
 .best { left: -8px; right: -8px; height: 2px; background: #f5c84a; }
 .here { left: -5px; width: 16px; height: 6px; margin-bottom: -3px; background: #fff; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6); }
+@media (max-width: 900px) {
+	.climb { right: calc(18px + env(safe-area-inset-right)); top: calc(112px + env(safe-area-inset-top)); transform: none; }
+	.goal { width: 16px; height: 18px; }
+	.track { height: 22vh; width: 4px; }
+}
 </style>

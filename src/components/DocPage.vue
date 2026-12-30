@@ -59,13 +59,22 @@ function glyph(link: { label: string, href: string }): Glyph {
 
 const body = ref<HTMLElement | null>(null)
 
+const address = () => `${site.url}${route.path === '/' ? '/' : route.path}`
 useHead({
-	title: () => page.value ? `${title.value} · ${site.name}` : site.name,
+	title: () => page.value ? `${title.value} · ${site.name}` : `${site.name} · ${site.title}`,
+	link: [{ rel: 'canonical', href: address }],
 	meta: [
 		{ name: 'description', content: () => summary.value },
 		{ property: 'og:title', content: () => page.value ? title.value : site.name },
 		{ property: 'og:description', content: () => summary.value },
 		{ property: 'og:type', content: 'website' },
+		{ property: 'og:url', content: address },
+		// the picture a shared link shows: the launch pad at dusk, his name over it (public/share.jpg)
+		{ property: 'og:image', content: `${site.url}/share.jpg` },
+		{ property: 'og:image:width', content: '1200' },
+		{ property: 'og:image:height', content: '630' },
+		{ property: 'og:image:alt', content: `${site.name}: a rocket on its launch pad by a lake at dusk` },
+		{ name: 'twitter:card', content: 'summary_large_image' },
 	],
 })
 </script>

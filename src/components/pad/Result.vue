@@ -9,7 +9,8 @@ import Glyph from './Glyph.vue'
 // earned, and how to go again. It's up as soon as there's nothing left to fly: over a glide with the
 // tanks dry (and away again if a fuel can's caught), over a wreck, and on the pad after a return, until
 // the next launch or a tree opened. The site's glass, in the game's pixel face.
-const props = defineProps<{ game: Game }>()
+const props = defineProps<{ game: Game, touch: boolean }>()
+const emit = defineEmits<{ again: [], home: [] }>()
 const gliding = computed(() => props.game.phase.value === 'flight')
 
 const TITLE = { spent: 'Out of fuel', crashed: 'Crashed', returned: 'Returned', landed: 'Landed', home: 'Back on the pad', moon: 'On the Moon' }
@@ -35,14 +36,18 @@ const r = computed(() => props.game.result.value)
 			<dt class="total">{{ r.lent ? 'Would have banked' : 'Banked' }}</dt><dd class="total">{{ format.coins(r.total) }}</dd>
 		</dl>
 		<p v-if="r.lent" class="hint">That one was borrowed. {{ game.state.rockets.length > 1 ? 'Yours is waiting on the pad.' : 'Yours is a barrel and a bucket: build up to it.' }}</p>
-		<p class="hint"><kbd>Space</kbd> to launch again</p>
+		<div v-if="touch && game.phase.value !== 'pad'" class="choose">
+			<button type="button" class="again" @click="emit('again')">Launch again</button>
+			<button type="button" @click="emit('home')">The pad</button>
+		</div>
+		<p v-else-if="!touch" class="hint"><kbd>Space</kbd> to launch again</p>
 		<p v-if="gliding" class="hint quiet">or glide to a fuel can</p>
-		<p v-if="game.phase.value !== 'pad'" class="hint quiet"><kbd>Enter</kbd> for the pad</p>
+		<p v-if="!touch && game.phase.value !== 'pad'" class="hint quiet"><kbd>Enter</kbd> for the pad</p>
 	</section>
 </template>
 
 <style scoped>
-.result { position: fixed; left: 50%; top: 18vh; transform: translateX(-50%); width: 340px; padding: 18px 20px; border-radius: var(--radius); z-index: 5; text-align: center; font-family: var(--pixel); }
+.result { position: fixed; left: 50%; top: 18vh; transform: translateX(-50%); width: min(340px, calc(100vw - 32px)); padding: 18px 20px; border-radius: var(--radius); z-index: 5; text-align: center; font-family: var(--pixel); }
 /* returned to the pad, it's part of the game, not the screen: it scrolls with the page, where it
    would be in the sky over the pad seen whole (the pad's box ends at the page's foot) */
 .result.docked { position: absolute; top: calc(100% - 82vh); }
@@ -64,6 +69,9 @@ dd { margin: 0; padding-left: 12px; text-align: right; color: var(--coin); }
 .total { padding-top: 6px; border-top: 1px solid var(--rule); color: var(--ink); }
 dd.total { color: var(--coin); }
 kbd { margin-left: 8px; padding: 1px 5px; font: 10px var(--pixel); color: var(--ink-soft); border: 1px solid var(--rule-strong); border-radius: 2px; }
+.choose { display: grid; grid-template-columns: 1.6fr 1fr; gap: 8px; }
+.choose button { height: 46px; font: 12px var(--pixel); color: var(--ink); background: rgba(8, 11, 18, 0.5); border: 1px solid var(--rule-strong); border-radius: var(--radius); touch-action: manipulation; }
+.choose .again { background: rgba(47, 111, 214, 0.55); border-color: var(--accent); }
 .hint { margin: 10px 0 0; font: 11px var(--pixel); color: var(--ink-mute); }
 .hint.quiet { margin-top: 6px; opacity: 0.75; }
 .hint kbd { margin: 0 2px; }

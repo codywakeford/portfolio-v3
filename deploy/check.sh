@@ -20,4 +20,6 @@ expect 200 /
 expect 200 "$script"
 expect 200 /projects/axon
 expect 200 /projects/terraverse
+expect 200 /share.jpg
+expect 308 /projects/axon-site
 expect 404 /nothing-here

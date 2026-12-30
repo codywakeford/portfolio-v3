@@ -6,7 +6,7 @@ import type { Laws } from './tune'
 
 const DT = 1 / 40
 const LONG = 900  // s: a flight this long has shown what it can do
-const STILL = { up: false, down: false, left: false, right: false }
+const STILL = { up: false, down: false, turn: 0 }
 
 export type Prediction = {
 	apogee: number  // m: the highest its foot gets

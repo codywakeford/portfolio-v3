@@ -15,6 +15,16 @@ links:
 media:
   - video: terraverse-game-holdout-first-round
     caption: "Holdout, built only on the public mod API: an early first round."
+  - image: terraverse-delve-camp
+    caption: "Delve, on the same API: another kind of game altogether."
+  - image: terraverse-delve-tree
+    caption: "Delve's skill tree, a screen written as a Vue component."
+  - image: terraverse-delve-wilds
+    caption: "Outside Delve's camp."
+  - image: terraverse-llm-lodge
+    caption: "A lodge in Holdout, built by a language model."
+  - image: terraverse-llm-yard
+    caption: "The yard outside, with its watchtower."
   - image: terraverse-game-library
     caption: "Mods in the game's library."
   - image: terraverse-docs
@@ -74,6 +84,8 @@ hut.stairs("hut stairs", { at: [2, 2], toward: "north", width: 2 })
 ```
 
 It works by **names and relations, not positions**. "A door in the south wall" can't end up floating in a field. Then the scene is [checked](https://terraverse.arclabs.it/docs/cli/view) before it's ever built: can you walk to every room, does each window look out on open ground? It's drawn from several angles too, so whoever wrote it, a person or an agent, can look and try again.
+
+<Figure image="terraverse-llm-house" caption="A house in Holdout, built by a language model through this API." />
 
 The largest scene so far is [a town of thirteen buildings](https://github.com/artificial-cognition-laboratories/terraverse/blob/925326c18a83382859d96802b5cd2db3f6881b4a/registry/servers/holdout/mods/horde/server/town/index.ts), with an inn, a bank vault and a chapel. That check caught a shop wall standing in front of the sheriff's window.
 

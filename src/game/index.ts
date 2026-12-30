@@ -78,10 +78,14 @@ export function Game() {
 
 	const sound = Sound()
 	const phase = ref<Phase>('pad')
-	const input = reactive<Input>({ up: false, down: false, left: false, right: false })
+	const input = reactive<Input>({ up: false, down: false, turn: 0 })
 	// the mouse over the game, in CSS pixels from the window's top left: where a turret aims, and whether
 	// it's firing
 	const pointer = reactive({ x: 0, y: 0, over: false, down: false })
+	// played by touch: the turret aims itself
+	const touch = ref(false)
+	// a flight held still, till the player's back
+	const paused = ref(false)
 	// the flight as the panels show it: the stage burning (from 0) and its fuel, as a share of its tank
 	const hud = reactive({ alt: 0, speed: 0, stage: 0, fuel: 1, boost: 0, throttle: 1, apogee: 0, sky: 0, dry: 0, hull: 0, zone: '', ammo: null as number | null, charges: null as number | null, charging: 0, dashes: null as number | null, recharging: 0, clean: false, window: 0, chain: 0, left: 0, view: 0, surge: 0, calls: [] as Call[], home: null as Home | null })
 	const result = ref<Result | null>(null)
@@ -130,10 +134,10 @@ export function Game() {
 
 	const tick = (dt: number, sight: Sight, point: Point) => {
 		const r = run.value
-		if (!r) return
+		if (!r || paused.value) return
 		const flying = phase.value === 'flight'
-		const aim = { at: pointer.over ? point(pointer.x, pointer.y) : null, firing: flying && pointer.down }
-		r.step(dt, flying ? input : { up: false, down: false, left: false, right: false }, sight, aim)
+		const aim = touch.value ? 'self' as const : { at: pointer.over ? point(pointer.x, pointer.y) : null, firing: flying && pointer.down }
+		r.step(dt, flying ? input : { up: false, down: false, turn: 0 }, sight, aim)
 		const b = r.body()
 		const f = hangar.now.value.figures
 		const stage = current(f, b.tanks)
@@ -195,6 +199,17 @@ export function Game() {
 		phase: phase,
 		input: input,
 		pointer: pointer,
+		touch: touch,
+		paused: paused,
+		pause() {
+			if (phase.value === 'pad' || paused.value) return
+			paused.value = true
+			sound.quiet()
+		},
+		resume() {
+			paused.value = false
+			sound.wake()
+		},
 		hud: hud,
 		// a turret's fitted to what's flying: the mouse aims it
 		armed: computed(() => (run.value?.figures().turret ?? null) !== null),
@@ -213,6 +228,7 @@ export function Game() {
 			hangar.clear()
 			result.value = null
 			pointer.down = false
+			paused.value = false
 			flights++
 			ended = 0
 			run.value = Run({ figures: now.figures, build: now.build, deck: pad(art(now.ship.pad)).deck, thrown: pad(art(now.ship.pad)).thrown, seed: flights * 977 + Math.floor(state.best), level: LEVEL, tune: hangar.loan.value ? kinder(tune.now) : tune.now, best: hangar.loan.value ? Infinity : state.best, mends: hangar.loan.value ? LOAN.mends : null })

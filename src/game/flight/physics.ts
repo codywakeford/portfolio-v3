@@ -42,7 +42,8 @@ export type Body = {
 // the seed of its drift, and the laws it flies under
 export type Craft = { figures: Figures, lengths: number[], seed: number, laws: Laws }
 
-export type Input = { up: boolean, down: boolean, left: boolean, right: boolean }
+// turn: how hard it's steered, from -1 (left) to 1 (right): a key is all of it, a thumb or a tilt any of it
+export type Input = { up: boolean, down: boolean, turn: number }
 
 // how a flight ends, when it does; one broken up in the air says what by. One down with its tanks dry
 // is spent, not crashed (index.ts). A ship with flaps falls back, and touching down gently is landed,
@@ -93,7 +94,8 @@ export function step(b: Body, c: Craft, input: Input, dt: number, drop: boolean)
 	// the nose: the rate it works towards, and how quickly it gets there
 	// engines that swing turn it harder, but only while they're burning
 	const turn = (f.turn + (burning ? f.vector : 0)) * Math.PI / 180
-	const steer = ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * turn
+	const hand = turn > 0 ? clamp(input.turn, -1, 1) : 0
+	const steer = hand * turn
 	let target = steer
 	if (f.stable && !burning && speed > 2 && steer === 0) target = wrap(Math.atan2(ux, uy) - b.angle) * VANE * Math.min(1, speed / 20)
 	// falling back on flaps it lies flat, or swings upright lit, and A/D steer the glide, not the nose
@@ -110,14 +112,14 @@ export function step(b: Body, c: Craft, input: Input, dt: number, drop: boolean)
 	const railed = !b.left || alt < f.rail
 	const spin = railed ? 0 : b.spin + (target - b.spin) * Math.min(1, grip * dt)
 	const angle = railed ? 0 : wrap(b.angle + spin * dt)
-	const gimbal = b.gimbal + (-Math.sign(steer) * GIMBAL - b.gimbal) * Math.min(1, 12 * dt)
+	const gimbal = b.gimbal + (-hand * GIMBAL - b.gimbal) * Math.min(1, 12 * dt)
 
 	if (falling) {
 		// coming back: gravity, the air under its flaps, A/D sliding it sideways; or lit, pushing along
 		// its nose, to slow and set down
 		const G = LANDING.gravity
 		const k = G / (LANDING.fall * LANDING.fall) * (burning ? 0.2 : f.flap / FLAPS)
-		ux += ((burning ? Math.sin(angle) * LANDING.push * throttle : Math.sign(steer) * LANDING.glide * G) - k * speed * ux) * dt
+		ux += ((burning ? Math.sin(angle) * LANDING.push * throttle : hand * LANDING.glide * G) - k * speed * ux) * dt
 		uy += ((burning ? Math.cos(angle) * LANDING.push * throttle : 0) - G - k * speed * uy) * dt
 	}
 	else {

@@ -10,7 +10,7 @@ import { PREDICT, ROWS } from './rows'
 // The right panel's foot: what the ship adds up to and what it'll do, how long each stage burns
 // as a bar, and the launch button, or why it can't launch. While a rocket of the tree, or a part's
 // upgrade, is hovered, every figure shows what it would become.
-const props = defineProps<{ game: Game }>()
+const props = defineProps<{ game: Game, bare?: boolean }>()
 const emit = defineEmits<{ launch: [] }>()
 const hangar = props.game.hangar
 
@@ -42,7 +42,7 @@ const refusal = computed(() => hangar.now.value.refusal)
 </script>
 
 <template>
-	<section class="panel glass clear" @click.stop>
+	<section class="panel glass clear" :class="{ bare: bare }" @click.stop>
 		<div class="head">
 			<p class="name">{{ yours.name }}</p>
 			<p class="note">{{ lent ? 'On loan: an easy sky and a hull that mends itself. Its earnings aren\'t kept.' : yours.note }}</p>
@@ -69,17 +69,22 @@ const refusal = computed(() => hangar.now.value.refusal)
 			</div>
 		</div>
 
+		<template v-if="!bare">
 		<button class="launch" type="button" :class="{ refused: refusal }" :disabled="refusal !== null" @click="emit('launch')">
 			<template v-if="refusal">{{ refusal.reason }}</template>
 			<template v-else>Launch <kbd>Space</kbd></template>
 		</button>
 		<button v-if="lent" class="lend" type="button" @click="game.handBack()">Hand it back</button>
 		<button v-else-if="!game.state.rockets.includes(LENT)" class="lend" :class="{ fresh: !game.state.borrowed }" type="button" @click="game.borrow()">{{ game.state.borrowed ? 'Borrow the Moonshot' : 'Two minutes? Fly the big one' }}</button>
+		</template>
 	</section>
 </template>
 
 <style scoped>
 .panel { width: 272px; padding: 12px 14px; border-radius: var(--radius); font-family: var(--pixel); }
+/* the figures alone, for a sheet that has its own buttons */
+.panel.bare { width: auto; padding: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; border: 0; box-shadow: none; }
+.bare .head { height: auto; }
 .label { margin: 0; font: 10.5px var(--pixel); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-mute); }
 .head { height: 64px; overflow: hidden; }
 .name { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 4px; font: 13px var(--pixel); color: var(--ink); white-space: nowrap; }

@@ -8,7 +8,7 @@ import { build, refusal, type Ship } from './ship'
 import { figures, type Owned } from './figures'
 import { predict } from './predict'
 import { isRocket, rocket } from './rockets'
-import { closer, done, home, needs } from './tree'
+import { TREE, closer, done, home, needs } from './tree'
 import { aboard, brought, choice, fit, type Fitted } from './fit'
 import { height, remaining } from '../world/art'
 import { levels } from '../world/levels'
@@ -41,6 +41,13 @@ const TOP = levels[0].destination.alt
 
 // the tallest a rocket is drawn on the pad, in pixels: past it the whole world is drawn smaller
 const FIT = 250
+// and on a phone, where a tall one would fill the sky it has to be flown through
+const PHONE = { across: 600, fit: 175 }
+
+// m of sky a narrow screen shows either side of the rocket, about: the way through a hard wall can be
+// 46 m off its line (patterns.ts), and has to be in sight to be flown to. And the smallest it's drawn
+const ASIDE = 56
+const LEAST = 3
 
 // tune: the laws and each rocket's feel, which its figures follow live
 export function Hangar(opts: { state: HangarState, tune: Tune }) {
@@ -51,6 +58,8 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 		inspect: null as Inspect | null,  // under the pointer
 		pointing: null as Which | null,   // the rocket or the pad under the pointer: all of it is traced
 	})
+	// px across the window: a narrow one shows the world smaller
+	const screen = ref(Infinity)
 	// dev only: a ship put on the pad as it is, until a rocket is chosen
 	const trial = ref<Ship | null>(null)
 
@@ -148,6 +157,7 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 
 	return {
 		ui: ui,
+		screen: screen,
 		trial: trial,
 		loan: loan,
 		// the rocket on the pad: the player's, or the one lent
@@ -156,9 +166,11 @@ export function Hangar(opts: { state: HangarState, tune: Tune }) {
 		preview: preview,
 		offer: offer,
 		name: name,
+		// how many things in the tree could be bought now
+		bargains: computed(() => TREE.filter(n => { const o = offer(n.id); return (o.kind === 'buy' || (o.kind === 'upgrade' && o.on)) && o.afford }).length),
 		// pixels a metre on the pad: a tall rocket is drawn smaller, in half-pixel steps so sprites are
 		// baked at only a few scales. From the ship as it stands, so a preview never zooms under the pointer
-		ppm: computed(() => Math.min(near(rocket(loan.value?.id ?? state.rocket).pace), Math.floor(FIT / Math.max(1, height(now.value.build)) * 2) / 2)),
+		ppm: computed(() => Math.min(Math.max(LEAST, Math.round(screen.value / 2 / ASIDE * 2) / 2), near(rocket(loan.value?.id ?? state.rocket).pace), Math.floor((screen.value <= PHONE.across ? PHONE.fit : FIT) / Math.max(1, height(now.value.build)) * 2) / 2)),
 		// how the world traces a piece of the pad rocket: the one whose part is under the pointer
 		mark: (socket: string): Mark => {
 			if (ui.pointing) return (socket === 'pad') === (ui.pointing === 'pad') ? 'hover' : null

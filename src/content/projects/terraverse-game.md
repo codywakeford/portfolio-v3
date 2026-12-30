@@ -13,6 +13,14 @@ links:
 media:
   - image: terraverse-game-planetarium
     caption: "The planetarium: from orbit down to a single block."
+  - image: terraverse-game-river
+    caption: "Evening light over a river."
+  - image: terraverse-game-far-view
+    caption: "Forest out to the horizon. Land further off is drawn in less detail."
+  - image: terraverse-game-armour
+    caption: "In the forest, in armour."
+  - image: terraverse-floragen
+    caption: "Floragen, the tool that grows plant species: an apricot."
   - image: terraverse-game-create-world-earth
     caption: "Choosing a world."
   - image: terraverse-game-wiki
