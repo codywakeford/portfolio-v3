@@ -12,7 +12,7 @@ export const site = {
 	mobile: '07570 068765',
 	place: 'Greater Manchester, UK',
 	// where it's served, for the links and the picture a shared page carries: it has to be an address that answers
-	url: 'https://portfolio-t53zrgvpga-ew.a.run.app',
+	url: 'https://codywakeford.arclabs.it',
 	// the overview's facts strip, as a project page shows its role and years
 	facts: [
 		{ label: 'Based', value: 'Greater Manchester · remote or hybrid' },

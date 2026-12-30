@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // The CV: on screen in the site's own look, and on paper as one plain A4 page with nothing of the site around it.
 // Its links are whole addresses, so they still work from a saved PDF; clicked here, they move within the site.
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useHead } from '@unhead/vue'
+import Icon from './Icon.vue'
 import { cv } from '../content/cv'
 import { site } from '../site'
 
@@ -17,6 +19,34 @@ function follow(event: MouseEvent, to: string) {
 	router.push(to)
 }
 const print = () => window.print()
+
+// the whole CV as plain text, for the application forms that want it pasted in
+const text = () => [
+	site.name,
+	cv.title,
+	[site.place, site.email, site.mobile].join(' | '),
+	[site.url, github, linkedin].join(' | '),
+	'',
+	cv.profile,
+	'',
+	'EXPERIENCE',
+	...cv.jobs.flatMap(job => [
+		'',
+		`${job.role}, ${job.at} (${job.years})`,
+		...(job.text ? [job.text] : []),
+		...(job.work ?? []).map(w => `- ${w.name}, ${w.kind}. ${w.text}`),
+	]),
+	'',
+	'SKILLS',
+	'',
+	...cv.skills.map(s => `${s.label}: ${s.text}`),
+].join('\n')
+const copied = ref(false)
+async function copy() {
+	await navigator.clipboard.writeText(text())
+	copied.value = true
+	setTimeout(() => { copied.value = false }, 1400)
+}
 
 // the title is also the name a browser gives the saved PDF
 useHead({
@@ -39,7 +69,11 @@ useHead({
 				<h1>{{ site.name }}</h1>
 				<p class="title">{{ cv.title }}</p>
 			</div>
-			<button type="button" class="print hit" @click="print">Print or save as PDF</button>
+			<div class="tools">
+				<a class="hit" href="/cody-wakeford-cv.pdf" download aria-label="Download as PDF" title="Download as PDF"><Icon name="download" /></a>
+				<button type="button" class="hit" aria-label="Print" title="Print" @click="print"><Icon name="printer" /></button>
+				<button type="button" class="hit" :class="{ done: copied }" :aria-label="copied ? 'Copied' : 'Copy as text'" :title="copied ? 'Copied' : 'Copy as text'" @click="copy"><Icon :name="copied ? 'check' : 'copy'" /></button>
+			</div>
 		</header>
 		<p class="reach">
 			<span>{{ site.place }}</span>
@@ -80,7 +114,10 @@ useHead({
 .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
 h1 { margin: 0; font-size: 44px; line-height: 1.05; font-weight: 560; letter-spacing: -0.035em; color: var(--ink); }
 .title { margin: 10px 0 0; font-size: 17px; color: var(--ink); }
-.print { flex: none; margin-top: 6px; padding: 7px 13px; border: 1px solid var(--rule-strong); background: none; font: 12px/1.5 var(--mono); color: var(--accent); cursor: pointer; }
+.tools { flex: none; display: flex; gap: 4px; margin-top: 4px; }
+.tools > * { display: flex; padding: 9px; font-size: 19px; color: var(--ink-soft); cursor: pointer; }
+.tools > :not(:hover) { background: none; }
+.tools .done { color: #5fd38d; }
 .reach { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 16px 0 0; font: 12px/1.7 var(--mono); }
 .reach a { text-decoration: none; }
 .reach a:hover { color: var(--accent); }
@@ -103,7 +140,9 @@ dt { color: var(--ink); }
 dd { margin: 0; }
 
 @media (max-width: 640px) {
-	.top { flex-direction: column; gap: 14px; }
+	.top { flex-direction: column; gap: 10px; }
+	.tools { margin: 0 0 0 -12px; }
+	.tools > * { padding: 12px; font-size: 20px; }
 	h1 { font-size: 36px; }
 	h3 { flex-wrap: wrap; gap: 2px 16px; }
 	dl div { grid-template-columns: 1fr; gap: 0; margin-top: 12px; }
@@ -113,8 +152,8 @@ dd { margin: 0; }
 	.cv { max-width: none; font-size: 9.6pt; line-height: 1.4; color: #222; }
 	h1 { font-size: 21pt; color: #000; }
 	.title { margin-top: 3pt; font-size: 11pt; color: #000; }
-	.print { display: none; }
-	.reach { margin-top: 5pt; gap: 0 12pt; font: 8.6pt/1.5 var(--sans); color: #222; }
+	.tools { display: none; }
+	.reach { margin-top: 5pt; justify-content: space-between; gap: 0 6pt; font: 8.2pt/1.5 var(--sans); color: #222; }
 	.profile { margin-top: 9pt; font-size: 10pt; color: #000; }
 	h2 { margin-top: 13pt; padding-bottom: 2pt; border-color: #999; font: 600 8.6pt/1.3 var(--sans); letter-spacing: 0.08em; color: #000; }
 	.job { margin-top: 8pt; }
@@ -133,11 +172,13 @@ dd { margin: 0; }
 <style>
 /* on paper there's only the CV: no sky, no sidebar, no launch pad */
 @media print {
-	@page { size: A4; margin: 13mm 15mm; }
+	/* the browser prints its own labels (title, address, date) in the page's margin: with none, there are none,
+	   and the sheet keeps its white edge as padding */
+	@page { size: A4; margin: 0; }
 	html:has(.cv) { background: #fff; color-scheme: light; }
 	html:has(.cv) body { min-height: 0; background: #fff; }
 	html:has(.cv) #app > :not(.shell) { display: none !important; }
-	html:has(.cv) .shell { display: block; max-width: none; padding: 0; }
+	html:has(.cv) .shell { display: block; max-width: none; padding: 13mm 15mm; }
 	html:has(.cv) .sidebar { display: none; }
 }
 </style>

@@ -19,6 +19,7 @@ expect() {
 expect 200 /
 expect 200 "$script"
 expect 200 /cv
+expect 200 /cody-wakeford-cv.pdf
 expect 200 /projects/axon
 expect 200 /projects/terraverse
 expect 200 /share.jpg
