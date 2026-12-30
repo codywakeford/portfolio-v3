@@ -10,12 +10,16 @@ const NAME = 'cody-wakeford-cv.pdf'
 const chrome = ['google-chrome-stable', 'google-chrome', 'chromium'].map(name => Bun.which(name)).find(Boolean)
 if (!chrome) throw new Error('The CV is printed by Chromium or Chrome, and neither is installed')
 
+const page = (await Bun.file('dist/cv.html').text()).replace(/<script\b[\s\S]*?<\/script>/g, '')
 const server = Bun.serve({
 	port: 0,
 	hostname: '127.0.0.1',
 	async fetch(request) {
 		const { pathname } = new URL(request.url)
-		const file = Bun.file(`dist${pathname === '/cv' ? '/cv.html' : pathname}`)
+		// the page is whole before any script runs, and without them there's no sky to draw: a machine with no
+		// graphics card could spend a minute on that
+		if (pathname === '/cv') return new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+		const file = Bun.file(`dist${pathname}`)
 		return await file.exists() ? new Response(file) : new Response('Not found', { status: 404 })
 	},
 })
@@ -23,7 +27,7 @@ const profile = await mkdtemp(join(tmpdir(), 'cv-'))
 try {
 	const out = join(profile, NAME)
 	const run = Bun.spawn([
-		chrome, '--headless', `--user-data-dir=${profile}/profile`, '--no-first-run', '--virtual-time-budget=5000',
+		chrome, '--headless', `--user-data-dir=${profile}/profile`, '--no-first-run', '--disable-gpu',
 		'--no-pdf-header-footer', `--print-to-pdf=${out}`, `http://127.0.0.1:${server.port}/cv`,
 	], { stdout: 'ignore', stderr: 'pipe', timeout: 60_000 })
 	const said = await new Response(run.stderr).text()

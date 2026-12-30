@@ -32,7 +32,7 @@
 	}
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 	@media {
-		path /images/* /videos/* /favicon.svg /share.jpg
+		path /images/* /videos/* /favicon.png /apple-touch-icon.png /share.jpg
 		file
 	}
 	header @media Cache-Control "public, max-age=86400"
