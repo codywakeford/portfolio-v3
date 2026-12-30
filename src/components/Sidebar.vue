@@ -51,7 +51,6 @@ onUnmounted(() => {
 			<!-- the page you're on is a link too: following it only closes the menu -->
 			<nav class="nav" aria-label="Pages" @click="open = false">
 				<RouterLink to="/" class="item hit">Overview</RouterLink>
-				<RouterLink to="/cv" class="item hit">CV</RouterLink>
 				<section v-for="g in groups" v-show="g.pages.length" :key="g.group" class="group">
 					<h2 class="eyebrow">{{ g.label }}</h2>
 					<!-- a group's own page leads it, as its overview; the group's header already names it -->
