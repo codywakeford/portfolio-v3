@@ -63,16 +63,24 @@ Another was [hexagonal chess](https://github.com/codywakeford/hex-chess), played
 
 <Figure video="own-hex-chess" caption="Gliński's chess, one of two hexagonal variants it plays." />
 
-## The AI project
+## The project that changed everything
 
-Then a client wanted something new: a wealth manager with a small team wanted an AI assistant for his business. I built a good part of it: sign-in, a chat window, a panel for connecting his other services, and a first attempt at memory.
+Then a client asked for something new. A wealth manager with a small team wanted an AI assistant for his business: something that could reach his other services and remember what it was told.
+
+I built what goes around the model: sign-in, chat, connections to outside services, tools for email, web search and tasks, and a first attempt at memory.
 
 <Figure narrow image="freelance-assistant" caption="The assistant, giving me a rundown of the day. One name is blurred." />
 
-It didn't get finished. The client judged it too risky and pulled out after paying for half. Looking back, I undercharged and underestimated the size of it, I was new to how these systems should be run, and the tools were early: thin SDKs, and nothing you could build a customised agent on.
+The interface was the easy part. The hard questions were all behind it. What should it remember, and for how long? What happens when a tool takes a minute, or fails halfway? How do you let it act for someone and still be able to stop it?
 
-## Where it led
+And when it said something odd, **how do you find out what it was thinking?** Look down the left of that picture and there's a *Working Memory Editor*. I'd built a way to open up what the assistant was holding and change it. That's the idea [Fleet](/projects/fleet) is made of.
 
-The dashboard was the easy part. What I didn't have was the thing in the middle: something to run the assistant, keep its state, and let me see what it was doing.
+## From an assistant to a runtime
 
-I'd already started experimenting with that runtime. When the project ended, I gave myself a few months to find out whether the idea held up. That became [ArcLabs](/projects/arclabs).
+I went looking for something to build it on, and what I found were thin wrappers around a model's API. Nothing would run the assistant, hold its state and let me see inside. So I started writing that part myself.
+
+<AssistantToAxon />
+
+**Hexi** came first, a small runtime for a single agent. Within a week it had stopped being about messages and started being about events. It grew into **Cognos**, which ran several models together. That split into the two things I work on now: [Cognet](/projects/cognet), the engine a mind is built in, and [Axon](/projects/axon), the runtime for the agent around it.
+
+I'd found the problem I wanted to work on, so I stopped freelancing and went after it full time. That became [ArcLabs](/projects/arclabs).
