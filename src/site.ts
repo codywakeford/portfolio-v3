@@ -1,11 +1,12 @@
-// Who the site is about, and where else to find him. TODO: the real LinkedIn.
+// Who the site is about, and where else to find him.
 export const site = {
 	first: 'Cody',
 	last: 'Wakeford',
 	name: 'Cody Wakeford',
-	line: 'Engineer. I build the runtime around AI agents.',
+	title: 'Engineer',
+	line: 'I build the runtime around AI agents.',
 	// the card's picture: a file in media/, named without the extension. Empty, the initials stand in
-	avatar: '',
+	avatar: 'profile-pic',
 	email: 'codypwakeford@gmail.com',
 	// as it should read; clicking it in the sidebar copies it as written
 	mobile: '07570 068765',
@@ -19,6 +20,7 @@ export const site = {
 	],
 	socials: [
 		{ label: 'GitHub', href: 'https://github.com/codywakeford', icon: 'github' },
+		{ label: 'LinkedIn', href: 'https://www.linkedin.com/in/cody-wakeford-a184a430a/', icon: 'linkedin' },
 		{ label: 'X', href: 'https://x.com/codywakeford', icon: 'x' },
 		{ label: 'Email', href: 'mailto:codypwakeford@gmail.com', icon: 'mail' },
 	],

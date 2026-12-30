@@ -12,11 +12,14 @@ const HOLD = 0.72   // how far down the screen a flying rocket is held: in the b
 // the world takes it as this far: every page, however long, shows the same sky until its ground is near,
 // so following a link doesn't move the stars and the Moon. Past the land's tallest ridge, so none shows.
 const REACH = 1.5
+const FOOT = 0.8    // about how far down the window the ground stands at the page's foot, everything on it in view
 
 export function Frame(opts: { renderer: Renderer, scene: Scene, play: Play, ground: () => number | null, still: boolean }) {
 	let view = { w: 0, h: 0 }
 	// the last frame's camera, before its shake: what the screen's points are
 	let held = { ground: 0, centre: 0, ppm: 1 }
+	// the ground line the last frame was drawn at, as the page had it
+	let drawn: number | null = null
 	const point: Point = (sx, sy) => ({ x: (sx - held.centre) / held.ppm, y: (held.ground - sy) / held.ppm })
 	return {
 		point: point,
@@ -25,6 +28,17 @@ export function Frame(opts: { renderer: Renderer, scene: Scene, play: Play, grou
 			const ppm = opts.play.ppm()
 			return { up: view.h * HOLD / ppm, down: view.h * (1 - HOLD) / ppm, side: view.w / 2 / ppm }
 		},
+		// whether the page has scrolled the ground since the last frame: the scene has to keep up with it
+		moved: () => near(opts.ground()) !== near(drawn),
+		// Bakes the scene at the page's foot before anyone scrolls there, a sprite a call: painted as it
+		// first came into view, it held the page up for a tenth of a second. True once it's all baked, for
+		// the window as it is
+		warm(t: number): boolean {
+			if (view.w === 0 || opts.play.flight()) return false
+			const ground = view.h * FOOT
+			const cam = Camera({ ppm: opts.play.ppm(), ground: ground, centre: view.w / 2, view: view, base: ground })
+			return opts.renderer.warm(p => opts.scene.draw(p, cam, t))
+		},
 		draw(t: number) {
 			if (view.w !== window.innerWidth || view.h !== window.innerHeight) {
 				view = { w: window.innerWidth, h: window.innerHeight }
@@ -32,6 +46,7 @@ export function Frame(opts: { renderer: Renderer, scene: Scene, play: Play, grou
 			}
 			// with no ground on the page, it's far below: the sky alone
 			const line = opts.ground()
+			drawn = line
 			const base = line === null ? view.h + 100_000 : Math.min(line, view.h * (1 + REACH))
 			let ground = base
 			let centre = view.w / 2
@@ -53,4 +68,9 @@ export function Frame(opts: { renderer: Renderer, scene: Scene, play: Play, grou
 			opts.renderer.render()
 		},
 	}
+}
+
+// the line to a whole pixel, and all the same while it's too far below to move the sky
+function near(line: number | null) {
+	return line === null ? null : Math.round(Math.min(line, window.innerHeight * (1 + REACH)))
 }

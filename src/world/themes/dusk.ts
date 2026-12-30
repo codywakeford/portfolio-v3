@@ -1,5 +1,5 @@
 // Dusk: the sun low in the saddle between the peaks, right behind the pad, its light hanging in the
-// haze; peach along the horizon going to rose, plum and deep blue overhead, the first stars out. Far
+// haze; peach along the horizon going to rose and plum, all but black overhead, the first stars out. Far
 // land is pale and warm, near land dark and violet, so the eye runs down to the rocket.
 import type { Theme } from '.'
 
@@ -7,7 +7,7 @@ export const dusk: Theme = {
 	id: 'dusk',
 	name: 'Dusk',
 	sky: {
-		zenith: [0.017, 0.03, 0.085],
+		zenith: [0.008, 0.01, 0.018],
 		high: [0.15, 0.125, 0.3],
 		low: [0.6, 0.3, 0.42],
 		horizon: [0.96, 0.6, 0.42],

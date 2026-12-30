@@ -1,3 +1,4 @@
+import type { Component } from 'vue'
 import { ViteSSG } from 'vite-ssg'
 import App from './App.vue'
 import DocPage from './components/DocPage.vue'
@@ -17,6 +18,9 @@ import '@fontsource/silkscreen/latin-700.css'
 import './styles/theme.css'
 import './styles/prose.css'
 
+// every drawing in diagrams/ is usable by its file's name, as <AxonLayers />; the parts they share are not pages' business
+const diagrams = import.meta.glob<Component>(['./components/diagrams/*.vue', '!./components/diagrams/{Diagram,Node,Arrow}.vue'], { eager: true, import: 'default' })
+
 export const createApp = ViteSSG(
 	App,
 	{
@@ -34,5 +38,6 @@ export const createApp = ViteSSG(
 		app.component('Figure', Figure)
 		app.component('Gallery', Gallery)
 		app.component('Clip', Clip)
+		for (const [file, diagram] of Object.entries(diagrams)) app.component(file.replace(/^.*\/|\.vue$/g, ''), diagram)
 	},
 )

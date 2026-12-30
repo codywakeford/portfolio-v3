@@ -1,6 +1,6 @@
 /* The night palette and the type. Every colour and surface on the site comes from here. */
 :root {
-	--night: #05070b;
+	--night: #030406;
 	--ink: #eceef2;
 	--ink-soft: #a9b0bd;
 	--ink-mute: #687180;
@@ -12,7 +12,7 @@
 	--accent-lo: rgba(106, 169, 255, 0.1);
 
 	/* glass is for what you touch: links light up as a pane of it, and the small-screen menu floats on it */
-	--glass: rgba(5, 7, 11, 0.62);
+	--glass: rgba(3, 4, 6, 0.62);
 	--glass-blur: blur(18px) saturate(140%);
 	--radius: 3px;
 
@@ -26,6 +26,8 @@
 	--nav: 208px;
 	--toc: 184px;
 	--gutter: 32px;
+	/* the bar small screens have in the sidebar's place: its height */
+	--bar: 68px;
 
 	color-scheme: dark;
 }
@@ -39,6 +41,11 @@ html {
 	-webkit-font-smoothing: antialiased;
 	text-rendering: optimizeLegibility;
 	scroll-padding-top: 40px;
+}
+
+/* clear of the bar */
+@media (max-width: 900px) {
+	html { scroll-padding-top: calc(var(--bar) + 20px); }
 }
 
 body { margin: 0; min-height: 100vh; }

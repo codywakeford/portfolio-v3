@@ -1,7 +1,7 @@
 ---
 title: ArcLabs
-summary: "Why I built an agent runtime at all. ArcLabs was my one-person lab for a single question: if a language model is only part of a mind, what should the rest be made of? Axon, Cognet and Terraverse came out of it. It's paused while I join a team."
-years: 2025–26
+summary: "The argument behind everything here. A language model is a powerful part, but it isn't a whole mind. What's missing is something to run it in: a runtime that holds the state, sets the pace and lets you see inside."
+years: 2025–
 role: Founder, solo
 group: arclabs
 order: 9
@@ -15,41 +15,60 @@ media:
     caption: "Research on arclabs.it: the Locus working paper."
 ---
 
-## The question
+## Where it started
 
-Language models were still early when I first built one into a client's product, and the same question kept coming back: is this a new kind of part, and if it is, what do you build around it? A model gave me something that could read and write. The rest of the mind was still missing.
+I've always wanted to know how minds work. Long before I wrote software I was reading about robotics and psychology in my own time: Ray Kurzweil's [*How to Create a Mind*](https://en.wikipedia.org/wiki/How_to_Create_a_Mind), Max Bennett's [*A Brief History of Intelligence*](https://www.abriefhistoryofintelligence.com), books on [predictive processing](https://en.wikipedia.org/wiki/Predictive_coding). I'd watch my own thinking and try to work it out as if it were a machine.
 
-## The argument
+Then, just as I was learning to build software, language models arrived. Here was a new component. It could read and write, and take on almost any task you could put into words.
 
-Take a machine that's meant to act in the world for long stretches: a robot in a kitchen, say, or an agent running a business process for a week. Four requirements follow from what it has to do.
+I asked what I'd ask of any component. What does it need around it?
 
-**It runs at many speeds.** The robot keeps its balance every few milliseconds, tracks what it sees many times a second, chooses its next grasp within a second, and remembers the meal over an hour. A single model in a single loop runs at one speed. So the mind needs a runtime that runs its parts at their own rates, and lets the slow parts think without holding up the fast ones.
+On its own, a model has hard limits. Its state is sealed inside, so you can read what it says but not what it holds, and you can't step in between a thought and an action. It doesn't learn from its day. It runs at one speed, and a slow one.
 
-**Its state lives outside the model.** What it believes, what it's doing and what it's been told not to touch: inside a model's context, nobody can read, check or correct any of it, and safety comes down to asking the model to behave. So the important state has to be explicit data that a program holds and rules can be enforced on.
+None of that is an argument against models. It's an argument for **models plus a runtime**.
 
-**You can't fix what you can't see.** When it does something wrong, the question is why: what did it believe, and where did that come from? With explicit state, those questions have answers. Observability is a property of how the mind is built, not a tool added later.
+## What the runtime has to do
 
-**Behaviour needs fine-grained control.** You'll want to swap the model behind one role, tighten what it may do for one task, or replace a learned habit with a rule where a rule is safer. That needs separate parts with declared contracts, not one opaque whole.
+Picture a robot in a kitchen. Its balance needs correcting many times a second. It has to follow what's moving, decide what to do next and remember how you like your eggs. One model in one loop can't do all of that, and it shouldn't try.
 
-Put the four together and you get a hybrid: models where they're strongest (perception, language, judgement), ordinary code where it's stronger (control, memory, rules), and a runtime between them that holds the state, schedules the parts, enforces what each may touch, and records everything. Games went through the same change decades ago, from one loop to an engine.
+So you split the work, and four problems arrive together:
 
-The strongest case against it is models that act on what they see directly, end to end, with little around them. They may well win on capability. But the more capable the machine, the more it matters to see inside it and stop it, and that's what a runtime gives you.
+- **State.** If several parts share one mind, what they believe has to live somewhere they can all reach, outside any one model.
+- **Pace.** You choose how often perception runs, how often planning does, and make sure the slow parts don't hold up the fast ones.
+- **Sight.** Once parts affect each other, you have to be able to watch them do it.
+- **Repair.** When it goes wrong, you need to find out which part, and why.
 
-## Why a lab, and why products
+Owning the state costs you something. You take on work a single model would have hidden from you. In return you can read it, correct it and put limits on it.
 
-The plan had two halves. ArcLabs would be the research: the engine and the systems a mind needs. A product arm would find people to use it and pay for the research, the way Bell Labs was paid for, but by products of its own.
+## Build the engine, not the brain
 
-The engine is niche, because not many people are going to build a mind. But nearly every developer now works with an agent of some kind, so the products were aimed at them: a terminal, a way to write agents, a registry to share them, a debugger to see inside them. That's [Axon](/projects/axon).
+[Cognitive architectures](https://en.wikipedia.org/wiki/Cognitive_architecture) have been tried for decades. Many were fixed structures, built by hand, because every component had to be. They were hard to change, so they were hard to learn from.
 
-It was me alone. There was no team behind the name.
+I didn't know what the right architecture for a mind was, and I don't think anyone does yet. So I didn't want to build *a* brain. I wanted **something programmable, that any brain could be built in**, so you could try one, watch it, learn and try another.
 
-## What it taught me
+That's what a game engine is for games. It doesn't know what your game is. It gives you a world, a clock and tools to see what's happening.
 
-- **I hid the distinctive part.** The engine was always the point, and for most of the year it sat behind products anyone could have built. The interesting thing should be the first thing people see.
-- **I built instead of finding users.** About a dozen people used Axon. Building the platform before finding the person with the problem was the expensive mistake.
-- **Working alone was the root of both.** No one to tell me early that the products weren't landing, and no one to share the work with. It's the main reason I want to join a team now.
-- **A product needs a result to stand on.** A spin-off from a lab with no result yet has nothing distinctive to sell.
+A mind turns out to be a game engine running backwards:
 
-## Where it stands
+<ReverseEngine />
 
-Paused. The engine is stable and open source, [Locus](/projects/locus) is a working idea with its measurements written down, and the next experiments are planned. They'll keep, as a hobby, while I find a team to build with.
+A game holds a world and works out what the camera sees. A mind gets the camera's view, along with sound, touch and balance, and has to work out the world: what's there, what can be done with it, and how to get what it wants.
+
+## How it got here
+
+- **August 2025: Hexi.** A small TypeScript runtime for one agent. Within its first week it had gone from handling messages to handling events.
+- **November 2025: Cognos.** The runtime became a framework for orchestrating more than one model, with one in charge and others working under it.
+- **Early 2026: Axon.** People didn't only want agents, they wanted to build their own. I turned the framework inside out, so that the agent was the thing you made and the mind was a part you could swap. In February I moved the engine to its current design, an [entity component system](/projects/cognet).
+- **October 2026: Terraverse.** The minds needed somewhere open-ended to live, so I started building a world.
+
+Each round showed where a boundary was wrong. Nobody has written the book on where the lines go in a system like this, and finding them was most of the work.
+
+## Research and product, together
+
+ArcLabs had two halves from the start. One was the engine and the questions behind it. The other was putting it in people's hands: a [terminal](/projects/terminal) straight after the first engine worked, then a [framework](/projects/axon), a [debugger](/projects/fleet), docs and a [registry](/projects/platform).
+
+They fed each other. A library only I used could have stayed vague. Making it work for someone else's mind, on someone else's machine, forced the hardest design questions into the open.
+
+## What I'm working on now
+
+Getting the engine ready for robotics, along with the tools for debugging a mind that has a body. Axon agents can already join [Terraverse](/projects/terraverse), and that's where I'm testing it.

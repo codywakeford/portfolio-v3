@@ -17,21 +17,38 @@ export function World(opts: { canvas: HTMLCanvasElement, ground: () => number | 
 	// the game steps first, then the frame shows where it got to
 	let last: number | null = null
 	const loop = Loop({
+		moved: frame.moved,
 		tick: t => {
 			opts.play.tick(last === null ? 0 : t - last, frame.sight(), frame.point)
 			last = t
 			frame.draw(t)
 		},
 	})
+	// the foot of the page is baked while nothing else is going on, and again for a new window size
+	let idle = 0
+	const warm = () => {
+		if (!frame.warm(last ?? 0)) idle = later(warm)
+	}
+	const again = () => {
+		window.clearTimeout(idle)
+		idle = later(warm)
+	}
+	window.addEventListener('resize', again)
+	again()
 	return {
 		renderer: renderer,
 		scene: scene,
 		loop: loop,
 		dispose() {
 			loop.stop()
+			window.clearTimeout(idle)
+			window.removeEventListener('resize', again)
 			renderer.dispose()
 		},
 	}
 }
+
+// a sprite at a time with frames let through between; a timer, since Safari has no idle callback
+const later = (run: () => void) => window.setTimeout(run, 40)
 
 export type World = ReturnType<typeof World>

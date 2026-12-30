@@ -41,6 +41,8 @@ export function Sprites(opts: { gl: WebGL2RenderingContext, atlas: Atlas, pass: 
 	return {
 		baked: () => count,
 		held: () => kept.size,
+		// whether it's baked already, as the look stands
+		has: (key: string) => baked !== '' && kept.has(key),
 		get(key: string, box: Box, draw: Draw): Sprite {
 			const look = `${opts.look.pixel}:${opts.look.levels}:${opts.look.dither}:${opts.look.outline}:${opts.look.shade}:${opts.look.key}`
 			if (look !== baked) {

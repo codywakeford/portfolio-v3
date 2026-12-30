@@ -19,7 +19,11 @@ export function add(shot: Shot) {
 	}
 }
 
-export function show(shot: Shot) { at.value = shots.indexOf(shot) }
+// on a phone a picture is already as wide as it gets, so there it stays where it is
+export function show(shot: Shot) {
+	if (window.matchMedia('(max-width: 640px)').matches) return
+	at.value = shots.indexOf(shot)
+}
 export function close() { at.value = null }
 export function step(by: number) {
 	if (at.value === null || shots.length === 0) return

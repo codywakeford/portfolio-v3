@@ -1,8 +1,8 @@
 ---
-title: Game
-summary: "The engine and the game: a fork of Luanti that keeps its rendering, networking and map storage, and replaces its interface, world generation, movement and much of its simulation. Round planets from a code, matter with real chemistry, a body for Axon's agents, and multiplayer with no setup."
+title: Engine
+summary: "How do you make a round planet out of square blocks? One too big to store, with rivers that run to a sea and materials that behave. The harder design problems inside Terraverse, and what I settled on."
 years: 2026–
-role: Architect and director, solo
+role: Creator, solo
 group: terraverse
 order: 7
 links:
@@ -11,137 +11,83 @@ links:
   - label: Play it
     href: https://terraverse.arclabs.it
 media:
-  - image: terraverse-game-main-menu
-    caption: "The main menu, drawn in the game's own interface."
+  - image: terraverse-game-planetarium
+    caption: "The planetarium: from orbit down to a single block."
   - image: terraverse-game-create-world-earth
-    caption: "Choosing a world: every planet and moon in the system is a place you can stand."
+    caption: "Choosing a world."
+  - image: terraverse-game-wiki
+    caption: "The wiki runs real reactions, with the same chemistry as the world."
 ---
 
-## What's Luanti's, and what's new
+## Why a globe
 
-[Luanti](https://www.luanti.org) is an open-source voxel engine in C++, developed in the open since 2010. Terraverse keeps its rendering, meshing, networking and map storage. It replaces the menus and HUD with a Vue interface in embedded Chromium, the map generators with a planet, the movement with a physical body on Jolt, the liquids with the world's matter, the sky with space seen from where you stand, and the logins with ArcLabs accounts. It's diverged hard and doesn't track upstream.
+Most voxel worlds are flat, and it would have been easy to leave this one flat too. But on a flat map you end up faking everything that comes from a planet's shape. Day and night are a timer. Weather, climate and biomes are painted on. A river has no reason to run anywhere.
 
-The [engine's own code](https://github.com/artificial-cognition-laboratories/terraverse/tree/master/apps/game/src) is split three ways (the world alone, hosting it, and the client that draws it), and what each part may include is held by a check in the build. The [pure libraries](https://github.com/artificial-cognition-laboratories/terraverse/tree/master/apps/game/library) (the planet generator, matter, physics, creatures) have no engine dependencies at all, and the build fails if one reaches past its boundary.
+Make the world a ball and those start to follow from it. The sun rises because the planet turns. Seasons depend on the date and how far north you are. Land is pushed up where plates meet, so rivers have a real slope to run down and a sea to reach. Gravity pulls towards the centre and weakens as you climb, so with enough speed you can leave the ground and **[go into orbit](https://github.com/artificial-cognition-laboratories/terraverse/blob/925326c18a83382859d96802b5cd2db3f6881b4a/.agents/planning/sprint-59-orbit.md)**.
 
-## A body for an agent
+It's also where a lifelong interest in science finally had somewhere to go.
 
-The easy way to put an agent in a game is to give it an API: teleport here, place that. Its experience then has nothing in common with a player's, and what it learns doesn't carry anywhere else.
+## Round, and made of squares
 
-So an agent in Terraverse gets a **body**: a real game client with no window, joining the server as a player and moving through the same movement code a person's character uses. It falls, climbs and gets stuck the way you do. Its controls are the same as Axon's Minecraft body's, so agents written for one move to the other.
+The catch is that square blocks don't fit on a ball. Other games have tried hexagons or triangles, but I think something important is lost. Few games have let people reshape a world as easily as Minecraft, and I'm convinced the plain square block is why. So the blocks had to stay square, and I had to find out whether that was even possible.
 
-### How a body is leased
+**My first answer was a cube**, puffed up into a sphere: six square faces, a [well-known trick](https://en.wikipedia.org/wiki/Quadrilateralized_spherical_cube). I measured several ways of doing it, picked the best and built it in. But three faces meet at each of a cube's eight corners, and blocks there lean badly out of square. I'd hidden each corner under a mountain, and the horizon near one still looked wrong. I dropped it days after finishing it.
 
-The pieces are [Axon](/projects/axon)'s ([its docs on worlds](https://axon.arclabs.it/docs/v2/concepts/agents-world)): the daemon runs worlds as labs, and an agent's mind asks it for a body.
+The planet today is cut like an orange: **[24 long segments](https://github.com/artificial-cognition-laboratories/terraverse/blob/925326c18a83382859d96802b5cd2db3f6881b4a/apps/game/library/universe/worlds/gen/terra/terragen/src/out/atlas.h)** from pole to pole, with a small cap at each end.
 
-1. The mind asks the daemon for a body, naming the senses it wants and the size of its vision.
-2. The daemon asks the world's server, through `terra`, to place one. A warm body is reused if there is one; otherwise a new client starts and joins by the server's run secret.
-3. The mind gets back an address and a single-use token, connects, and receives the body's manifest: its frames, senses and controls, and its skeleton as a URDF taken from the figure the game draws.
-4. Readings flow one way and commands the other. On release, the body goes back to the warm pool and its controls lapse.
+<TerraGlobe />
 
-Every world speaks the same contract to the daemon, whether the daemon started it or it's the world you opened from the game.
+Two things make it work, and it needs both:
 
-### Senses, chosen
+- **Curve it.** Each segment is a square grid bent to follow the ground, almost the whole way round.
+- **Then cut it.** Bending can't close the last of the gap, so where two segments meet, the overlapping blocks are [trimmed to fit](https://github.com/artificial-cognition-laboratories/terraverse/blob/925326c18a83382859d96802b5cd2db3f6881b4a/.agents/planning/sprint-34-seams.md).
 
-A body computes only what was leased. The [plan for bodies](https://github.com/artificial-cognition-laboratories/terraverse/blob/master/.agents/planning/sprint-126-axon-bodies.md) has every sense, the handshake and each phase as it was built.
+Cutting alone would leave harsh edges, and stretching alone would warp every block nearby. Together, the leftover is small and shared out over many seams.
 
-- **Raw, as a player has them:** vision, depth, balance and acceleration, contact, posture, hunger and health, hearing.
-- **Labelled:** the blocks around the body, named and with their matter; the creatures and players nearby; where it is on the planet.
-- **Truth:** exact position and velocity, recorded for checking a run but never given to the mind.
-
-Pictures are written to a ring of files in shared memory, not sent down the socket. A reading carries a reference to the file, and the mind's body module hands that file straight to the model, which wants an encoded image anyway.
-
-### Measured
-
-Each stage of the build was measured before the next was planned ([the numbers, as recorded](https://github.com/artificial-cognition-laboratories/terraverse/blob/master/.agents/planning/sprint-126-axon-bodies.md#built)):
-
-- **A blind body** (no vision) took about 245 MB of private memory and about 10% of a core. Most of that was the client preparing textures and meshes it never draws, which is the next thing to cut.
-- **A seeing body** at 320×240 took about 424 MB and about half a core, most of it meshing the blocks around it and drawing them.
-- **A first lease** took about 4.4 seconds, most of it the first join downloading the server's content; about a second after that.
-- In the first test, a body walked, sprinted about 8 metres in 3 seconds, turned exactly as commanded and spoke in chat. Terry, the Cognet agent, walked and turned in a world from the player's own list.
-
-The plan had a fallback ready: if fifty seeing bodies cost too much, the next step was one process hosting many bodies over a shared map. It's to be done only if the numbers call for it.
-
-### From inside the game
-
-The other way in is from the game ([its plan](https://github.com/artificial-cognition-laboratories/terraverse/blob/master/.agents/planning/sprint-127-agents-in-your-world.md)). Open the palette's agents list and you see your agents: each one idle, starting, here or elsewhere. Pick one and the daemon attaches to the world you're playing and launches it into a body there. It's a player like any other: it shows in the player list and you talk to it in chat. Leave the world and the agents you brought go with you.
-
-
-**Left to do:** depth isn't wired; a body sees only the near world (no far view, space or water in its eye yet); a blind body's cost is to be cut before measuring ten and fifty bodies.
+It has a bonus I like a lot: **the grid lines up with the compass**. Build a wall along the blocks and it runs north–south or east–west. Walk east near a pole and now and then the grid turns a few degrees beneath you. Nearer the equator the seams are hard to find at all, and the bigger the planet, the harder it gets.
 
 ## A planet from a code
 
-A world is a code: a seed, the land settings that differ from the default, and its solar system. Everything about the land is a function of that code and a place on the sphere, never of a block's x and z.
+A planet has far too much land to store, or to send to everyone playing on it. So a world isn't stored. **It's a short code, and the land is worked out from it.** Ask what's at any spot on the globe and the generator can tell you, without having made the rest.
 
-**It's deterministic.** Anything that decides the land is worked in fixed-point numbers, so the same code makes the same planet on any machine; floats are only for what's drawn. A code must never quietly change meaning: a change to the generator bumps its version, and a test pins what each version makes.
+<TerraLand />
 
-That one decision pays for a lot. A client can make the distant land itself instead of being sent it, and a server never has to store land nobody has touched.
+If your game and the server can each make the land, the server doesn't need to send it. It sends a short hash, your game checks its own version, and only a difference is sent in full. In [one test](https://github.com/artificial-cognition-laboratories/terraverse/blob/925326c18a83382859d96802b5cd2db3f6881b4a/.agents/planning/sprint-145-ground-at-speed.md), flying at 90 metres a second, 3,407 blocks went as hashes and 31 had to be sent whole.
 
-## Round, and still made of blocks
+That only works if both arrive at *exactly* the same land. Ordinary decimal arithmetic can round differently from one machine to the next, so everything that decides the land uses [whole numbers](https://en.wikipedia.org/wiki/Fixed-point_arithmetic) instead. That's a real cost: every published method has to be reworked to fit, and any change to the generator changes every world, so it needs a new version.
 
-Blocks want a square grid; a sphere doesn't have one. The planet is six square faces laid round the sphere. Inside each face, blocks stay as close to ordinary square blocks as the sphere allows, and the distortion is spread through bands along the edges and corners, so there's no seam, gap or step to walk over.
+It also has to come out the same whatever order the work is done in. It once didn't: the same code gave three different results in twelve runs, because threads were sharing work they shouldn't have. [One test](https://github.com/artificial-cognition-laboratories/terraverse/blob/925326c18a83382859d96802b5cd2db3f6881b4a/apps/game/library/universe/worlds/gen/terra/terragen/tests/regions.cpp) now makes the land on one thread, then again on eight in the opposite order, and compares them.
 
-I didn't pick a tolerance up front. The plan was to measure every cell's edge, angle, area and height against an ordinary block across every planet size, then set the budget from what the measurements showed.
+## Land that looks lived in
 
-A round planet gives a lot for free that a flat world has to fake: day and night, seasons and years come from the spin and the orbit, and how much sunlight reaches a place depends on where it is on the globe. Press `V` for the planetarium: the whole solar system, zooming from orbit down to a single block.
+My first land was shaped noise, and it looked like it. Real landscapes have a history, so I gave it one. Plates carry the crust, mountains rise where they meet, and rain wears them down.
 
-## Land with a history
+It still wasn't right, and looking harder didn't tell me why. But rivers follow [a law](https://en.wikipedia.org/wiki/Stream_power_law): the more land a river drains, the gentler its slope, in a known proportion. Mine didn't.
 
-At first the land was noise, and erosion wore down shapes nothing had built. You could see it in the numbers: river profiles fell far more gently than rivers on uplifted land do. So the land became the product of a history instead ([the plan](https://github.com/artificial-cognition-laboratories/terraverse/blob/master/.agents/planning/sprint-89-plates.md)).
+So I **stopped tuning by eye** and took a trusted [scientific erosion model](https://fastscapelib.readthedocs.io) as a reference. It isn't in the game. It was there to be compared against. I [rebuilt the core of the erosion](https://github.com/artificial-cognition-laboratories/terraverse/blob/925326c18a83382859d96802b5cd2db3f6881b4a/.agents/planning/sprint-116-land-by-the-book.md) until the two agreed: a slope figure of −0.57 against the reference's −0.56.
 
-The planet's grid (64,002 cells round the sphere) holds crust: continental or oceanic, its thickness and age, the plate it rides, and how it formed (a craton, a mountain belt, an arc, a rift, ocean floor). Plates move, mountains rise where they meet, erosion wears them down, and climate and rivers follow. The method draws on published work on procedural tectonics, read as papers; nothing was copied.
+It's my favourite example of a habit I try to keep. If you can't tell whether something is right, find something that already is and measure the distance.
 
-<!-- EDIT: an in-game shot of mountains or a coastline from the air would carry this section. -->
+## Rivers that keep running
 
-## Water
+Simulate a river block by block and it goes flat, like a pond. Its slope only holds while water keeps arriving at the top, and a small patch of simulation has no idea there's a mountain upstream.
 
-A river's sloped surface only holds while water keeps arriving at the top and leaving at the bottom. Simulate it locally and it levels out like a pond. So **a river is a channel with a known discharge, and the local simulation is a window onto it** ([the plan](https://github.com/artificial-cognition-laboratories/terraverse/blob/master/.agents/planning/sprint-115-rivers.md)). Each scale reads only the edges of the scale above: the sea is a reservoir held at its level, a river a flow set by the rain upstream.
+So there are two models. Weather feeds a **[river network for the whole planet](https://github.com/artificial-cognition-laboratories/terraverse/blob/925326c18a83382859d96802b5cd2db3f6881b4a/.agents/planning/sprint-122-water.md)**, which knows how much water each channel should carry. The blocks near you are a detailed window onto it, fed at one edge and drained at the other. Dam a valley and it fills. Droughts and storms reach you from upstream.
 
-The aim is one water system from the planet down to the ripple, where what you do upstream reaches downstream: block a river and it overflows; dam a valley and the valley fills; cut an outlet and a new river finds its own way.
+## Matter, not block types
 
-## Matter
+Most block games have a rule for each material. Here a block knows what it's **made of**, down to its elements. Its weight, how it melts and what it reacts with come from that.
 
-Everything is made of elements and compounds, blocks and air alike. The data covers [all 118 elements](https://github.com/artificial-cognition-laboratories/terraverse/tree/master/apps/game/assets/matter) and the substances the game models; given a temperature and pressure, the engine says what state a substance is in.
+[Reactions are data](https://github.com/artificial-cognition-laboratories/terraverse/blob/925326c18a83382859d96802b5cd2db3f6881b4a/apps/game/assets/matter/reactions.json), and the engine **[refuses to load one that doesn't balance](https://github.com/artificial-cognition-laboratories/terraverse/blob/925326c18a83382859d96802b5cd2db3f6881b4a/apps/game/library/universe/matter/matter/src/matter.cpp)**. If the atoms going in don't match those coming out, or someone types in a heat that should have been worked out, it's refused. That's stricter than a game needs, but it means a mistake can't quietly become a law of nature. I do set the speeds for play, though: nobody wants to wait a real week for rust.
 
-Reactions are data too ([the plan](https://github.com/artificial-cognition-laboratories/terraverse/blob/master/.agents/planning/sprint-08-reactions.md)): reactants and products, the heat each releases, and rates by Arrhenius. **The engine refuses any reaction that doesn't balance**, element by element. Because a block's composition is known, its weight, strength, grip and transparency come from what it's made of, and chemistry between materials follows from it. The engine never knows "coal" or "bronze" by name.
-
-The same simulation runs the scenes in [the game's wiki](/projects/terraverse-community), each checked in CI by running it.
-
-## Air you can see
-
-Each body's sky is worked out from its air: the gases, dust and haze on its card, and the colour of its star. Rayleigh and Mie scattering are kept in small tables (after Hillaire's 2020 paper on sky rendering; [the plan](https://github.com/artificial-cognition-laboratories/terraverse/blob/master/.agents/planning/arc-atmosphere.md)), so drawing the sky is a lookup. Earth's coefficients are checked against published values in a test; a body with no air gets no sky. A sulphurous moon gets a yellow sky because of what its air is, not because anyone painted it.
-
-## Cheap where it can be
-
-The world is far bigger than any machine can step in full, so every simulated thing runs at the cheapest tier that stays honest ([the design note](https://github.com/artificial-cognition-laboratories/terraverse/blob/master/.agents/planning/simulation-scales.md)):
-
-- **Live** near a player: everything, step by step.
-- **Settled** further out: rates, not steps, measured from the live model rather than written separately, so the two can't drift apart.
-- **Scheduled** far away: nothing runs; the next event waits on a timer.
-- **Frozen** at rest: nothing, until touched.
-
-Handovers between tiers conserve matter, energy and time: a boiler that ran unseen for an hour burned exactly an hour of coal. It's the same idea as Cognet's many speeds, met from the other side.
+The sky follows the same idea. Its colour is worked out from what the air contains, so a different atmosphere gives a different sky.
 
 ## Playing together
 
-There are no server passwords: everyone is their ArcLabs account. A world played alone lets its one player in at once; a hosted world admits by a single-use ticket; a server on this machine admits whoever holds its run's secret. Permissions are named (`core:fly`, a mod's `commands:kick`), roles are sets of them, and the world's owner is always its admin.
+I wanted a friend to click Join and land in your world, with no ports, addresses or passwords.
 
-The goal: a friend clicks Join and lands in your world ([the plan, with what was checked](https://github.com/artificial-cognition-laboratories/terraverse/blob/master/.agents/planning/sprint-24-join.md)). No ports, no addresses, no passwords.
+Behind that click, ArcLabs checks you're allowed in and gives you a ticket that works once. Then both games try to [reach each other directly](https://en.wikipedia.org/wiki/Hole_punching_(networking)) through their home routers. If neither can get through, a small relay carries the traffic. If it still fails, it tells you why in plain words.
 
-- **Hosting.** Signed in, your world runs as a real server. In the background, it asks your router to open a port and finds its public address. In the first live test that address was known 63 ms after the server started, and the world never waits on it.
-- **Joining.** The joiner's game asks ArcLabs, which checks you're friends and the world is open to them, then hands back a single-use ticket and the host's address.
-- **Hole punching.** The host hears of the join within a second and sends packets toward the joiner while the joiner keeps knocking, so each side's router expects the other.
-- **The relay.** When neither side's network allows a direct connection, traffic goes through a relay.
+## Still to come
 
-When it fails, it says why in plain words ("your games can't reach each other directly"), rather than hanging. Builds must match, or both sides are told which they're on.
-
-The relay is its own small app, [`apps/relay`](https://github.com/artificial-cognition-laboratories/terraverse/tree/master/apps/relay), running on a small VM of my own.
-
-## Also in the world
-
-- **The far view:** the land out to the horizon, made by the client from the same code, at coarser grain further out.
-- **Plants:** species grown from a set of traits, so a mod, or a model, can describe a tree and get a believable one. Species are picked by eye in a lab of their own.
-- **Creatures:** bodies from a plan (four legs, a bird, two legs) and genes, each walking by its own gait. The first wildlife and enemies are in; behaviour is early.
-- **Movement:** poses generated offline by an AI model, mapped onto the game's skeleton and blended: running uphill, drawing a bow, climbing. Rough, but there.
-- **Machines:** parts, joints, suspension and engines on Jolt physics; cars that drive.
-
-**Not there yet:** boats, aircraft, swimming, breaking things by tool and material, electricity, and a survival loop tying it all together.
+Boats, swimming, electricity and better aircraft. I'd also like to compare worlds across different operating systems automatically, since so much rests on them being the same.

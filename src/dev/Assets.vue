@@ -60,7 +60,7 @@ async function fly(art: Art) {
 }
 const note = (art: Art) => !art.build ? art.note : `${art.note ?? ''}${flyable(art) ? ' · click to fly it' : ' · art only: no parts yet'}`
 
-const loop = Loop({ tick: t => gallery.value?.draw(t) })
+const loop = Loop({ tick: t => gallery.value?.draw(t), moved: () => false })
 
 
 onMounted(() => {

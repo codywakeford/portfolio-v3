@@ -97,6 +97,23 @@ export function Renderer(opts: { canvas: HTMLCanvasElement, look?: Look, keep?: 
 			mirror = null
 			time = t
 		},
+		// Bakes ahead what a drawing will need, showing nothing: one new sprite a call, so no call takes
+		// long. True once there's nothing left to bake. Call it between frames
+		warm(draw: (p: Picture) => void): boolean {
+			let done = true
+			let baked = false
+			const nothing = () => {}
+			draw({
+				...picture, sky: nothing, mirror: nothing, dot: nothing, rect: nothing, glow: nothing,
+				sprite(key, box, art) {
+					if (sprites.has(key)) return
+					if (baked) { done = false; return }
+					sprites.get(key, box, art)
+					baked = true
+				},
+			})
+			return done
+		},
 		render() {
 			timer.begin()
 			const water = sky?.water ?? null

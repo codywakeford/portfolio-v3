@@ -50,6 +50,6 @@ watch(game.phase, phase => {
 .shell.away { opacity: 0; pointer-events: none; }
 
 @media (max-width: 900px) {
-	.shell { grid-template-columns: minmax(0, 1fr); padding: 0 20px; gap: 40px; }
+	.shell { grid-template-columns: minmax(0, 1fr); padding: calc(var(--bar) + 40px) 20px 0; }
 }
 </style>

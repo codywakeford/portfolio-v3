@@ -20,7 +20,7 @@ defineExpose({
 	<footer ref="el" class="ground">
 		<Pad :depth="DEPTH" />
 		<div class="base glass clear" :class="{ away: game.phase.value !== 'pad' }">
-			<p class="eyebrow"><b>Launch pad</b> <i>//</i> click the rocket to change it</p>
+			<p class="eyebrow hint"><b>Launch pad</b> <i>//</i> click the rocket to change it</p>
 			<p class="eyebrow">© {{ new Date().getFullYear() }} {{ site.name }}</p>
 		</div>
 	</footer>
@@ -42,4 +42,9 @@ defineExpose({
 .base .eyebrow { margin: 0; font-size: 10.5px; color: var(--ink-soft); }
 .base { pointer-events: none; transition: opacity 0.4s; }
 .base.away { opacity: 0; }
+/* small screens have no pad to click; and one line that can't wrap is wider than a phone, which would
+   stretch the whole page past the screen */
+@media (max-width: 900px) {
+	.hint { display: none; }
+}
 </style>

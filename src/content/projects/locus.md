@@ -1,6 +1,6 @@
 ---
 title: Locus
-summary: "A memory you can read. Every record sits at a point in a space of named, graded properties, so it can be filtered like a database, ranked like an embedding, and merged into gist by arithmetic. A working idea, with the experiments that would prove it wrong written down first."
+summary: "A memory you can read. Every record sits at a point in a space of named, graded properties, so it can be filtered like a database, ranked like an embedding, and merged into gist by arithmetic. A working idea, with the experiments that could prove it wrong."
 years: 2026–
 role: Research, solo
 group: arclabs
@@ -57,9 +57,11 @@ One rule protects it: **the space is never rotated.** Rotation mixes axes into c
 ```ts
 const typical = centroid(space, mondays.map(r => r.coord))
 distance(space, thisMorning, typical)    // 0.69: unlike a normal Monday
-difference(space, typical, thisMorning)  // [{ axis: "user:frustration", gap: -0.6 }, …]
+difference(space, typical, thisMorning)  // mostly user:frustration
 ```
 
+
+<LocusSpace />
 
 **One type does five jobs.** A *region* (a prototype and a radius) is a kind when it claims a point, novelty when no region claims it, a target when memories are merged into it, a goal when you measure distance to it (and the difference lists what's missing), and a precondition when containment decides whether a behaviour applies.
 
@@ -116,21 +118,17 @@ That's also why [Terraverse](/projects/terraverse) matters to this: an embodied 
 
 ## What the measurements say
 
-Every experiment in the notebook has its prediction written down before it runs, and that includes the ones that came back badly.
+I keep a notebook of these, including the ones that came back badly. An early round on synthetic data isn't here: one of its results didn't reproduce, so I'm not quoting any of them until they've been run again.
 
-**On synthetic data, testing the store and the metric:**
+**Can a model do the measuring?**
 
-- **More axes help.** With 50,000 records, top-1 recall rose from 0.75 to 0.80 to 0.89 at 24, 72 and 144 axes, each carrying 20% irrelevant axes. Many named axes act like an error-correcting code: any one can be mis-measured, and the rest outvote it.
-- **Patchy measurement broke it, and a filter fixed it.** With every record measured on a quarter of its axes, recall fell from 0.83 to 0.18. Refusing to rank a memory measured on less than 80% of what the query measured held recall at 0.83 on the mixed case real producers create.
-
-**On real data, asking whether a model can do the measuring:**
-
-- **Measuring is cheap and steady.** 200 messages from my own agent sessions, on 21 axes: 1,200 calls for $0.025. Every axis used most of its range. Measured three more times, a message kept on average 4.87 of its 5 nearest neighbours.
+- **Measuring is cheap and steady.** 200 messages from my own agent sessions, on 21 axes: 1,200 calls for $0.025. Every axis used most of its range. Ten of them, measured three more times, kept on average 4.87 of their 5 nearest neighbours.
+- **It follows meaning, not wording.** Ten ideas, each written seven ways, Spanish and code included: 63 of the 70 landed nearest their own idea.
 - **Memory to memory works; idea to memory doesn't, yet.** Given a memory's own values, the space finds it first 91% of the time among 3,052. Given only which properties a memory has, not their exact values, the right one lands around rank 90. Picking one memory out of 3,052 takes about 11.6 bits, and the commonest axes fire on nearly everything, so carry almost none.
 - **On lookup, the space added nothing.** On 11 questions over 1,800 sections of Axon's docs, I removed each part of the pipeline in turn. Taking out the space changed nothing; the keyword search and a model re-ranking did all the work. Eighty-five coarse properties can't tell apart 1,800 sections about the same product, and that was never what they were for.
 - **On a public benchmark, keywords won at the top.** On one LoCoMo conversation (419 turns, 150 questions), plain keyword search found an evidence turn first 23% of the time against 7% for topics. But fused, the two found it in the top 25 for 72% against 65%, and topics won exactly where the question's wording differed from the answer's ("what does Melanie do to destress").
 
-So far the space's claimed strengths are situational ("times I was frustrated", "unlike a normal Monday", novelty), and the benchmarks run so far mostly test lookup by name. Saying that plainly is the point of keeping the notebook.
+So far the space's claimed strengths are situational ("times I was frustrated", "unlike a normal Monday", novelty), and the benchmarks run so far mostly test lookup by name. That's what the next experiments have to settle.
 
 ## What's next
 
@@ -139,6 +137,3 @@ Three experiments, each written with what would count as failure:
 1. **Against embeddings, on a real task.** Fifty composed queries over real agent sessions, answers labelled by hand before anything runs, against embedding search, embeddings with a model re-ranking, and keyword search. It fails if embeddings match its precision at equal cost.
 2. **The consolidation curve.** Merge 100,000 episodes into 10,000 and measure how many queries still land in the right region.
 3. **Axes that earn their place.** In Terraverse, keep an axis only if it reduces prediction error. It fails if the surviving axes predict no better than a random projection of the same size. The whole bet rests on this one.
-
-Meanwhile it runs as a memory for my own work: a hook into my coding agent that recalls relevant past sessions with every prompt, and shows me exactly what it injected.
-

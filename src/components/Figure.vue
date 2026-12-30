@@ -48,6 +48,9 @@ onUnmounted(() => leave())
 }
 .frame:hover, .frame:focus-visible { border-color: var(--rule-strong); }
 .frame img { display: block; width: 100%; height: auto; }
+@media (max-width: 640px) {
+	.frame { pointer-events: none; }
+}
 .empty {
 	aspect-ratio: 16 / 9;
 	border: 1px dashed var(--glass-edge);

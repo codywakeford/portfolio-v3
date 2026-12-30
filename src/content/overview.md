@@ -1,46 +1,58 @@
 ---
 title: I build the runtime around AI agents
-summary: "Self-taught engineer. Since 2025 I've built Axon on my own, an open-source agent runtime: the agent's state lives outside the model where you can read it, a kernel decides what the agent may touch, and a debugger shows every step. Before software, five years as an engineer on commercial kitchen equipment, including running a service workshop. Now looking for a team to build with."
+summary: "A language model is a powerful part, but it isn't a whole mind. Since 2025 I've been building what goes around one: the engine it runs in, the tools to see inside it, and a world for it to live in. Now I'm looking for a team to build with."
+media:
+  - image: fleet-chat
+    caption: "Fleet: talking to an Axon agent inside VS Code."
+  - image: terraverse-game-planetarium
+    caption: "Terraverse: a planet from orbit, every part of it a place you can stand."
+  - image: terminal-first-reply
+    caption: "Axon in the terminal."
 ---
 
-## What I built
+## What I've built
 
-**[Axon](/projects/axon)** is an agent runtime with a terminal on the front. An agent is a folder; Axon owns the loop, the context, tool dispatch, sessions and policy. The decisions I'd defend at a whiteboard:
+**[Axon](/projects/axon)** is a runtime and framework for AI agents. You write an agent as a folder, choose a mind for it, and it runs as a process your machine can contain. The hard part was deciding where the agent, its mind and the machine each end.
 
-- **The model is untrusted.** Every call an agent makes goes through a kernel that checks it against policy before it runs. On Linux the operating system is the wall behind it: a path you didn't grant doesn't exist, so a forbidden read fails as "no such file", not "permission denied".
-- **Policy only narrows.** A single request can tighten what an agent may do, never widen it, and a denial can pause to ask a person.
-- **An agent never stops blind.** The loop ends only when the model has said it's finished *and* has seen the results of everything it ran.
-- **Events, not chats.** Everything an agent does is a typed event in one record. Once every failure left an event behind, the runtime stopped failing quietly.
-- **The mind is swappable.** An agent's reasoning is a separate, versioned package, so you can change how it thinks without touching the agent.
+**[Fleet](/projects/fleet)** is a debugger for minds, in VS Code. You can talk to an agent, see what it senses, and trace any belief back to where it came from.
 
-Around it:
+**[Terraverse](/projects/terraverse)** is an open-source voxel universe that people make games in, and a world for those agents to live in. It's a deep fork of an established C++ engine, with round planets, its own chemistry and physics, and an API designed for agents to build with.
 
-- **[Fleet](/projects/fleet):** a debugger for agents, in VS Code. Every agent on the machine, every run, read six ways, down to which part of a mind just fired.
-- **[Cognet](/projects/cognet):** the engine an agent's mind runs on. Parts in TypeScript, Rust or Python, each declaring what it reads and writes, checked before the first tick.
-- **[Terminal](/projects/terminal):** the client people use, where every tool call is visible and an agent can be made to ask before acting.
-- **[Terraverse](/projects/terraverse):** an open-source game of round planets, built as a world to put agents in, with bodies they lease and senses they choose. Released 39 times since October.
+Underneath them:
+
+- **[Cognet](/projects/cognet)**, the engine minds are built in: many small parts running at different speeds, in three languages, in a body they've never seen.
+- **[Platform](/projects/platform)**, what makes it a product: accounts, a package registry, docs, and the tool that ships it all.
+- **[Locus](/projects/locus)**, research into a memory that can explain itself.
+
+## The question behind it
+
+I've been curious about minds and machines for as long as I can remember, and I've spent years reading about how the brain might work. When language models arrived I looked at them the way I'd look at any new component. What is this good at? What does it need around it?
+
+A model can do almost anything you can put into words. But you can't read what it's holding, you can't step in between a thought and an action, and it runs at one speed. A robot has to balance while it thinks. An agent trusted with real work has to be stoppable.
+
+So I set out to build the part that's missing: something that holds the state where you can see it, runs fast and slow parts together, and doesn't assume what kind of body it has. Nobody knows the right design for a mind yet, so I built an engine for trying them. [ArcLabs](/projects/arclabs) has the full argument.
 
 ## How I work
 
-**I write the plan first.** Every system starts as a written note: what's being decided, what's built, what was measured. For Terraverse there are over two hundred, and [they're public](https://github.com/artificial-cognition-laboratories/terraverse/tree/master/.agents/planning).
+**I look for the shape first.** Most of the hard problems here were about where a line should go: what's the agent and what's the mind, what a mod may touch, what a part may know. When the line is right, a lot of small problems never turn up.
 
-**I wrote the core by hand, and now I mostly direct agents.** The runtime's core and its event map were written line by line, before coding agents could carry much weight; that's where I learned where boundaries go and how systems fail. Since then I set the architecture, the contracts and the standards, review what comes back, and hold it to tests.
+**I test ideas against awkward cases.** If a design works for a chat window, does it work for a lunar rover, or a swarm of drones? If not, I've probably built in an assumption I didn't notice.
 
-**I ship.** Signed releases, a published VS Code extension, a registry, docs for each project, and the source [in the open](https://github.com/artificial-cognition-laboratories/axon).
+**I'll throw away something that works.** The engine is on at least its third design. I measured, built and integrated a round planet, then replaced it days later because the corners were wrong.
 
-**I say what's true.** About a dozen people used Axon. Building the platform before finding the person with the problem was the expensive mistake, and the pages say so.
+**I write it down.** Terraverse has over two hundred design notes, [all public](https://github.com/artificial-cognition-laboratories/terraverse/tree/master/.agents/planning), and Axon's [docs](https://axon.arclabs.it/docs) explain the reasoning before the API.
 
-## Before software
+**I ship.** The runtime, the VS Code extension, the registry and the game are all out there for anyone to install.
 
-I started as a trainee engineer at 16 and spent five years on commercial kitchen equipment: running a service workshop for over a year, training a colleague, and fault-finding live machines in busy kitchens, often mid-service, with a chef waiting. [The kitchen years](/projects/kitchens) have their own page. Then two years [freelancing](/projects/freelance), building sites and dashboards for clients, before agents.
+## Where I come from
 
-## Why agents
+I'm self-taught, and most of it started as curiosity: science, engineering, robotics, psychology, and books about the brain that I read trying to work it out as a machine.
 
-Agents are being trusted with longer tasks, real tools and, soon, bodies. The more they can do, the more it matters what they believe, what they're allowed to touch, and why they did what they did. I don't think that can live inside a model's context, where nobody can read or correct it. It needs a runtime around the model: state you can see, limits the model can't talk its way past, and parts that run at their own speeds. [ArcLabs](/projects/arclabs) has the full argument.
+I left school at 16 to get into engineering, and the way in I found was [repairing kitchen equipment](/projects/kitchens). I wanted to be designing things, so in 2023 I moved to software and [freelanced](/projects/freelance), building sites and dashboards until a client asked for an AI assistant. That's when the reading and the work became the same thing.
 
 ## What I'm looking for
 
-A role on a team building agents, developer tools or the software around robots. I'd like to work inside a team's codebase and standards, and see what we build reach people. ArcLabs is paused while I find that team.
+A team building agents, developer tools or the software around robots, with hard problems and people to work them out with.
 
 I'm in Greater Manchester, open to remote or hybrid, and can start straight away. Email me at [codypwakeford@gmail.com](mailto:codypwakeford@gmail.com).
 

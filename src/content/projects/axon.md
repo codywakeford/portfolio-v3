@@ -1,6 +1,6 @@
 ---
 title: Axon
-summary: "An agent runtime with a terminal on the front. An agent is a folder; its mind is another folder you can swap; a kernel decides what either may touch; and every step can be watched. Built alone, open source."
+summary: "A runtime and framework for AI agents. An agent is a folder you write, its mind is a part you can swap, and it runs as a process your machine can contain. The hard part was deciding where each of those ends."
 years: 2025–
 role: Creator, solo
 group: axon
@@ -13,86 +13,86 @@ links:
   - label: Source
     href: https://github.com/artificial-cognition-laboratories/axon
 media:
+  - image: terminal-first-reply
+    caption: "Axon on first launch: Zeno, the default agent, in the terminal."
+  - image: fleet-chat
+    caption: "The same agent in Fleet, inside VS Code."
   - image: axon-site-hero
     caption: "axon.arclabs.it: docs, the registry and accounts."
-  - image: terminal-first-reply
-    caption: "Axon on first launch: Zeno, a real agent cloned from the registry."
-  - image: fleet-overview
-    caption: "Fleet, the debugger: a running agent and its event log."
 ---
 
-## Why it exists
+## What it is
 
-Most agents are one loop around a model: read the input, call the model, run a tool, repeat. Everything the agent knows lives in the model's context, where nobody can inspect or correct it. That works for a chat. It doesn't scale to a mind that has to run for days, do several things at different speeds, and be trusted with a machine.
+Axon is a TypeScript framework for building AI agents and a runtime for running them. You write an agent as a folder: who it is, what it knows, what tools it has, what it may touch. Axon gives it a mind, connects it to a model, runs it and records what it does.
 
-Axon is the program around the model instead. It holds the agent's state where you can see it, runs models and ordinary code side by side, decides through a kernel what the agent may touch, and records every step. [ArcLabs](/projects/arclabs) has the thinking behind that.
+It works for a coding assistant in a terminal. It's designed to work for a robot too, and that second goal is what shaped it.
 
-To reach people, it comes with things any developer can pick up: install it, and you have an agent in the terminal you already live in, one you can talk to, watch, retheme, extend and publish.
+I designed and built it alone, and it's open source. This page is about the questions that decided its shape.
 
-## The pieces
+## What is an agent?
 
-| Piece | What it is |
+The obvious answer is a chat: a message comes in, a function runs, a reply goes out. My first runtime worked that way, and it broke as soon as I imagined anything other than a chat window.
+
+I kept a set of awkward examples to test ideas against: a lunar rover, a humanoid butler, a probe that's out of contact for years, a swarm of drones with one mind. None of them waits for a message. If a design only made sense for a chat, it was wrong.
+
+That pushed the idea outwards in steps. First, a message became **one kind of event** among many: a tool finishing, a timer, another agent. Then events became **stimuli**, raw readings from whatever body the agent has. A chat message is what you sense if your body is a chat window.
+
+What's left is something that runs for a long time, senses, acts and can be stopped. Computers already have a word for that. **An agent is a process.**
+
+## What being a process buys
+
+Once an agent is an operating system process, a lot of hard problems turn out to have been solved already. You can run many at once. One crashing doesn't take down the others. The system can say how much memory it gets and which files exist for it.
+
+<AxonProcesses />
+
+A daemon runs in the background and looks after them. It holds the things an agent shouldn't have: the key to the model provider, the final say on approvals, and the log, which an agent can add to but not rewrite. It also means an agent isn't tied to the window you started it from. You can close the terminal, open the same agent in VS Code and carry on talking to it.
+
+Containment follows from the same choice. On Linux, give an agent a containment policy and the whole process is built inside [a box](https://github.com/artificial-cognition-laboratories/axon/blob/15db672d545e4015d61ec8960719845c13054694/libs/axon/packages/link/src/confine/bwrap.ts), made with [bubblewrap](https://github.com/containers/bubblewrap), where a file you didn't grant doesn't exist.
+
+<AxonLayers />
+
+I first drew that box around only the code the model writes. That was the wrong place, because the mind itself is a package from a registry, and it sat outside. Now everything belonging to the agent is inside. Axon's own checks still run in front of it, on every platform, to give clear refusals and to stop and ask a person. But the box is the part that holds ([these tests](https://github.com/artificial-cognition-laboratories/axon/blob/15db672d545e4015d61ec8960719845c13054694/libs/axon/packages/link/tests/integration/wall/escape.test.ts) try to get out of it), and it's Linux only, so the docs and this page treat it that way.
+
+## Who decides what?
+
+This was the hardest problem in the project.
+
+Three people can be involved in one running agent, and they may never meet. Someone wrote the **mind** and published it. Someone else made the **agent** and chose that mind. A third person owns the **machine**.
+
+The mind's author can't know what they'll be running on. Is there a camera? A graphics card that can run a speech model? Is the network locked down? So the mind can't demand things by name. But it can't be vague either, or nothing would ever work.
+
+<AxonOwners />
+
+Operating systems met this problem with hardware, and answered it with [drivers](https://en.wikipedia.org/wiki/Device_driver). A program asks to print. It doesn't ask for your printer.
+
+Axon does the same for minds. **A mind says what it needs by what the thing does**, and marks what it can live without. The agent decides what fills each need. The machine's owner sets limits that neither can raise. If something required is missing, the agent doesn't start, and it says why. [Cognet](/projects/cognet) shows what that looks like in code.
+
+The same split decides the limits. The owner's policy and the agent's are never merged, because combining two lists of permissions can allow something neither meant to. Each action is judged against both, and the stricter answer wins.
+
+## The shell and the brain
+
+With those lines drawn, an agent comes apart cleanly:
+
+| Part | Holds |
 |---|---|
-| **[Agent](https://axon.arclabs.it/docs/v2/agent)** | A folder Axon knows how to read. You write the identity, tools, scripts and policy; the loop, context, tool dispatch and sessions are Axon's. It runs the same in the terminal, in CI or in a container. |
-| **[Cognet](/projects/cognet)** | The agent's mind: another folder, compiled, versioned and swappable. Change it and the agent thinks differently without a line of the agent changing. |
-| **[Kernel](https://github.com/artificial-cognition-laboratories/axon/tree/main/libs/axon/kernel)** | The trusted core. Each agent is its own OS process; the kernel mediates every call to the outside and enforces policy. |
-| **[Terminal](/projects/terminal)** | The client people actually use, on a terminal renderer I built for it. |
-| **[Fleet](/projects/fleet)** | A debugger, in VS Code, for any running agent. |
-| **[Registry](https://axon.arclabs.it/registry)** | Where agents, cognets, modules, prompts and terminal extensions are published, and installed with one command. |
-| **[CLI](https://axon.arclabs.it/docs/v2/cli)** | One tool for every kind of project: `axon init`, `axon cognet init`, `axon module init`. |
+| **The agent** | Its identity, instructions, knowledge, tools and policy. The shell. |
+| **[The mind](/projects/cognet)** | How it thinks. A package called a cognet, versioned and swappable. |
+| **[The kernel](https://axon.arclabs.it/docs/v2/cognets/concepts/kernel)** | The mind's one door to everything outside itself. |
+| **The body** | Whatever the agent senses and acts through: a chat, a simulator, a character in [Terraverse](/projects/terraverse). |
 
-## Decisions
+Swap the mind and the agent keeps its name, its tools and its limits. Put the same mind in another agent and it meets a different body. The mind never reaches past the kernel, so it can't come to depend on what's on the other side.
 
-### Model events, not chats
+## Making it something people could use
 
-The first runtime reacted to a message: a bit of text came in, a function ran. Everything was shaped like a chat with a user.
+I was thinking about who would use this from the first working engine. Few people want to build a mind, but a lot of people want an agent. So Axon starts with one that works:
 
-But a chat is one case of something more general: a sequence of things happening in order. A message, a tool result, a timer, a file changing, another agent finishing: all events. Once the loop is modelled as a stream of events, not a conversation, it works for agents that never talk to a person at all, and everything the agent does has a place in one record.
+- a **[terminal](/projects/terminal)** with an agent ready to talk to as soon as it's installed;
+- **one command** to start your own agent, mind or tool;
+- a **[registry](/projects/platform)** to share them, and docs that explain the reasoning as well as the API;
+- **[Fleet](/projects/fleet)**, to see what any of them is doing.
 
-What the model sees follows from it. Every call renders a context from the agent's state in a fixed order: the environment it can act in (as TypeScript declarations), its identity, the grammar it may answer in, the current state, and a timeline of everything that happened. The timeline isn't a chat log either. It's a causal sequence of typed turns: messages, code the agent ran, what that code printed.
+The framework itself came out of this. I'd built it to make my own minds, then saw that people wanted to make their own agents. Turning it around, so that the agent is what you write and the mind is a part of it, took a few weeks and is the shape it still has.
 
-### Make the runtime visible
+## What I'm working on now
 
-Early on the runtime broke often and failed quietly. I couldn't see what it was doing, so I couldn't tell why it stopped.
-
-Researching that, I found event-driven systems and rebuilt the runtime around them, by hand: one event map covering the boot sequence, the run loop and every call out. I built a small table to watch the events arrive live. From then on, every failure left an event behind, and the runtime stopped failing in ways I couldn't see, and the failures got fixed. That table is the ancestor of [Fleet](/projects/fleet).
-
-For a while the events were also the source of truth (event sourcing), with replay and stepping through a run in mind. I never built those far enough to pay for the discipline, so it went back to plain events.
-
-### A mind written by someone else
-
-An agent's owner and its mind's author are usually different people. The mind comes from the registry; the agent is yours; the machine it runs on has its own hardware, drivers and rules. So where does the mind end and the machine begin? This was the hardest boundary in the system to find. The [Cognet](/projects/cognet) page has the answer: something like drivers, with a kernel in between.
-
-### Safety in the runtime, not the prompt
-
-Most agent safety is a system prompt asking the model to behave: instructions it can ignore, forget or be talked out of. In Axon the model is treated as untrusted, full stop. Agent code runs in a mediated scope inside the process, and every call passes through the kernel, which checks it against the agent's policy before anything runs. The capsule can *request*; only the kernel can *take*.
-
-There are two layers, driven by one policy. The mediator runs everywhere: it gates every tool call and command, returns typed denials, and can pause to ask a person. On Linux the operating system is the wall behind it: a path you didn't grant doesn't exist inside the box (a forbidden read fails as "no such file", not "permission denied"), the network is a namespace that drops what isn't allowed, and resource limits cover the whole process tree, so spawning helpers can't multiply the budget. Where the two overlap, the OS is the truth and the mediator is the polite error in front of it.
-
-A single request can narrow the policy further, never widen it.
-
-### An agent never stops without seeing its results
-
-The loop ends only when the model has said it's finished *and* has seen the results of everything it ran. No inferred stopping, no abandoned tool calls. Telling "done" from "waiting" from "stuck" is one of the harder problems in agent design, so it isn't configuration: when the handling improves, every agent gets it on the next runtime version without changing a line.
-
-### Tool calls as TypeScript
-
-Agents act by writing TypeScript against an API, with the shell reached through it, so every call can be type-checked before it runs. It works. I'm no longer sure it was needed: giving an agent a shell and letting it run whatever code it likes is simpler, and may be better.
-
-## Hand-built, then directed
-
-The runtime's core, the event map and the early engine were written by hand. Later pieces, the terminal renderer in particular, were written by agents to a design and spec I set, and reviewed by me. The repository holds the brief I give them.
-
-## What happened
-
-The first plan was to sell minds: a terminal through which ArcLabs would offer its engines as "models", models plus classical code, swappable by name. Later it was `axon deploy`, a managed agent in the cloud for $10 a month.
-
-Neither found a market. About a dozen people used Axon, two or three in a typical week, me included.
-
-Looking back, the distinctive part (a runtime that holds a mind's state where you can see it) sat behind products anyone could have built, and I built for a year before putting it in front of the people who'd need it. [ArcLabs](/projects/arclabs) has the longer version.
-
-## What I'd do differently
-
-- Put it in front of users before building the platform around it.
-- Give agents a shell before building a typed API for them.
-- Decide early whether events are the source of truth, and hold to it.
+Refining the runtime for robotics, and the tools for debugging a mind with a body, with agents that live in Terraverse as the test.

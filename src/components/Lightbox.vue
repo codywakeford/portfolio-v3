@@ -44,7 +44,9 @@ watch(open, shot => { document.body.style.overflow = shot ? 'hidden' : '' })
 	z-index: 50;
 	display: grid;
 	place-items: center;
-	grid-template-rows: 1fr auto;
+	/* the column is the screen's, never the picture's own width, which would push it all off the side */
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr) auto;
 	gap: 14px;
 	padding: 48px 72px 28px;
 	background: rgba(3, 5, 9, 0.9);
@@ -81,8 +83,4 @@ img {
 .shut { right: 16px; top: 12px; font-size: 16px; }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.18s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
-@media (max-width: 640px) {
-	.lightbox { padding: 48px 12px 20px; }
-	.prev, .next { top: auto; bottom: 8px; transform: none; }
-}
 </style>

@@ -149,5 +149,6 @@ button.frame:hover, button.frame:focus-visible { border-color: var(--rule-strong
 	.viewer { grid-template-columns: minmax(0, 1fr); }
 	.column { flex-direction: row; height: auto; min-height: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; }
 	.column li { flex: 0 0 120px; }
+	button.frame { pointer-events: none; }
 }
 </style>
