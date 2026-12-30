@@ -6,10 +6,10 @@ role: Creator, solo
 group: earlier
 order: 12
 media:
-  - video: gourmai-recipe
-    caption: "Asking for a recipe and getting one. The clip is edited; the real wait was longer."
   - video: gourmai-tour
     caption: "From the front door to a plate of tacos."
+  - video: gourmai-recipe
+    caption: "Asking for a recipe and getting one. The clip is edited; the real wait was longer."
   - video: gourmai-page
     caption: "One recipe, top to bottom: method, history, drinks to go with it."
   - video: gourmai-landing

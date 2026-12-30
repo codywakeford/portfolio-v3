@@ -27,37 +27,47 @@ TypeScript, Vue, Nuxt and Firebase throughout. It was a fast education in finish
 
 I also tried teaming up, twice, thinking a company would reach a different part of the market than one freelancer. Neither lasted, and both taught me to agree who does what, and how we'll know it's working, before starting.
 
+The estate agency's owner, Sarah Carrino, wrote about working with me on LinkedIn afterwards:
+
+> I recently had the pleasure of working with Cody Wakeford to build my website from the ground up, and I can't recommend him highly enough!
+
+<Figure narrow image="freelance-prime-property" caption="Prime Property, the estate agency's site." />
+
 ## Designing it too
 
-Working alone meant there was no designer to hand me a layout. I learned that part the same way, by doing it over and over on the client I could experiment on: myself.
+Working alone meant there was no designer to hand me a layout, so I had to learn that part as well. I began by copying. I'd find a design I liked and rebuild it in code from a picture, until I could see why it worked.
+
+<Figure video="practice-coffee" caption="Practice: a coffee shop, rebuilt from someone else's design." />
+
+<Figure video="practice-brainwave" caption="Practice: a company site, for the way things slide in as you scroll." />
+
+<Figure video="practice-animation" caption="Practice: an opening animation for a product page." />
+
+Then I designed my own, over and over, for the client I could experiment on: myself.
 
 <Figure image="freelance-portfolio-design" caption="Page designs for my second portfolio." />
 
-The site at the top of this page was the third. By then I was deciding the layout, the type, the colour and the tone myself, taking ideas from sites I admired, and then building it. I coded these sites by hand, before coding agents.
+The site at the top of this page was the third. By then I was deciding the layout, the type, the colour and the tone myself, taking ideas from sites I admired, and then building it. I coded all of these by hand, before coding agents.
 
 Most of these sites needed the same things behind them: sign-in, a store, a blog, statistics. So I started a kit for it, on [Nuxt layers](https://nuxt.com/docs/getting-started/layers). You listed the features a client needed in one config file, and each brought its own API and its own page in the dashboard.
 
 <Figure video="freelance-dashboard" caption="The kit's dashboard, with a site's own statistics in it." />
 
+<Figure narrow image="freelance-dashboard-study" caption="A mockup, trying out a denser style of dashboard." />
+
 ## In my own time
 
-What I built for myself was usually whatever I wanted to understand.
-
-One was a [gravity simulator](https://github.com/codywakeford/C-Gravity-Sim-v2) in C++. Every particle pulls on every other, so the work grows with the square of the crowd, and the interesting part is not doing most of it. Distant particles are treated as one lump, using the [Barnes–Hut method](https://en.wikipedia.org/wiki/Barnes%E2%80%93Hut_simulation), and a grid means each one only checks its neighbours for collisions.
-
-<Figure video="own-gravity" caption="Moons pulled apart by gravity: 18,432 particles, at 60 frames a second." />
+What I built for myself was usually whatever I wanted to understand. Two of those have their own pages: a [gravity simulator](/projects/gravity) in C++, and a program that [learned to play Pong](/projects/pong).
 
 Another was [hexagonal chess](https://github.com/codywakeford/hex-chess), played online over a websocket. Bishops need three colours, pawns capture along different lines, and every move had to be worked out again for six sides.
 
 <Figure video="own-hex-chess" caption="Gliński's chess, one of two hexagonal variants it plays." />
 
-And there was a program that taught itself Pong, in Python and TensorFlow. It learned by trial and reward, one rally at a time.
-
-<Figure video="own-pong" caption="Practising against a wall." />
-
 ## The AI project
 
 Then a client wanted something new: a wealth manager with a small team wanted an AI assistant for his business. I built a good part of it: sign-in, a chat window, a panel for connecting his other services, and a first attempt at memory.
+
+<Figure narrow image="freelance-assistant" caption="The assistant, giving me a rundown of the day. One name is blurred." />
 
 It didn't get finished. The client judged it too risky and pulled out after paying for half. Looking back, I undercharged and underestimated the size of it, I was new to how these systems should be run, and the tools were early: thin SDKs, and nothing you could build a customised agent on.
 

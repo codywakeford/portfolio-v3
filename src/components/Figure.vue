@@ -2,11 +2,11 @@
 // A picture in the writing, with its caption. Click it to see it full size. Name the picture by its file
 // in media/, without the extension (`image="terraverse-launcher-hero"`), or a clip the same way with
 // `video`, which plays silently in place; with neither an empty frame
-// stands in, so a page can mark where a picture is still to come.
-import { computed, onMounted, onUnmounted } from 'vue'
+// stands in, so a page can mark where a picture is still to come. `narrow` is for a small original.
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { add, show, url, type Shot } from './shots'
 
-const props = defineProps<{ caption: string, image?: string, video?: string, alt?: string }>()
+const props = defineProps<{ caption: string, image?: string, video?: string, alt?: string, narrow?: boolean }>()
 
 const shot = computed<Shot | null>(() => props.image
 	? { image: props.image, caption: props.caption, alt: props.alt ?? props.caption }
@@ -15,10 +15,24 @@ const shot = computed<Shot | null>(() => props.image
 let leave = () => {}
 onMounted(() => { if (shot.value) leave = add(shot.value) })
 onUnmounted(() => leave())
+
+// a clip loads and plays only while it's on screen, so a page can hold several
+const clip = ref<HTMLVideoElement | null>(null)
+let seen: IntersectionObserver | null = null
+onMounted(() => {
+	if (!clip.value) return
+	seen = new IntersectionObserver(([entry]) => {
+		// a browser may refuse to play; its poster stays up
+		if (entry.isIntersecting) clip.value?.play().catch(() => {})
+		else clip.value?.pause()
+	}, { threshold: 0.2 })
+	seen.observe(clip.value)
+})
+onUnmounted(() => seen?.disconnect())
 </script>
 
 <template>
-	<figure class="figure">
+	<figure class="figure" :class="{ narrow }">
 		<button v-if="shot" type="button" class="frame" :aria-label="`Enlarge: ${caption}`" @click="show(shot)">
 			<img
 				:src="url(shot.image, 1600)"
@@ -31,6 +45,7 @@ onUnmounted(() => leave())
 		</button>
 		<video
 			v-else-if="video"
+			ref="clip"
 			class="frame clip"
 			:src="`/videos/${video}.mp4`"
 			:poster="`/videos/${video}.webp`"
@@ -38,7 +53,7 @@ onUnmounted(() => leave())
 			muted
 			loop
 			playsinline
-			autoplay
+			preload="none"
 		/>
 		<div v-else class="empty">figure</div>
 		<figcaption>{{ caption }}</figcaption>
@@ -47,6 +62,7 @@ onUnmounted(() => leave())
 
 <style scoped>
 .figure { margin: 8px 0 28px; }
+.narrow { max-width: 480px; }
 .frame {
 	display: block;
 	width: 100%;
