@@ -1,15 +1,6 @@
 ---
 title: I build the runtime around AI agents
 summary: "A language model is a powerful part, but it isn't a whole mind. Since 2025 I've been building what goes around one: the engine it runs in, the tools to see inside it, and a world for it to live in. Now I'm looking for a team to build with."
-media:
-  - video: terraverse-terry-follows
-    caption: "Asked in the chat to follow, Terry does. Terry is an Axon agent, with a body in Terraverse like any player's."
-  - image: fleet-terry-camera
-    caption: "What Terry sees, live in Fleet: me, on a hillside in Terraverse. The conversation is beside it."
-  - image: terraverse-game-river
-    caption: "Terraverse: evening light over a river."
-  - image: terminal-first-reply
-    caption: "Axon in the terminal."
 ---
 
 ## What I've built

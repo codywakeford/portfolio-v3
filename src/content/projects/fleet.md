@@ -17,6 +17,10 @@ media:
     caption: "What Terry sees, live in Fleet: me, on a hillside in Terraverse. The conversation is beside it."
   - image: fleet-terry-events
     caption: "Everything the agent does, arriving live: senses, ticks and actions on one clock."
+  - image: fleet-terry-brain
+    caption: "The whole of Terry's mind as a circuit, beside the conversation."
+  - image: fleet-terry-sense
+    caption: "One step further in: the two parts that sense."
   - video: fleet-glade
     caption: "An earlier version: a creature in a grid world, with everything it senses on one timeline."
 ---

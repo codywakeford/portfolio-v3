@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // A picture in the writing, with its caption. Click it to see it full size. Name the picture by its file
-// in media/, without the extension (`image="terraverse-launcher-hero"`); with no image an empty frame
+// in media/, without the extension (`image="terraverse-launcher-hero"`), or a clip the same way with
+// `video`, which plays silently in place; with neither an empty frame
 // stands in, so a page can mark where a picture is still to come.
 import { computed, onMounted, onUnmounted } from 'vue'
 import { add, show, url, type Shot } from './shots'
 
-const props = defineProps<{ caption: string, image?: string, alt?: string }>()
+const props = defineProps<{ caption: string, image?: string, video?: string, alt?: string }>()
 
 const shot = computed<Shot | null>(() => props.image
 	? { image: props.image, caption: props.caption, alt: props.alt ?? props.caption }
@@ -28,6 +29,17 @@ onUnmounted(() => leave())
 				decoding="async"
 			>
 		</button>
+		<video
+			v-else-if="video"
+			class="frame clip"
+			:src="`/videos/${video}.mp4`"
+			:poster="`/videos/${video}.webp`"
+			:aria-label="caption"
+			muted
+			loop
+			playsinline
+			autoplay
+		/>
 		<div v-else class="empty">figure</div>
 		<figcaption>{{ caption }}</figcaption>
 	</figure>
@@ -46,7 +58,8 @@ onUnmounted(() => leave())
 	cursor: zoom-in;
 	transition: border-color 0.2s;
 }
-.frame:hover, .frame:focus-visible { border-color: var(--rule-strong); }
+.clip { height: auto; cursor: default; }
+button.frame:hover, button.frame:focus-visible { border-color: var(--rule-strong); }
 .frame img { display: block; width: 100%; height: auto; }
 @media (max-width: 640px) {
 	.frame { pointer-events: none; }

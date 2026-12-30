@@ -13,18 +13,16 @@ links:
   - label: Source
     href: https://github.com/artificial-cognition-laboratories/axon
 media:
-  - video: terraverse-terry-follows
-    caption: "Terry, an Axon agent with a body in Terraverse. Asked in the chat to follow, it does."
-  - image: fleet-terry-camera
-    caption: "The same agent from the inside, in Fleet: the conversation, and what Terry sees."
-  - image: terminal-first-reply
-    caption: "The same runtime with a different agent: Zeno, the default, in the terminal."
-  - image: axon-docs-agent
-    caption: "What an agent is made of: a folder, down the left, and how to start one."
-  - image: axon-registry
-    caption: "The registry, where agents, minds and tools are shared."
   - image: axon-landing
     caption: "axon.arclabs.it: build agents, read their minds."
+  - video: terraverse-terry-follows
+    caption: "Terry, an Axon agent with a body in Terraverse. Asked in the chat to follow, it does."
+  - image: terminal-first-reply
+    caption: "Another agent on the same runtime: Zeno, the default, in the terminal."
+  - image: fleet-home
+    caption: "Zeno again, in Fleet, inside VS Code."
+  - image: fleet-terry-camera
+    caption: "Terry from the inside, in Fleet: the conversation, and what Terry sees."
 ---
 
 ## What it is
@@ -90,6 +88,8 @@ With those lines drawn, an agent comes apart cleanly:
 | **[The kernel](https://axon.arclabs.it/docs/v2/cognets/concepts/kernel)** | The mind's one door to everything outside itself. |
 | **The body** | Whatever the agent senses and acts through: a chat, a simulator, a character in [Terraverse](/projects/terraverse). |
 
+<Figure image="axon-docs-agent" caption="The shell, in the docs: an agent is a folder, laid out down the left." />
+
 Swap the mind and the agent keeps its name, its tools and its limits. Put the same mind in another agent and it meets a different body. The mind never reaches past the kernel, so it can't come to depend on what's on the other side.
 
 ## Making it something people could use
@@ -100,6 +100,8 @@ I was thinking about who would use this from the first working engine. Few peopl
 - **one command** to start your own agent, mind or tool;
 - a **[registry](/projects/platform)** to share them, and docs that explain the reasoning as well as the API;
 - **[Fleet](/projects/fleet)**, to see what any of them is doing.
+
+<Figure image="axon-registry" caption="The registry: agents, minds, tools and themes, side by side." />
 
 The framework itself came out of this. I'd built it to make my own minds, then saw that people wanted to make their own agents. Turning it around, so that the agent is what you write and the mind is a part of it, took a few weeks and is the shape it still has.
 
