@@ -17,6 +17,7 @@ to have it only checked. To go back: `gcloud run services update-traffic portfol
 - A page is a markdown file. Projects live in `src/content/projects/`, one file each; their frontmatter
   (title, summary, years, role, group, order, links) is checked in `src/content/index.ts` and drives the
   sidebar, the routes and the page's head. A bad field fails the build by name.
+- The CV is `src/content/cv.ts`, drawn by `Cv.vue` at `/cv`; printed, it has to stay one A4 page.
 - A diagram is a component in `src/components/diagrams/`, built from `Node` and `Arrow`, answering one question; pages use it by its file name.
 - Colours, type and the glass hover (`.hit`) come only from `src/styles/theme.css`; the writing's look is `prose.css`. No cards: content sits on the sky.
 - The world behind the page (`src/world/`) is one WebGL picture in art pixels; the game at its foot is

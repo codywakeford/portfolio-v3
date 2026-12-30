@@ -6,6 +6,7 @@ import Callout from './components/Callout.vue'
 import Figure from './components/Figure.vue'
 import Gallery from './components/Gallery.vue'
 import Clip from './components/Clip.vue'
+import Cv from './components/Cv.vue'
 import Overview from './content/overview.md'
 import { routes } from './content'
 
@@ -24,7 +25,7 @@ const diagrams = import.meta.glob<Component>(['./components/diagrams/*.vue', '!.
 export const createApp = ViteSSG(
 	App,
 	{
-		routes: [{ path: '/', component: Overview }, ...routes, ...dev],
+		routes: [{ path: '/', component: Overview }, { path: '/cv', component: Cv }, ...routes, ...dev],
 		scrollBehavior(to, _from, saved) {
 			if (saved) return saved
 			if (to.hash) return { el: to.hash, top: 96, behavior: 'smooth' }
