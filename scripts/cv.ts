@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const NAME = 'cody-wakeford-cv.pdf'
-const chrome = ['chromium', 'google-chrome-stable', 'google-chrome'].map(name => Bun.which(name)).find(Boolean)
+// Chrome first: on GitHub's machines Ubuntu lets it sandbox itself, and not Chromium
+const chrome = ['google-chrome-stable', 'google-chrome', 'chromium'].map(name => Bun.which(name)).find(Boolean)
 if (!chrome) throw new Error('The CV is printed by Chromium or Chrome, and neither is installed')
 
 const server = Bun.serve({
