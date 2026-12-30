@@ -17,8 +17,6 @@ media:
     caption: "What Terry sees, live in Fleet: me, on a hillside in Terraverse. The conversation is beside it."
   - image: fleet-terry-events
     caption: "Everything the agent does, arriving live: senses, ticks and actions on one clock."
-  - image: fleet-chat
-    caption: "Talking to an agent in Fleet, with its other views a click away, top right."
   - video: fleet-glade
     caption: "An earlier version: a creature in a grid world, with everything it senses on one timeline."
 ---

@@ -13,20 +13,18 @@ links:
   - label: Registry
     href: https://axon.arclabs.it/registry
 media:
-  - image: axon-site-hero2
+  - image: axon-landing
     caption: "The landing: build agents, read their minds."
-  - image: axon-site-docs-home
+  - image: axon-registry
+    caption: "The registry: agents, minds, tools and themes, all installed the same way."
+  - image: axon-docs-agent
     caption: "The docs on agents: what one is, how to make one, and what's in the folder."
-  - image: axon-site-cognets-intro
+  - image: axon-docs-cognets
     caption: "Cognets in the docs: what the engine is, then why, then how."
-  - image: axon-site-registry-discover
-    caption: "The registry: everything an agent can install."
-  - image: axon-site-registry-details-page-fs-tool
-    caption: "A package's page shows its own source."
-  - image: axon-site-dashboard
-    caption: "The dashboard: what you've published, your keys, your organisations."
-  - image: axon-site-connections
-    caption: "Connect a model provider once, and use it from any machine you're signed in on."
+  - image: axon-docs-cli
+    caption: "The command line: five commands cover most of a day."
+  - image: axon-key-scopes
+    caption: "A key's powers, listed one by one and fixed when it's made."
 ---
 
 ## What it is

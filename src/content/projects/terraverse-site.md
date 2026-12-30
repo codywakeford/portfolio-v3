@@ -15,12 +15,16 @@ links:
   - label: Source
     href: https://github.com/artificial-cognition-laboratories/terraverse/tree/master/apps/site
 media:
-  - image: terraverse-site-hero
-    caption: "terraverse.arclabs.it."
-  - image: terraverse-site-registry-discover
+  - image: terraverse-landing
+    caption: "terraverse.arclabs.it: a universe to play in."
+  - image: terraverse-registry
     caption: "The registry."
-  - image: terraverse-docs
-    caption: "The docs."
+  - image: terraverse-mod-page
+    caption: "A mod's page: what it does, its versions and its source."
+  - image: terraverse-docs-intro
+    caption: "The docs start with three things: server, world, mod."
+  - image: terraverse-docs-server
+    caption: "Each part of the docs opens with what the thing is."
 ---
 
 ## What's there

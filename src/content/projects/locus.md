@@ -11,7 +11,7 @@ links:
   - label: Source
     href: https://github.com/artificial-cognition-laboratories/axon/tree/main/libs/axon/packages/locus
 media:
-  - image: arclabs-site-research-locus
+  - image: arclabs-locus-paper
     caption: "The working paper, on arclabs.it."
 ---
 

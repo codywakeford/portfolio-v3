@@ -27,7 +27,7 @@ media:
     caption: "The yard outside, with its watchtower."
   - image: terraverse-game-library
     caption: "Mods in the game's library."
-  - image: terraverse-docs
+  - image: terraverse-docs-server
     caption: "The docs: how servers, worlds and rules fit together."
 ---
 

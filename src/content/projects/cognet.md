@@ -13,6 +13,8 @@ links:
   - label: The default cognet
     href: https://github.com/artificial-cognition-laboratories/axon/tree/main/registry/cognets/default-mk2
 media:
+  - video: terraverse-terry-follows
+    caption: "A mind with a body in Terraverse. Terry's cognet is five small systems: they sense, decide and move."
   - video: fleet-braitenberg
     caption: "The smallest useful mind: two light sensors, two wheels, steering towards the light. No language model; the mind is arithmetic."
   - video: fleet-glade

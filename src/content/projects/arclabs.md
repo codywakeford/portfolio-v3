@@ -9,10 +9,16 @@ links:
   - label: arclabs.it
     href: https://arclabs.it
 media:
-  - image: arclabs-site-hero
+  - image: arclabs-landing
     caption: "arclabs.it: intelligent machines, built to be understood."
-  - image: arclabs-site-research-locus
-    caption: "Research on arclabs.it: the Locus working paper."
+  - image: arclabs-lineage
+    caption: "The history it builds on: earlier attempts at a whole mind, and where each one stopped."
+  - image: arclabs-approach
+    caption: "The approach: half of a mind should be an ordinary program."
+  - image: arclabs-tools
+    caption: "The three tools: Cognet, Axon and Terraverse."
+  - image: arclabs-locus-paper
+    caption: "Research: the Locus working paper."
 ---
 
 ## Where it started

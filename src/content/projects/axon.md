@@ -13,21 +13,29 @@ links:
   - label: Source
     href: https://github.com/artificial-cognition-laboratories/axon
 media:
-  - image: terminal-first-reply
-    caption: "Axon on first launch: Zeno, the default agent, in the terminal."
+  - video: terraverse-terry-follows
+    caption: "Terry, an Axon agent with a body in Terraverse. Asked in the chat to follow, it does."
   - image: fleet-terry-camera
-    caption: "An agent with a body: Terry, in Terraverse, seen from inside Fleet."
-  - image: fleet-chat
-    caption: "The default agent again, in Fleet, inside VS Code."
-  - image: axon-site-hero2
-    caption: "axon.arclabs.it: docs, the registry and accounts."
+    caption: "The same agent from the inside, in Fleet: the conversation, and what Terry sees."
+  - image: terminal-first-reply
+    caption: "The same runtime with a different agent: Zeno, the default, in the terminal."
+  - image: axon-docs-agent
+    caption: "What an agent is made of: a folder, down the left, and how to start one."
+  - image: axon-registry
+    caption: "The registry, where agents, minds and tools are shared."
+  - image: axon-landing
+    caption: "axon.arclabs.it: build agents, read their minds."
 ---
 
 ## What it is
 
-Axon is a TypeScript framework for building AI agents and a runtime for running them. You write an agent as a folder: who it is, what it knows, what tools it has, what it may touch. Axon gives it a mind, connects it to a model, runs it and records what it does.
+**Axon is for building AI agents, running them, and seeing what they're thinking.** You write an agent as a folder: who it is, what it knows, what tools it has, what it may touch. Axon gives it a mind, connects it to a model and a body, runs it and records what it does.
 
-It works for a coding assistant in a terminal. It's designed to work for a robot too, and that second goal is what shaped it.
+<AxonParts />
+
+Two agents show the range. **Zeno** is a coding assistant: its body is a chat window, and it lives in your [terminal](/projects/terminal) or your editor. **Terry**, in the clip above, has arms, legs and a pair of eyes in [Terraverse](/projects/terraverse). They're both folders, run by the same runtime, and you can open either one in [Fleet](/projects/fleet) and look inside.
+
+Axon is designed to work for a robot too, and that goal is what shaped it.
 
 I designed and built it alone, and it's open source. This page is about the questions that decided its shape.
 
