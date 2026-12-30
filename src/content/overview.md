@@ -41,7 +41,7 @@ So I set out to build the part that's missing: something that holds the state wh
 
 I'm self-taught, and most of it started as curiosity: science, engineering, robotics, psychology, and books about the brain that I read trying to work it out as a machine.
 
-I left school at 16 to get into engineering, and the way in I found was [repairing kitchen equipment](/projects/kitchens). I wanted to be designing things, so in 2023 I moved to software and [freelanced](/projects/freelance), building sites and dashboards until a client asked for an AI assistant. That's when the reading and the work became the same thing.
+I left school at 16 to get into engineering, and the way in I found was [repairing kitchen equipment](/projects/kitchens). I wanted to be designing things, so I taught myself to program by building [an AI recipe generator](/projects/gourmai). In 2023 I went [freelance](/projects/freelance), building sites and dashboards until a client asked for an AI assistant. That's when the reading and the work became the same thing.
 
 ## What I'm looking for
 

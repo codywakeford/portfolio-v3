@@ -4,7 +4,7 @@ summary: "My first job. I left school at 16 wanting to be an engineer, and this 
 years: 2018–23
 role: Service engineer
 group: earlier
-order: 12
+order: 13
 ---
 
 ## Why I took it
