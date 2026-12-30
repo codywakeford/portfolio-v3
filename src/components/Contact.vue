@@ -56,6 +56,7 @@ async function copy(row: Row) {
 			<a v-for="s in site.socials" :key="s.label" :href="s.href" :aria-label="s.label" :title="s.label" class="hit" target="_blank" rel="noopener">
 				<Icon :name="s.icon" />
 			</a>
+			<RouterLink to="/cv" aria-label="CV" title="CV" class="hit"><Icon name="cv" /></RouterLink>
 		</nav>
 	</div>
 </template>
